@@ -97,26 +97,31 @@ function valueAtOrNext(lines, re, labelRe) {
 
 function collectList(lines, labelRe) {
   const out = []
+  const stopRe = /^(■|□|▶|▷|※|★|\-|\–|\—|체험단\s*미션|미션|촬영|제공|주의|유의|해시태그|안내|문의|블로그\s*·)/
+  const noiseRe = /^(정보|복사|전체\s*복사|키워드|체험단\s*미션|블로그|지도\s*첨부|동영상(\s*or\s*GIF)?|공정위(\s*표기)?|영수증\s*리뷰)$/i
   lines.forEach((line, i) => {
     const m = line.match(labelRe)
     if (!m) return
     const inline = tidy(line.slice(m.index + m[0].length))
-    if (inline) {
+    if (inline && !noiseRe.test(inline)) {
       out.push(...splitList(inline))
       return
     }
-    for (let j = i + 1; j < Math.min(i + 7, lines.length); j++) {
+    for (let j = i + 1; j < Math.min(i + 8, lines.length); j++) {
       const next = lines[j]
-      if (/^[■□▶▷※★\-–—]/.test(next) || /[:：]$/.test(next)) break
+      if (stopRe.test(next) || /[:：]$/.test(next)) break
+      if (/사진\s*\d+\s*장|\d[,0-9]*\s*자|지도\s*첨부|동영상|공정위/i.test(next)) break
       const cleaned = tidy(next.replace(/^[0-9①-⑳]+[.)]?\s*/, ''))
-      if (cleaned) out.push(...splitList(cleaned))
+      if (cleaned && !noiseRe.test(cleaned)) out.push(...splitList(cleaned))
     }
   })
-  return dedupe(out)
+  return dedupe(out).filter((s) => !noiseRe.test(s) && !/^\d*[,0]+자$/.test(s) && !/^장\s*이상$/.test(s))
 }
 
 function splitList(value) {
-  return value
+  // '1,000자' 같은 천 단위 콤마가 쪼개지지 않게 숫자 사이 콤마는 보존
+  const protectedVal = value.replace(/(\d),(\d{3})/g, '$1$2')
+  return protectedVal
     .split(/[,，、·\/|\n]/)
     .map((s) => tidy(s).replace(/^["'“”‘’]|["'“”‘’]$/g, ''))
     .filter((s) => s && s.length <= 30 && !/^#/.test(s))
@@ -149,12 +154,25 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     }
   }
 
-  // 제공 내역
-  const provide = valueAtOrNext(
-    lines,
-    /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)/,
-    /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)\s*[:：]?/
-  )
+  // 제공 내역 ('/물품' 같은 카테고리 구분선은 무시하고 다음 줄 읽기)
+  let provide = ''
+  const provideLabelRe = /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)/
+  for (let i = 0; i < lines.length; i++) {
+    if (!provideLabelRe.test(lines[i])) continue
+    if (/^(방문형|배송형|기자단)\s*\/\s*물품/.test(lines[i])) continue
+    const inline = valueAfter(lines[i], /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)\s*[:：]?/)
+    if (inline && !/^\/?\s*(물품|서비스|방문형|배송형)\s*$/.test(inline)) {
+      provide = inline
+      break
+    }
+    if (i + 1 < lines.length) {
+      const next = tidy(lines[i + 1])
+      if (next && !/^[■□▶▷※★\-–—]/.test(next)) {
+        provide = next
+        break
+      }
+    }
+  }
 
   // 마감일 (라벨 다음 줄에 날짜가 떨어져 있거나 '~' 범위로 적힌 경우 모두 처리)
   let deadline = ''
@@ -197,8 +215,11 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     /(체험\s*가능\s*기간|체험\s*기간|체험기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)\s*[:：]?/
   )
 
-  // 필수 키워드
-  const keywords = collectList(lines, /(필수\s*키워드|필수키워드|필수\s*검색어|키워드)\s*[:：]?/)
+  // 필수 키워드 ('키워드 정보' / '필수 키워드' 라벨만 매칭, '블로그 · 키워드' 제외)
+  const keywords = collectList(
+    lines,
+    /(?:^|[\s■□▶▷※★])(필수\s*키워드|필수키워드|필수\s*검색어|키워드\s*정보)\s*[:：]?/
+  )
 
   // 해시태그
   const hashtags = dedupe(

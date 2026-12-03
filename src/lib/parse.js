@@ -97,8 +97,8 @@ function valueAtOrNext(lines, re, labelRe) {
 
 function collectList(lines, labelRe) {
   const out = []
-  const stopRe = /^(■|□|▶|▷|※|★|\-|\–|\—|체험단\s*미션|미션|촬영|제공|주의|유의|해시태그|안내|문의|블로그\s*·)/
-  const noiseRe = /^(정보|복사|전체\s*복사|키워드|체험단\s*미션|블로그|지도\s*첨부|동영상(\s*or\s*GIF)?|공정위(\s*표기)?|영수증\s*리뷰)$/i
+  const stopRe = /^(담당자|■|□|▶|▷|※|★|\-|\–|\—|체험단\s*미션|미션|촬영|제공|주의|유의|해시태그|안내|문의|블로그\s*·)/
+  const noiseRe = /^(정보|담당자\s*연락처|연락처\s*복사|[0-9][0-9\-\s]{6,}|복사|전체\s*복사|키워드|체험단\s*미션|블로그|지도\s*첨부|동영상(\s*or\s*GIF)?|공정위(\s*표기)?|영수증\s*리뷰)$/i
   lines.forEach((line, i) => {
     const m = line.match(labelRe)
     if (!m) return
@@ -138,8 +138,10 @@ export function parseNotice(text, year = new Date().getFullYear()) {
 
   // 업체명
   let businessName = ''
+  const headMatch = (lines[0] || '').match(/^\[[^\]]+\]\s*(.+)$/)
+  if (headMatch && !/(체험단|모집)/.test(headMatch[1])) businessName = tidy(headMatch[1])
   const nameLine = firstLineWith(lines, /(업체명|상호명|상호|가게명|매장명|업체\s*정보)/)
-  if (nameLine) {
+  if (!businessName && nameLine && /(업체명|상호명|상호|가게명|매장명)/.test(nameLine)) {
     businessName = valueAfter(nameLine, /(업체명|상호명|상호|가게명|매장명|업체\s*정보)\s*[:：]?/)
   }
   if (!businessName) {
@@ -173,6 +175,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
       }
     }
   }
+
+  if (/^시간\s*(\d+\s*시간)/.test(provide)) provide = provide.replace(/^시간\s*(\d+\s*시간)/, '$1 이용')
 
   // 마감일 (라벨 다음 줄에 날짜가 떨어져 있거나 '~' 범위로 적힌 경우 모두 처리)
   let deadline = ''
@@ -209,11 +213,18 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   )
 
   // 체험 기간
-  const visitWindow = valueAtOrNext(
-    lines,
-    /(체험\s*가능\s*기간|체험\s*기간|체험기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)/,
-    /(체험\s*가능\s*기간|체험\s*기간|체험기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)\s*[:：]?/
-  )
+  let visitWindow = ''
+  {
+    const winRe = /(체험\s*가능\s*기간|체험\s*기간|체험기간|이용\s*기간|방문\s*기간|체험단\s*기간)/
+    for (let i = 0; i < lines.length && !visitWindow; i++) {
+      if (!winRe.test(lines[i])) continue
+      const cand = [lines[i], lines[i + 1] || ''].find((l) => allDatesIn(l, year).length)
+      if (cand) {
+        const ds = allDatesIn(cand, year)
+        visitWindow = ds.length > 1 ? ds[0] + ' ~ ' + ds[ds.length - 1] : ds[0]
+      }
+    }
+  }
 
   // 필수 키워드 ('키워드 정보' / '필수 키워드' 라벨만 매칭, '블로그 · 키워드' 제외)
   const keywords = collectList(
@@ -239,7 +250,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   const photoMin = photoMatch ? Number(photoMatch[1]) : null
 
   const needVideo = /(동영상|영상|GIF|움짤)/i.test(raw)
-    ? /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1개)/i.test(raw) ||
+    ? /^\s*(동영상|영상)(\s*(or|또는|\/)\s*GIF)?\s*$/im.test(raw) || /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1개)/i.test(raw) ||
       /(첨부|포함|이상|필수|업로드)[^\n]{0,15}(동영상|영상|GIF|움짤)/i.test(raw)
     : null
 
@@ -257,7 +268,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
 
   const cautionLines = lines.filter(
     (line) =>
-      /(금지|주의|유의|공개|모자이크|직접 찍|비용|복사)/.test(line) &&
+      /(금지|주의|유의|공개|모자이크|직접 찍|비용|취소)/.test(line) &&
+      !/복사$/.test(line) &&
       !/^[■□▶▷]/.test(line) &&
       !/필수\s*키워드/.test(line) &&
       line.length < 90

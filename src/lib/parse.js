@@ -261,7 +261,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   const needFairTrade = /(공정위|공정거래위원회|경제적\s*이해관계|제공받아\s*작성|서비스\s*를?\s*제공\s*받아)/.test(
     raw
   )
-  const needReceipt = /영수증\s*리뷰/.test(raw)
+  const needReceipt = /영수증\s*리뷰/.test(raw) ? true : null
   const aiBanned =
     /(AI|에이아이|챗\s*GPT|챗GPT|GPT|인공지능)[^\n]{0,25}(금지|불가|안\s*됨|하지\s*마|절대)/i.test(raw) ||
     /(금지|불가|하지\s*마)[^\n]{0,12}(AI|GPT)/i.test(raw)
@@ -284,7 +284,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     needMap: needMap === null ? null : Boolean(needMap),
     needFairTrade,
     needReceipt,
-    aiBanned,
+    aiBanned: aiBanned || null,
     deadline,
     provide,
     place,

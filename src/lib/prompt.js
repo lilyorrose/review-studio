@@ -90,7 +90,7 @@ export function buildPrompt({ campaign, settings, voice }) {
 
   if (c.references && String(c.references).trim()) {
     parts.push(
-      `## 레퍼런스 (같은 키워드로 노출 중인 다른 블로그 글)\n아래 글의 소제목 흐름, 다루는 정보 항목, 글의 분량감만 참고해. 문장·표현·경험담은 절대 그대로 쓰거나 비슷하게 바꿔 쓰지 마. 그 글에만 있는 가격·시간 같은 숫자는 확인되기 전까지 [확인 필요]로 둬.\n"""\n${String(
+      `## 레퍼런스 (같은 키워드로 노출 중인 다른 블로그 글)\n아래 글의 소제목 흐름, 다루는 정보 항목, 글의 분량감만 참고해. 문장·표현·경험담은 절대 그대로 쓰거나 비슷하게 바꿔 쓰지 마. 그 글에만 있는 가격·시간 같은 숫자는 확인되기 전까지 [확인 필요]로 둬. 다만 시설·구성 같은 정보(예: 보드게임, 블루투스 마이크, 냉장고, 배달 가능 등)는 '다른 후기에서는 ~가 있다고 소개돼요. 방문할 때 직접 확인해 볼게요'처럼 출처를 밝히고 약하게 써서 글에 활용해. "확인되지 않았어요" 같은 설명 문장을 반복해서 글을 채우지 마.\n"""\n${String(
         c.references
       )
         .trim()
@@ -256,7 +256,7 @@ export function splitDraft(text) {
   // 제목 칸에 후보를 여러 줄로 준 경우 첫 줄을 제목으로
   const titleLines = sections.title
     .split('\n')
-    .map((t) => t.replace(/^[0-9①-⑳]+[.)]\s*/, '').replace(/^["'“”]|["'“”]$/g, '').trim())
+    .map((t) => t.replace(/^제목\s*후보\s*[0-9①-⑳]*\s*[.):]?\s*/, '').replace(/^[0-9①-⑳]+[.)]\s*/, '').replace(/^["'“”]|["'“”]$/g, '').trim())
     .filter(Boolean)
   if (titleLines.length) sections.title = titleLines[0]
   sections.titleCandidates = titleLines

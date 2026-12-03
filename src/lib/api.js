@@ -84,11 +84,16 @@ const FREE_URL = 'https://text.pollinations.ai/openai'
 const countChars = (t) => String(t || '').replace(/\s/g, '').length
 
 async function callFree(messages) {
-  const res = await fetch(FREE_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'openai', messages }),
-  })
+  let res
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(FREE_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages }),
+    })
+    if (res.ok || ![402, 429, 500, 502, 503, 504].includes(res.status)) break
+    await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)))
+  }
   if (!res.ok) throw new Error('무료 AI가 잠시 바빠요 (' + res.status + '). 잠시 뒤에 다시 눌러 주세요.')
   const data = await res.json()
   return String(data.choices?.[0]?.message?.content || '').trim()
@@ -101,20 +106,25 @@ export async function generateFree({ prompt, minChars = 1300 }) {
     if (!text) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
     // 응답이 중간에 끊겼으면(해시태그 칸이 없으면) 이어서 마저 쓰게 한다 (최대 2번)
     for (let i = 0; i < 2 && !/\[?\s*해시태그\s*\]?\s*\n?\s*#/.test(text); i++) {
-      const rest = await callFree([
-        { role: 'user', content: prompt },
-        { role: 'assistant', content: text },
-        {
-          role: 'user',
-          content:
-            '응답이 중간에 끊겼어요. 끊긴 바로 다음 문장부터 이어서 마저 써 주세요. 앞부분은 절대 반복하지 말고, 본문을 끝낸 뒤 [해시태그]와 "확인 필요: …" 줄까지 마무리해 주세요.',
-        },
-      ])
+      let rest = ''
+      try {
+        rest = await callFree([
+          {
+            role: 'user',
+            content:
+              '네이버 블로그 초안이 중간에 끊겼어요. 아래는 끊기기 직전까지의 내용입니다. 끊긴 바로 다음부터 이어서 마저 써 주세요. 앞부분은 절대 반복하지 말고, 매장 정보 블록을 끝낸 뒤 다음 형식으로 마무리해 주세요.\n\n[해시태그]\n(한 줄, #태그들)\n\n확인 필요: …\n\n끊기기 직전 내용:\n"""\n' + text.slice(-1500) + '\n"""',
+          },
+        ])
+      } catch (e) {
+        rest = ''
+      }
       if (!rest) break
       text = text + '\n' + rest
     }
     if (countChars(text) < minChars) {
-      const more = await callFree([
+      let more = ''
+      try {
+        more = await callFree([
         { role: 'user', content: prompt },
         { role: 'assistant', content: text },
         {
@@ -123,7 +133,10 @@ export async function generateFree({ prompt, minChars = 1300 }) {
             '본문이 공백 제외 ' + minChars + '자보다 짧아요. 같은 형식([제목]/[본문]/[해시태그])을 그대로 지키고, 소제목별 설명과 정보를 더 풍부하게 늘려서 공백 제외 ' + (minChars + 200) + '자 이상이 되도록 전체를 다시 써 주세요. 겪지 않은 경험은 여전히 만들지 마세요.',
         },
       ])
-      if (countChars(more) > countChars(text)) text = more
+      } catch (e) {
+        more = ''
+      }
+      if (countChars(more) > countChars(text) && /해시태그/.test(more)) text = more
     }
     return { text }
   } catch (err) {

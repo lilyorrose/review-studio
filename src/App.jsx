@@ -476,7 +476,7 @@ function TopBar({ onMenu }) {
   const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go } = useApp()
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">
-      <div className="card flex items-center gap-2 bg-white/90 px-2.5 py-2 backdrop-blur-md sm:px-3">
+      <div className="card flex items-center gap-2 bg-white px-2.5 py-2 sm:px-3">
         <button
           type="button"
           className="btn btn-soft !h-9 !w-9 !px-0 lg:hidden"

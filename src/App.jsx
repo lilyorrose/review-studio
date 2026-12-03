@@ -14,7 +14,7 @@ import {
   activeCampaign,
   normalizeState,
 } from './lib/store.js'
-import { AppCtx } from './context.js'
+import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
 import { analyze, stripMarkers } from './lib/checks.js'
 import { copyText } from './lib/clipboard.js'

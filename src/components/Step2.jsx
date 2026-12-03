@@ -37,6 +37,79 @@ const INTERVIEW = {
   ],
 }
 
+// 초안의 [사진]/[동영상] 자리에 올린 파일을 순서대로 고르게 나눠 넣어 보여 준다. (확인) 표시는 노란색으로 강조.
+function DraftView({ body, media }) {
+  const lines = String(body || '').split('\n')
+  const photoIdx = []
+  const videoIdx = []
+  lines.forEach((l, i) => {
+    if (/^\s*\[사진\]/.test(l)) photoIdx.push(i)
+    else if (/^\s*\[동영상\]/.test(l)) videoIdx.push(i)
+  })
+  const images = media.filter((m) => m.type === 'image')
+  const videos = media.filter((m) => m.type === 'video')
+  const share = (list, slots) => {
+    const map = {}
+    const M = slots.length
+    if (!M) return map
+    slots.forEach((lineNo, k) => {
+      const from = Math.floor((k * list.length) / M)
+      const to = Math.floor(((k + 1) * list.length) / M)
+      map[lineNo] = list.slice(from, to)
+    })
+    return map
+  }
+  const photoMap = share(images, photoIdx)
+  const videoSlots = videoIdx.length ? videoIdx : photoIdx.slice(0, 1)
+  const videoMap = share(videos, videoSlots)
+  const mark = (text) =>
+    text.split(/(\(확인\))/g).map((part, i) =>
+      part === '(확인)' ? (
+        <mark key={i} className="rounded bg-[#fff3bf] px-1 text-[11px] font-bold text-[#8f6623]">
+          확인
+        </mark>
+      ) : (
+        <React.Fragment key={i}>{part}</React.Fragment>
+      )
+    )
+  const mediaEl = (m) =>
+    m.type === 'video' ? (
+      <video key={m.url} src={m.url} controls className="my-1 max-h-[320px] rounded-lg" />
+    ) : (
+      <img key={m.url} src={m.url} alt={m.name} className="my-1 max-h-[320px] rounded-lg object-contain" />
+    )
+  return (
+    <div className="text-[13px] leading-relaxed text-[#333d4b]">
+      {lines.map((l, i) => {
+        const isSlot = photoIdx.includes(i) || videoIdx.includes(i)
+        const vids = (videoMap[i] || [])
+        const imgs = photoMap[i] || []
+        if (isSlot) {
+          return (
+            <div key={i} className="my-2 text-center">
+              {vids.map(mediaEl)}
+              {imgs.map(mediaEl)}
+              {!vids.length && !imgs.length && (
+                <div className="mx-auto my-1 rounded-lg border border-dashed border-[#d1d6db] bg-white px-3 py-2 text-[11.5px] text-[#8b95a1]">
+                  {l}
+                </div>
+              )}
+              {(vids.length > 0 || imgs.length > 0) && (
+                <p className="text-[11px] text-[#8b95a1]">{l.replace(/^\s*\[(사진|동영상)\]\s*/, '')}</p>
+              )}
+            </div>
+          )
+        }
+        return (
+          <div key={i} className="min-h-[1.2em] whitespace-pre-wrap">
+            {mark(l)}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 const SCOPE_OPTIONS = [
   {
     value: 'blog',
@@ -75,6 +148,23 @@ export default function Step2() {
   const canGenerate = provider !== 'none' && Boolean(key)
 
   const [answers, setAnswers] = useState({})
+  const [media, setMedia] = useState([])
+  const addFiles = (fileList) => {
+    const picked = Array.from(fileList || [])
+      .filter((f) => /^(image|video)\//.test(f.type))
+      .sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name))
+      .map((f) => ({
+        url: URL.createObjectURL(f),
+        type: f.type.startsWith('video') ? 'video' : 'image',
+        name: f.name,
+      }))
+    if (!picked.length) {
+      showToast('사진이나 동영상 파일을 고르세요.')
+      return
+    }
+    setMedia((prev) => [...prev, ...picked])
+    showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
+  }
   const questions = INTERVIEW[campaign.industry] || INTERVIEW.product
   const draftChars = (campaign.draft?.body || '').replace(/\s/g, '').length
 
@@ -170,7 +260,7 @@ export default function Step2() {
             </button>
           </div>
           <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">
-            레퍼런스 글 (선택)
+            다른 블로그 상위 노출 글 (선택)
           </label>
           <textarea
             className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
@@ -178,6 +268,40 @@ export default function Step2() {
             value={campaign.references || ''}
             onChange={(e) => patch({ references: e.target.value })}
           />
+          <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">
+            내 최근 체험단 글 2개 (말투·구성 기준, 선택)
+          </label>
+          <textarea
+            className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+            placeholder="내가 쓴 최근 체험단 글 본문을 붙여넣으면 그 말투·소제목 형식·구성을 따라 써요. 업체·메뉴·가격 같은 사실은 가져오지 않아요."
+            value={campaign.myRefs || ''}
+            onChange={(e) => patch({ myRefs: e.target.value })}
+          />
+          <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">
+            사진·동영상 올리기 (내 PC / MYBOX 동기화 폴더)
+          </label>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              multiple
+              accept="image/*,video/*"
+              className="text-[12px]"
+              onChange={(e) => addFiles(e.target.files)}
+            />
+            {media.length > 0 && (
+              <>
+                <Badge tone="ok">
+                  사진 {media.filter((m) => m.type === 'image').length} · 동영상 {media.filter((m) => m.type === 'video').length}
+                </Badge>
+                <button type="button" className="btn btn-line btn-xs" onClick={() => setMedia([])}>
+                  비우기
+                </button>
+              </>
+            )}
+          </div>
+          <p className="hint mt-1">
+            찍은 시간 순서대로 글의 [사진]·[동영상] 자리에 고르게 나눠 넣어 보여 드려요. 파일은 이 브라우저 안에서만 쓰고 어디로도 보내지 않아요.
+          </p>
           {error && (
             <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">
               {error}
@@ -207,7 +331,7 @@ export default function Step2() {
             </div>
             <p className="mt-3 text-[14px] font-bold text-[#191f28]">{campaign.draft.title}</p>
             <div className="mt-2 max-h-[520px] overflow-y-auto rounded-lg bg-[#fbfcfd] p-3 thin-scroll">
-              <pre className="pre">{campaign.draft.body}</pre>
+              <DraftView body={campaign.draft.body} media={media} />
             </div>
             <p className="mt-2 text-[12px] text-[#6b7684]">{campaign.draft.hashtags}</p>
           </section>

@@ -54,7 +54,9 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 공정위 제공 문구: ${yn(cond.needFairTrade)}`,
       `- 영수증 리뷰: ${yn(cond.needReceipt)}`,
       `- 필수 해시태그: ${hashtagLine}`,
-      `- 주의사항: ${cond.aiBanned ? 'AI 리뷰 금지(비용 청구) · ' : ''}${line(cond.cautions)}`,
+      `- 주의사항: ${
+        cond.aiBanned && !/AI/i.test(String(cond.cautions || '')) ? 'AI 리뷰 금지(비용 청구) · ' : ''
+      }${line(cond.cautions)}`,
     ].join('\n')
   )
 

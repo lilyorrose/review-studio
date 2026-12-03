@@ -46,14 +46,52 @@ function toIso(year, month, day) {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 }
 
+function allDatesIn(line, year) {
+  if (!line) return []
+  const text = String(line)
+  const out = []
+  const fullRe = /(\d{4})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})\s*일?/g
+  let m
+  while ((m = fullRe.exec(text)) !== null) {
+    const iso = toIso(m[1], m[2], m[3])
+    if (iso) out.push(iso)
+  }
+  if (out.length) return out
+
+  const koRe = /(\d{1,2})\s*월\s*(\d{1,2})\s*일?/g
+  while ((m = koRe.exec(text)) !== null) {
+    const iso = toIso(year, m[1], m[2])
+    if (iso) out.push(iso)
+  }
+  if (out.length) return out
+
+  const shortRe = /(\d{1,2})\s*[-.\/]\s*(\d{1,2})(?!\d)/g
+  while ((m = shortRe.exec(text)) !== null) {
+    const iso = toIso(year, m[1], m[2])
+    if (iso) out.push(iso)
+  }
+  return out
+}
+
 function dateIn(line, year) {
-  if (!line) return ''
-  let m = line.match(/(\d{4})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})\s*일?/)
-  if (m) return toIso(m[1], m[2], m[3])
-  m = line.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일?/)
-  if (m) return toIso(year, m[1], m[2])
-  m = line.match(/(\d{1,2})\s*[-.\/]\s*(\d{1,2})(?!\d)/)
-  if (m) return toIso(year, m[1], m[2])
+  return allDatesIn(line, year)[0] || ''
+}
+
+function lastDateIn(line, year) {
+  const dates = allDatesIn(line, year)
+  return dates[dates.length - 1] || ''
+}
+
+function valueAtOrNext(lines, re, labelRe) {
+  for (let i = 0; i < lines.length; i++) {
+    if (!re.test(lines[i])) continue
+    const inline = valueAfter(lines[i], labelRe)
+    if (inline) return inline
+    if (i + 1 < lines.length) {
+      const next = tidy(lines[i + 1])
+      if (next && !/^[■□▶▷※★\-–—]/.test(next)) return next
+    }
+  }
   return ''
 }
 
@@ -112,41 +150,52 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   }
 
   // 제공 내역
-  const provideLine = firstLineWith(
+  const provide = valueAtOrNext(
     lines,
-    /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)/
+    /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)/,
+    /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)\s*[:：]?/
   )
-  const provide = provideLine
-    ? valueAfter(provideLine, /(제공\s*내역|제공내역|제공\s*내용|제공\s*서비스|제공\s*품목|제공\s*물품)\s*[:：]?/)
-    : ''
 
-  // 마감일
-  const deadlineLine =
-    lines.find((l) => /마감/.test(l) && dateIn(l, year)) ||
-    lines.find((l) => /마감/.test(l)) ||
-    ''
-  let deadline = dateIn(deadlineLine, year)
+  // 마감일 (라벨 다음 줄에 날짜가 떨어져 있거나 '~' 범위로 적힌 경우 모두 처리)
+  let deadline = ''
+  const deadlineLabelRe = /(리뷰\s*마감|작성\s*마감|등록\s*마감|마감일|마감)/
+  for (let i = 0; i < lines.length; i++) {
+    if (!deadlineLabelRe.test(lines[i])) continue
+    deadline = lastDateIn(lines[i], year)
+    if (!deadline && i + 1 < lines.length) deadline = lastDateIn(lines[i + 1], year)
+    if (!deadline && i + 2 < lines.length && !/신청|발표/.test(lines[i + 1])) {
+      deadline = lastDateIn(lines[i + 2], year)
+    }
+    if (deadline) break
+  }
+  if (!deadline) {
+    for (let i = 0; i < lines.length; i++) {
+      if (!/(체험\s*가능\s*기간|체험\s*기간|체험기간)/.test(lines[i])) continue
+      deadline = lastDateIn(lines[i], year) || (i + 1 < lines.length ? lastDateIn(lines[i + 1], year) : '')
+      if (deadline) break
+    }
+  }
   if (!deadline) {
     for (const line of lines) {
-      deadline = dateIn(line, year)
+      if (/신청|발표/.test(line)) continue
+      deadline = lastDateIn(line, year)
       if (deadline) break
     }
   }
 
   // 방문 주소
-  const placeLine = firstLineWith(lines, /(방문\s*주소|주소|장소|위치)\s*[:：]?/)
-  const place = placeLine
-    ? valueAfter(placeLine, /(방문\s*주소|주소|장소|위치)\s*[:：]?/)
-    : ''
+  const place = valueAtOrNext(
+    lines,
+    /(방문\s*주소|주소|장소|위치)\s*[:：]?/,
+    /(방문\s*주소|주소|장소|위치)\s*[:：]?/
+  )
 
   // 체험 기간
-  const windowLine = firstLineWith(
+  const visitWindow = valueAtOrNext(
     lines,
-    /(체험\s*가능\s*기간|체험\s*기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)/
+    /(체험\s*가능\s*기간|체험\s*기간|체험기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)/,
+    /(체험\s*가능\s*기간|체험\s*기간|체험기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)\s*[:：]?/
   )
-  const visitWindow = windowLine
-    ? valueAfter(windowLine, /(체험\s*가능\s*기간|체험\s*기간|체험\s*가능|이용\s*기간|방문\s*기간|체험단\s*기간)\s*[:：]?/)
-    : ''
 
   // 필수 키워드
   const keywords = collectList(lines, /(필수\s*키워드|필수키워드|필수\s*검색어|키워드)\s*[:：]?/)

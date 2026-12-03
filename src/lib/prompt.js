@@ -94,7 +94,7 @@ export function buildPrompt({ campaign, settings, voice }) {
         c.references
       )
         .trim()
-        .slice(0, 6000)}\n"""`
+        .slice(0, 4500)}\n"""`
     )
   }
 

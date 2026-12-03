@@ -81,8 +81,8 @@ export async function generateDraft({ provider, key, model, prompt, maxTokens = 
 }
 
 const FREE_URL = 'https://text.pollinations.ai/openai'
-const countChars = (t) => String(t || '').replace(/\s/g, '').length
 
+// 무료 AI는 'IP당 45초에 답변 1개' 제한이 있어서, 한도에 걸리면 기다렸다가 다시 시도한다.
 async function callFree(messages) {
   let res
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -92,70 +92,63 @@ async function callFree(messages) {
       body: JSON.stringify({ model: 'openai', messages }),
     })
     if (res.ok || ![402, 429, 500, 502, 503, 504].includes(res.status)) break
-    await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)))
+    await new Promise((r) => setTimeout(r, 46000))
   }
-  if (!res.ok) throw new Error('무료 AI가 잠시 바빠요 (' + res.status + '). 잠시 뒤에 다시 눌러 주세요.')
+  if (!res.ok) throw new Error('무료 AI가 잠시 바빠요 (' + res.status + '). 1분 뒤에 다시 눌러 주세요.')
   const data = await res.json()
   return String(data.choices?.[0]?.message?.content || '').trim()
 }
 
-const stripMarks = (t) =>
+const clean = (t, marks) =>
   String(t || '')
-    .replace(/^\s*\[(제목|본문|해시태그)\]\s*$/gm, '')
+    .replace(new RegExp('^\\s*\\[(' + marks + ')\\]\\s*$', 'gm'), '')
     .replace(/^\s*```.*$/gm, '')
     .trim()
 
 // 키 없이 0원으로 바로 초안을 만드는 경로.
-// 무료 AI는 한 번에 길게 못 쓰므로 '제목·해시태그 / 본문 앞쪽 / 본문 뒤쪽'으로 나눠 받아 합친다.
+// 무료 AI는 한 번에 길게 못 쓰므로 '제목+본문 앞쪽 / 본문 뒤쪽+해시태그' 2번으로 나눠 받아 합친다.
 export async function generateFree({ prompt }) {
   try {
     const refHint =
       '레퍼런스에 나온 시설·구성 정보(보드게임, 넷플릭스, 냉장고, 배달 가능 등)가 있으면 "다른 후기에서는 ~라고 소개돼요. 방문해서 직접 확인해 볼게요"처럼 출처를 밝히고 약하게 2~3곳에 활용해 줘. "확인되지 않았어요" 같은 문장은 반복하지 마.'
 
-    const meta = await callFree([
-      {
-        role: 'user',
-        content:
-          prompt +
-          '\n\n[이번 요청] 본문은 쓰지 말고 아래 형식으로만 답해 줘.\n[제목]\n(제목 한 줄)\n\n[해시태그]\n(한 줄)',
-      },
-    ])
-
-    const part1 = stripMarks(
+    const partA = clean(
       await callFree([
         {
           role: 'user',
           content:
             prompt +
-            '\n\n[이번 요청] 전체 글의 앞쪽 절반만 써 줘: 공정위 문구, 도입 문단, 소제목 2~3개까지. 제목·해시태그·매장 정보 블록·마무리 인사는 쓰지 마. 공백 제외 800자 이상. ' +
+            '\n\n[이번 요청] 먼저 [제목]을 한 줄로 쓰고, 이어서 [본문]의 앞쪽 절반만 써 줘: 공정위 문구, 도입 문단, 소제목 2~3개까지. 해시태그·매장 정보 블록·마무리 인사는 쓰지 마. 본문은 공백 제외 900자 이상. ' +
             refHint +
-            ' 설명 없이 본문 텍스트만 답해 줘.',
+            '\n형식:\n[제목]\n(한 줄)\n\n[본문]\n(앞쪽 절반)',
         },
-      ])
+      ]),
+      '해시태그'
     )
-    if (!part1) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
+    if (!partA) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
+    const bodyA = partA.split(/\[본문\]/)[1] || partA
 
-    let part2 = ''
+    let partB = ''
     try {
-      part2 = stripMarks(
+      partB = clean(
         await callFree([
           {
             role: 'user',
             content:
               prompt +
-              '\n\n[이번 요청] 아래는 이미 쓴 앞쪽 절반이에요(내용 반복 금지). 그 바로 뒤에 이어서 나머지 소제목들, 매장 정보 블록, 게시 전 확인 문장, 마지막 "확인 필요: …" 줄까지 써 줘. 제목·해시태그는 쓰지 마. 공백 제외 800자 이상. ' +
+              '\n\n[이번 요청] 아래는 이미 쓴 본문 앞쪽 절반이에요(내용 반복 금지). 그 바로 뒤에 이어서 나머지 소제목들, 매장 정보 블록, 게시 전 확인 문장을 쓰고, 그 다음 [해시태그] 한 줄, 마지막으로 "확인 필요: …" 한 줄을 써 줘. 제목은 쓰지 마. 이어 쓰는 본문은 공백 제외 900자 이상. ' +
               refHint +
-              ' 설명 없이 본문 텍스트만 답해 줘.\n\n앞쪽 절반:\n"""\n' +
-              part1.slice(-1800) +
+              '\n\n앞쪽 절반:\n"""\n' +
+              bodyA.slice(-1800) +
               '\n"""',
           },
-        ])
+        ]),
+        '제목|본문'
       )
     } catch (e) {
-      part2 = ''
+      partB = ''
     }
-
-    const text = [meta.includes('[제목]') ? meta.split(/\[해시태그\]/)[0] : '[제목]\n' + meta.split('\n')[0], '[본문]\n' + part1 + (part2 ? '\n\n' + part2 : ''), '[해시태그]' + (meta.split(/\[해시태그\]/)[1] || '\n')].join('\n\n')
+    const text = partA + (partB ? '\n\n' + partB : '')
     return { text }
   } catch (err) {
     if (err instanceof TypeError) {

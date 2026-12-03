@@ -500,7 +500,10 @@ function TopBar({ onMenu }) {
                 </option>
               ))}
             </select>
-            <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
+            <Badge
+              tone={analysis.pct === 100 ? 'ok' : 'brand'}
+              className="hidden sm:inline-flex"
+            >
               검수 {analysis.done}/{analysis.total}
             </Badge>
           </div>

@@ -6,9 +6,9 @@ import Step2 from '../components/Step2.jsx'
 import Step3 from '../components/Step3.jsx'
 
 const STEPS = [
-  { n: 1, label: '캠페인·경험', desc: '안내문·메모' },
-  { n: 2, label: '초안 만들기', desc: '프롬프트·API' },
-  { n: 3, label: '미리보기·검수', desc: '3면 보기·레일' },
+  { n: 1, label: '캠페인·경험', short: '안내문', desc: '안내문·메모' },
+  { n: 2, label: '초안 만들기', short: '초안', desc: '프롬프트·API' },
+  { n: 3, label: '미리보기·검수', short: '검수', desc: '3면 보기·레일' },
 ]
 
 export default function Studio() {
@@ -62,10 +62,11 @@ export default function Studio() {
                       active ? 'text-[#1b64da]' : 'text-[#333d4b]'
                     }`}
                   >
-                    {s.label}
+                    <span className="sm:hidden">{s.short}</span>
+                    <span className="hidden sm:inline">{s.label}</span>
                   </span>
                 </span>
-                <span className="hint mt-0.5 block truncate">{s.desc}</span>
+                <span className="hint mt-0.5 hidden truncate sm:block">{s.desc}</span>
               </button>
             )
           })}

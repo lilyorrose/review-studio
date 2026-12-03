@@ -4,6 +4,7 @@ import { generateDraft } from '../lib/api.js'
 import { splitDraft } from '../lib/prompt.js'
 import { industryLabel, industryPhotoTemplate } from '../lib/templates.js'
 import { Badge, Icon } from '../ui.jsx'
+import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 const SCOPE_OPTIONS = [
   {
@@ -35,6 +36,7 @@ export default function Step2() {
   const [paste, setPaste] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const dictation = useMemoDictation()
   const settings = state.settings
   const provider = settings.provider
   const key = provider === 'anthropic' ? settings.anthropicKey : settings.openaiKey
@@ -103,6 +105,28 @@ export default function Step2() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
+        <section className="card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-bold text-[#191f28]">내 방문 메모</h2>
+              <p className="hint mt-0.5">
+                1단계와 같은 메모예요. 여기서 말해도 프롬프트에 바로 반영돼요.
+              </p>
+            </div>
+            <MicButton dictation={dictation} />
+          </div>
+          <textarea
+            className="input mt-2.5 min-h-[112px] resize-y text-[13px] leading-relaxed"
+            placeholder={`예)\n- 4명이서 방문, 룸 넓고 조용했음\n- 생일 데코 미리 해 주심`}
+            value={campaign.memo}
+            onChange={(e) => patch({ memo: e.target.value })}
+          />
+          <DictationStatus dictation={dictation} />
+          <p className="hint mt-1.5">
+            말한 내용은 앞에 쓴 메모를 지우지 않고 뒤에 이어 붙습니다.
+          </p>
+        </section>
+
         <section className="card p-4">
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-bold text-[#191f28]">출력 범위</h2>

@@ -6,6 +6,7 @@ import { isMissing } from '../lib/store.js'
 import { SAMPLE_NOTICE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
 import ConditionSummary from './ConditionSummary.jsx'
+import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 function Tri({ label, value, onChange }) {
   const options = [
@@ -40,6 +41,7 @@ function Tri({ label, value, onChange }) {
 
 export default function Step1() {
   const { campaign, patch, showToast, setCheckOpen } = useApp()
+  const dictation = useMemoDictation()
   const cond = campaign.conditions
   const biz = campaign.business
   const [kwText, setKwText] = useState((cond.keywords || []).join(', '))
@@ -364,13 +366,16 @@ export default function Step1() {
         </section>
 
         <section className="card p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-[#191f28]">내 방문 메모</h2>
-            <span className="hint">말하듯 편하게</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hint hidden sm:inline">말하듯 편하게</span>
+              <MicButton dictation={dictation} />
+            </div>
           </div>
           <p className="hint mt-1">
             실제로 겪은 일만 적어 주세요. 여기 적힌 것만 사실로 쓰고, 사진 자리도 이 내용에 맞춰
-            잡아 드려요.
+            잡아 드려요. 말로 적으면 아래 메모 끝에 차곡차곡 붙어요.
           </p>
 
           <div className="mt-3">
@@ -389,6 +394,10 @@ export default function Step1() {
             value={campaign.memo}
             onChange={(e) => patch({ memo: e.target.value })}
           />
+          <DictationStatus dictation={dictation} />
+          <p className="hint mt-1.5">
+            음성은 크롬에서 잘 돼요. 말한 내용은 앞에 쓴 메모를 지우지 않고 뒤에 이어 붙습니다.
+          </p>
         </section>
 
         <section className="card p-4">

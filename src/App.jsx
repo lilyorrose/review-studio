@@ -490,7 +490,7 @@ function TopBar({ onMenu }) {
           <div className="flex items-center gap-2">
             <select
               aria-label="작업 중인 캠페인"
-              className="w-full max-w-[132px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              className="w-full max-w-[168px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
               value={campaign?.id || ''}
               onChange={(e) => setActive(e.target.value)}
             >
@@ -500,12 +500,11 @@ function TopBar({ onMenu }) {
                 </option>
               ))}
             </select>
-            <Badge
-              tone={analysis.pct === 100 ? 'ok' : 'brand'}
-              className="hidden sm:inline-flex"
-            >
-              검수 {analysis.done}/{analysis.total}
-            </Badge>
+            <span className="hidden sm:inline-flex">
+              <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
+                검수 {analysis.done}/{analysis.total}
+              </Badge>
+            </span>
           </div>
           <p className="hint mt-0.5 hidden truncate sm:block">
             {industryLabel(campaign?.industry)} · 마감 {campaign?.conditions?.deadline || '확인 필요'}
@@ -521,7 +520,12 @@ function TopBar({ onMenu }) {
             <Icon name="copy" className="h-3.5 w-3.5" />
             프롬프트 복사
           </button>
-          <button type="button" className="btn btn-soft btn-sm" onClick={() => setCheckOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            onClick={() => setCheckOpen(true)}
+            aria-label="글 점검"
+          >
             <Icon name="clipboard" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">글 점검</span>
           </button>

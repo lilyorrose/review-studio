@@ -79,3 +79,43 @@ export async function generateDraft({ provider, key, model, prompt, maxTokens = 
     throw err
   }
 }
+
+const FREE_URL = 'https://text.pollinations.ai/openai'
+const countChars = (t) => String(t || '').replace(/\s/g, '').length
+
+async function callFree(messages) {
+  const res = await fetch(FREE_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'openai', messages }),
+  })
+  if (!res.ok) throw new Error('무료 AI가 잠시 바빠요 (' + res.status + '). 잠시 뒤에 다시 눌러 주세요.')
+  const data = await res.json()
+  return String(data.choices?.[0]?.message?.content || '').trim()
+}
+
+// 키 없이 0원으로 바로 초안을 만드는 경로. 글자 수가 모자라면 한 번 더 늘려 달라고 요청한다.
+export async function generateFree({ prompt, minChars = 1300 }) {
+  try {
+    let text = await callFree([{ role: 'user', content: prompt }])
+    if (!text) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
+    if (countChars(text) < minChars) {
+      const more = await callFree([
+        { role: 'user', content: prompt },
+        { role: 'assistant', content: text },
+        {
+          role: 'user',
+          content:
+            '본문이 공백 제외 ' + minChars + '자보다 짧아요. 같은 형식([제목]/[본문]/[해시태그])을 그대로 지키고, 소제목별 설명과 정보를 더 풍부하게 늘려서 공백 제외 ' + (minChars + 200) + '자 이상이 되도록 전체를 다시 써 주세요. 겪지 않은 경험은 여전히 만들지 마세요.',
+        },
+      ])
+      if (countChars(more) > countChars(text)) text = more
+    }
+    return { text }
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error('무료 AI에 연결하지 못했어요. 인터넷을 확인하거나 프롬프트 복사를 써 주세요.')
+    }
+    throw err
+  }
+}

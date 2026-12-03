@@ -462,8 +462,8 @@ function Sidebar({ page, go, open, onClose }) {
                 <p className="hint">무료 · 로컬 저장</p>
               </div>
             </div>
-            <p className="mt-2 px-1 text-[10.5px] leading-relaxed text-[#b0b8c1]">
-              리뷰 스튜디오 v1.0 · 글은 '초안'으로만 씁니다
+            <p className="mt-2 px-1 pb-1 text-[10.5px] leading-relaxed text-[#b0b8c1]">
+              v1.0 · 글은 '초안'으로만 씁니다
             </p>
           </div>
         </div>

@@ -1,0 +1,365 @@
+import React, { useState } from 'react'
+import { useApp } from '../context.js'
+import { generateDraft } from '../lib/api.js'
+import { splitDraft } from '../lib/prompt.js'
+import { industryLabel, industryPhotoTemplate } from '../lib/templates.js'
+import { Badge, Icon } from '../ui.jsx'
+
+const SCOPE_OPTIONS = [
+  {
+    value: 'blog',
+    title: '블로그 글만',
+    desc: '조건에 맞는 블로그 초안 하나',
+    items: ['제목 후보 3개', '본문 (소제목·사진 자리 포함)', '필수 해시태그'],
+  },
+  {
+    value: 'bundle',
+    title: '원샷 풀세트',
+    desc: '한 번에 네 가지를 받아요',
+    items: ['블로그 초안', '네이버 영수증 리뷰', '클립 자막 3줄', '인스타·스레드 캡션'],
+  },
+]
+
+export default function Step2() {
+  const {
+    campaign,
+    patch,
+    promptText,
+    state,
+    copy,
+    openClaude,
+    openChatGPT,
+    showToast,
+    go,
+  } = useApp()
+  const [paste, setPaste] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const settings = state.settings
+  const provider = settings.provider
+  const key = provider === 'anthropic' ? settings.anthropicKey : settings.openaiKey
+  const model = provider === 'anthropic' ? settings.anthropicModel : settings.openaiModel
+  const canGenerate = provider !== 'none' && Boolean(key)
+
+  const applyText = (text, silent = false) => {
+    const parts = splitDraft(text)
+    if (!parts.body && !parts.title) {
+      showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')
+      return false
+    }
+    patch((c) => ({
+      draft: {
+        ...c.draft,
+        title: parts.title || c.draft.title,
+        body: parts.body || c.draft.body,
+        hashtags: parts.hashtags || c.draft.hashtags,
+        titleCandidates: parts.titleCandidates?.length
+          ? parts.titleCandidates
+          : c.draft.titleCandidates,
+      },
+      extras: {
+        receipt: parts.receipt || c.extras.receipt,
+        clip: parts.clip || c.extras.clip,
+        caption: parts.caption || c.extras.caption,
+        thread: parts.thread || c.extras.thread,
+      },
+      step: 3,
+    }))
+    if (!silent) showToast('제목·본문·해시태그로 나눠 담았어요.')
+    return true
+  }
+
+  const runGenerate = async () => {
+    setError('')
+    setLoading(true)
+    try {
+      const { text } = await generateDraft({
+        provider,
+        key,
+        model,
+        prompt: promptText,
+      })
+      const ok = applyText(text, true)
+      if (ok) showToast('초안을 만들었어요. 미리보기에서 다듬어 보세요.')
+    } catch (err) {
+      setError(err.message || '생성하지 못했어요.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const included = [
+    { label: '캠페인 조건·안내문', ok: Boolean(campaign.noticeText && campaign.conditions.keywords?.length) },
+    { label: '업체 기본 정보', ok: Boolean(campaign.business.name) },
+    { label: '내 방문 메모', ok: Boolean(campaign.memo) },
+    { label: '필수 해시태그', ok: Boolean(campaign.conditions.hashtags?.length) },
+    { label: `사진 ${industryPhotoTemplate(campaign.industry).length}컷 템플릿`, ok: true },
+    { label: '내 말투 참고 글', ok: Boolean(state.voice.samples) },
+    { label: '[확인 필요] 규칙', ok: true },
+  ]
+
+  const extras = campaign.extras || {}
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
+      <div className="space-y-3">
+        <section className="card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-bold text-[#191f28]">출력 범위</h2>
+            <Badge tone="brand">프롬프트에 바로 반영</Badge>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {SCOPE_OPTIONS.map((opt) => {
+              const selected = (campaign.outputScope || 'blog') === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => patch({ outputScope: opt.value })}
+                  className={`rounded-[14px] border p-3 text-left transition-colors ${
+                    selected
+                      ? 'border-[#3182f6] bg-[#f5f9ff]'
+                      : 'border-[#e5e8eb] bg-white hover:bg-[#fbfcfd]'
+                  }`}
+                  aria-pressed={selected}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-bold text-[#191f28]">{opt.title}</span>
+                    <span
+                      className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border ${
+                        selected
+                          ? 'border-[#3182f6] bg-[#3182f6] text-white'
+                          : 'border-[#d1d6db] bg-white'
+                      }`}
+                    >
+                      {selected && <Icon name="check" className="h-3 w-3" strokeWidth={2.6} />}
+                    </span>
+                  </div>
+                  <p className="hint mt-0.5">{opt.desc}</p>
+                  <ul className="mt-2 space-y-1">
+                    {opt.items.map((item) => (
+                      <li key={item} className="flex items-center gap-1.5 text-[11.5px] text-[#4e5968]">
+                        <span
+                          className={`h-[3px] w-[3px] rounded-full ${
+                            selected ? 'bg-[#3182f6]' : 'bg-[#b0b8c1]'
+                          }`}
+                        />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              )
+            })}
+          </div>
+          <p className="hint mt-2.5">
+            풀세트를 고르면 같은 방문 기록으로 영수증 리뷰·클립 자막·캡션까지 한 번에 받아요. 받은
+            글은 3단계 아래 '부가 산출물'에 따로 담깁니다.
+          </p>
+        </section>
+
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
+            <div>
+              <h2 className="text-[15px] font-bold text-[#191f28]">맞춤 프롬프트</h2>
+              <p className="hint mt-0.5">
+                {promptText.length.toLocaleString()}자 · 비용 0원 · 복사해서 Claude에 붙여넣기
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => copy(promptText, '프롬프트를 복사했어요. Claude에 붙여넣으면 돼요.')}
+              >
+                <Icon name="copy" className="h-3.5 w-3.5" />
+                프롬프트 복사
+              </button>
+              <button type="button" className="btn btn-line btn-sm" onClick={openClaude}>
+                Claude 열기
+                <Icon name="external" className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" className="btn btn-line btn-sm" onClick={openChatGPT}>
+                ChatGPT
+                <Icon name="external" className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="max-h-[440px] overflow-y-auto bg-[#fbfcfd] px-4 py-3 thin-scroll">
+            <pre className="pre">{promptText}</pre>
+          </div>
+          <div className="border-t border-[#e5e8eb] px-4 py-2.5">
+            <p className="hint">
+              Claude에 붙여넣고 초안을 받은 뒤, 아래 칸에 결과를 그대로 붙여넣으면 제목·본문·해시태그로
+              나눠 담아 드려요.
+            </p>
+          </div>
+        </section>
+
+        <section className="card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-bold text-[#191f28]">AI 결과 붙여넣기</h2>
+            <Badge tone="gray">제목 / 본문 / 해시태그 자동 분리</Badge>
+          </div>
+          <textarea
+            className="input mt-3 min-h-[150px] resize-y text-[12.5px] leading-relaxed"
+            placeholder={'[제목]\n...\n\n[본문]\n...\n\n[해시태그]\n...'}
+            value={paste}
+            onChange={(e) => setPaste(e.target.value)}
+          />
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-soft"
+              disabled={!paste.trim()}
+              onClick={() => applyText(paste)}
+            >
+              <Icon name="spark" className="h-4 w-4" />
+              나눠서 담기
+            </button>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => setPaste('')}>
+              비우기
+            </button>
+            <span className="hint">표시가 없으면 전체를 본문으로 담아요.</span>
+          </div>
+
+          {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread) && (
+            <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] p-3">
+              <p className="text-[12.5px] font-semibold text-[#4e5968]">부가 산출물</p>
+              <div className="mt-2 space-y-2">
+                {[
+                  ['영수증 리뷰', extras.receipt, 'receipt'],
+                  ['클립 자막', extras.clip, 'clip'],
+                  ['인스타 캡션', extras.caption, 'caption'],
+                  ['스레드 캡션', extras.thread, 'thread'],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value, key]) => (
+                    <div key={key} className="rounded-lg border border-[#e5e8eb] bg-white p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11.5px] font-semibold text-[#6b7684]">{label}</span>
+                        <button
+                          type="button"
+                          className="btn btn-soft btn-xs"
+                          onClick={() => copy(value, `${label}를 복사했어요.`)}
+                        >
+                          복사
+                        </button>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#333d4b]">
+                        {value}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <aside className="space-y-3 lg:sticky lg:top-[92px] lg:self-start">
+        <section className="card p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[14px] font-bold text-[#191f28]">API로 바로 생성</h3>
+            <Badge tone={canGenerate ? 'ok' : 'gray'}>{canGenerate ? '연결됨' : '선택'}</Badge>
+          </div>
+
+          {canGenerate ? (
+            <>
+              <p className="hint mt-1">
+                {provider === 'anthropic' ? 'Claude' : 'OpenAI'} · {model}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary mt-3 w-full"
+                onClick={runGenerate}
+                disabled={loading}
+              >
+                {loading ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    초안 쓰는 중…
+                  </>
+                ) : (
+                  <>
+                    <Icon name="spark" className="h-4 w-4" />
+                    초안 생성
+                  </>
+                )}
+              </button>
+              {error && (
+                <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">
+                  {error}
+                </p>
+              )}
+              <p className="hint mt-2">
+                키는 이 브라우저(localStorage)에만 저장돼요. 회사·학교 계정과 섞이지 않게 개인 키를
+                쓰세요.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="hint mt-1">
+                키를 넣으면 프롬프트 복사 없이 사이트 안에서 초안을 만들 수 있어요. 없어도 위
+                프롬프트로 0원에 쓸 수 있습니다.
+              </p>
+              <button type="button" className="btn btn-line mt-3 w-full" onClick={() => go('settings')}>
+                설정에서 키 넣기
+                <Icon name="chevron" className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </section>
+
+        <section className="card overflow-hidden">
+          <div className="border-b border-[#e5e8eb] px-4 py-3">
+            <h3 className="text-[14px] font-bold text-[#191f28]">프롬프트에 들어간 것</h3>
+          </div>
+          <ul className="divide-y divide-[#f2f4f6]">
+            {included.map((item) => (
+              <li key={item.label} className="flex items-center gap-2 px-4 py-2.5">
+                <span
+                  className={`flex h-4 w-4 flex-none items-center justify-center rounded-full ${
+                    item.ok ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#f2f4f6] text-[#b0b8c1]'
+                  }`}
+                >
+                  <Icon name={item.ok ? 'check' : 'x'} className="h-2.5 w-2.5" strokeWidth={2.6} />
+                </span>
+                <span className={`text-[12px] ${item.ok ? 'text-[#4e5968]' : 'text-[#b0b8c1]'}`}>
+                  {item.label}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-[#f2f4f6] px-4 py-2.5">
+            <p className="hint">
+              {industryLabel(campaign.industry)} 사진 구성표가 들어가요. 업종을 바꾸면 함께
+              바뀝니다.
+            </p>
+          </div>
+        </section>
+
+        {(!campaign.conditions.keywords?.length || !campaign.memo) && (
+          <section className="card border-[#f3ead5] bg-[#fdf9ef] p-4">
+            <p className="text-[12.5px] font-semibold text-[#8f6623]">프롬프트가 비어 있어요</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#8f6623]/80">
+              1단계에서 안내문을 붙여넣고 조건을 채우면 프롬프트 품질이 확 올라가요.
+            </p>
+            <button
+              type="button"
+              className="btn btn-line btn-sm mt-2"
+              onClick={() => patch({ step: 1 })}
+            >
+              1단계로
+            </button>
+          </section>
+        )}
+
+        <button type="button" className="btn btn-primary w-full" onClick={() => patch({ step: 3 })}>
+          초안 받았어요 · 미리보기로
+          <Icon name="chevron" className="h-4 w-4" />
+        </button>
+      </aside>
+    </div>
+  )
+}

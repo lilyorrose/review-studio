@@ -1,0 +1,230 @@
+import React from 'react'
+import { useApp } from '../context.js'
+import { Badge, Bar, Icon } from '../ui.jsx'
+
+function RailCard({ title, right, children, className = '' }) {
+  return (
+    <section className={`card overflow-hidden ${className}`}>
+      <div className="flex items-center justify-between gap-2 border-b border-[#e5e8eb] px-3.5 py-2.5">
+        <h3 className="text-[13px] font-bold text-[#191f28]">{title}</h3>
+        {right}
+      </div>
+      <div className="px-3.5 py-3">{children}</div>
+    </section>
+  )
+}
+
+export default function ReviewRail({ campaign, analysis }) {
+  const { patch, showToast } = useApp()
+  const cond = campaign.conditions || {}
+  const chars = analysis.chars
+
+  const replacePhrase = (find, suggest) => {
+    if (!find) return
+    patch((c) => {
+      const swap = (s) => String(s || '').split(find).join(suggest || '')
+      return {
+        draft: {
+          ...c.draft,
+          title: swap(c.draft.title),
+          body: swap(c.draft.body),
+          hashtags: swap(c.draft.hashtags),
+        },
+      }
+    })
+    showToast(suggest ? `"${find}" → "${suggest}"로 바꿨어요.` : `"${find}"를 지웠어요.`)
+  }
+
+  const toggleItem = (item) => {
+    patch((c) => ({ checklist: { ...c.checklist, [item.id]: !item.checked } }))
+  }
+
+  return (
+    <div className="space-y-3">
+      <RailCard
+        title="글자 수"
+        right={cond.minChars ? <Badge tone={analysis.charPct >= 100 ? 'ok' : 'warn'}>{analysis.charPct}%</Badge> : null}
+      >
+        <div className="flex items-baseline gap-1">
+          <span className="text-[26px] font-bold leading-none tabular-nums text-[#191f28]">
+            {chars.noSpace.toLocaleString()}
+          </span>
+          <span className="text-[12px] font-medium text-[#6b7684]">자 (공백 제외)</span>
+        </div>
+        <p className="hint mt-1">공백 포함 {chars.withSpace.toLocaleString()}자</p>
+        {cond.minChars ? (
+          <>
+            <Bar
+              value={analysis.charPct}
+              tone={analysis.charPct >= 100 ? 'ok' : analysis.charPct >= 60 ? 'brand' : 'warn'}
+              className="mt-2.5"
+            />
+            <p className="hint mt-1.5">
+              목표 {cond.minChars.toLocaleString()}자 ·{' '}
+              {analysis.charPct >= 100
+                ? '채웠어요'
+                : `${(cond.minChars - chars.noSpace).toLocaleString()}자 남았어요`}
+            </p>
+          </>
+        ) : (
+          <p className="hint mt-2">1단계에서 최소 글자 수를 넣으면 진행률을 보여 드려요.</p>
+        )}
+      </RailCard>
+
+      <RailCard
+        title="필수 키워드"
+        right={<Badge tone="gray">{analysis.keywordHits.length}개</Badge>}
+      >
+        {analysis.keywordHits.length === 0 ? (
+          <p className="hint">1단계에서 필수 키워드를 넣어 주세요.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {analysis.keywordHits.map((k) => (
+              <li key={k.kw} className="flex items-center gap-2">
+                <span
+                  className={`flex h-4 w-4 flex-none items-center justify-center rounded-full ${
+                    k.count > 0 ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'
+                  }`}
+                >
+                  <Icon name={k.count > 0 ? 'check' : 'x'} className="h-2.5 w-2.5" strokeWidth={2.6} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[12px] text-[#333d4b]">{k.kw}</span>
+                <span
+                  className={`text-[11.5px] font-semibold tabular-nums ${
+                    k.count > 0 ? 'text-[#2f855a]' : 'text-[#b9473f]'
+                  }`}
+                >
+                  {k.count}회
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="hint mt-2">제목 + 본문에서 센 횟수예요. 0회면 빨갛게 표시돼요.</p>
+      </RailCard>
+
+      <RailCard
+        title="금지어 · AI 표현"
+        right={
+          analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length > 0 ? (
+            <Badge tone="danger">
+              {analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length}종
+            </Badge>
+          ) : (
+            <Badge tone="ok">깨끗함</Badge>
+          )
+        }
+      >
+        {analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length ===
+        0 ? (
+          <p className="text-[12px] leading-relaxed text-[#2f855a]">
+            걸리는 것이 없어요.
+            <span className="mt-1 block text-[11px] text-[#8b95a1]">
+              AI 상투구·금지어·단정 표현을 찾지 못했어요.
+            </span>
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {[...analysis.aiHits, ...analysis.certaintyHits].map((hit) => (
+              <li key={`ai-${hit.find}`} className="rounded-lg bg-[#fbf3f2] px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[12px] font-semibold text-[#b9473f]">
+                    “{hit.find}” <span className="font-normal">{hit.total}회</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-line btn-xs flex-none"
+                    onClick={() => replacePhrase(hit.find, hit.suggest)}
+                  >
+                    {hit.suggest ? `→ ${hit.suggest}` : '지우기'}
+                  </button>
+                </div>
+              </li>
+            ))}
+            {analysis.forbiddenHits.map((hit) => (
+              <li key={`fb-${hit.find}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[12px] font-semibold text-[#b9473f]">
+                    금지어 “{hit.find}” <span className="font-normal">{hit.total}회</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-line btn-xs flex-none"
+                    onClick={() => replacePhrase(hit.find, '')}
+                  >
+                    지우기
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {campaign.tone?.soften && (
+          <p className="hint mt-2">단정 표현 완화가 켜져 있어 '확실히·반드시' 같은 말도 함께 찾아요.</p>
+        )}
+      </RailCard>
+
+      <RailCard
+        title="게시 전 체크리스트"
+        right={
+          <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
+            {analysis.done}/{analysis.total} · {analysis.pct}%
+          </Badge>
+        }
+      >
+        <Bar value={analysis.pct} tone={analysis.pct === 100 ? 'ok' : 'brand'} />
+        <ul className="thin-scroll mt-2.5 max-h-[290px] space-y-0.5 overflow-y-auto pr-0.5">
+          {analysis.checklist.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => toggleItem(item)}
+                className="flex w-full items-start gap-2 rounded-lg px-1 py-1.5 text-left hover:bg-[#f9fafb]"
+              >
+                <span className={`checkbox mt-[1px] ${item.checked ? 'on' : ''}`}>
+                  {item.checked && <Icon name="check" className="h-2.5 w-2.5" strokeWidth={3} />}
+                </span>
+                <span
+                  className={`flex-1 text-[11.5px] leading-snug ${
+                    item.checked ? 'text-[#8b95a1]' : 'text-[#333d4b]'
+                  }`}
+                >
+                  {item.label}
+                </span>
+                {item.auto !== null && !item.manual && (
+                  <span className="mt-[1px] flex-none rounded bg-[#f2f4f6] px-1 py-[1px] text-[9.5px] font-semibold text-[#8b95a1]">
+                    자동
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="hint mt-2">
+          자동 표시는 글에서 바로 판정한 항목이에요. 눌러서 직접 체크할 수도 있어요.
+        </p>
+      </RailCard>
+
+      <RailCard title="구성 요소">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: '소제목', value: analysis.counts.headings },
+            { label: '문단', value: analysis.counts.paragraphs },
+            { label: '사진 자리', value: analysis.counts.photos },
+            { label: '해시태그', value: analysis.counts.hashtags },
+          ].map((item) => (
+            <div key={item.label} className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
+              <p className="text-[10.5px] text-[#8b95a1]">{item.label}</p>
+              <p className="mt-0.5 text-[16px] font-bold tabular-nums text-[#191f28]">{item.value}</p>
+            </div>
+          ))}
+        </div>
+        {cond.photoMin ? (
+          <p className={`hint mt-2 ${analysis.counts.photos < cond.photoMin ? 'text-[#b9473f]' : ''}`}>
+            사진 {cond.photoMin}장 조건 · {analysis.counts.photos >= cond.photoMin ? '충족' : `${cond.photoMin - analysis.counts.photos}장 부족`}
+          </p>
+        ) : null}
+      </RailCard>
+    </div>
+  )
+}

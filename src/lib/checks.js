@@ -1,0 +1,203 @@
+// AI 티가 나는 상투구와 대체 표현
+export const AI_PHRASES = [
+  { find: '완벽한', suggest: '만족스러운' },
+  { find: '완벽했', suggest: '좋았' },
+  { find: '다채로운', suggest: '여러 가지' },
+  { find: '결론적으로', suggest: '정리하면' },
+  { find: '방문해 보시는 건 어떨까요', suggest: '한 번 가 보세요' },
+  { find: '어떨까요', suggest: '어때요' },
+  { find: '잊지 못할', suggest: '기억에 남는' },
+  { find: '현대인들에게', suggest: '요즘은' },
+  { find: '바쁜 일상 속', suggest: '바쁜 하루 사이' },
+  { find: '힐링', suggest: '쉬어 가는 시간' },
+  { find: '즐거운 시간 보내시길 바랍니다', suggest: '즐겁게 다녀오세요' },
+  { find: '매력을 느낄 수 있습니다', suggest: '매력이 있어요' },
+  { find: '다양한 메뉴를 즐길 수 있습니다', suggest: '메뉴가 여러 가지예요' },
+  { find: '눈길을 사로잡는', suggest: '눈에 띄는' },
+  { find: '세심한 배려', suggest: '자세히 챙겨 주는' },
+  { find: '새로운 경험을 선사합니다', suggest: '새로운 경험이었어요' },
+  { find: '사랑받는', suggest: '많이 찾는' },
+  { find: '최고의', suggest: '좋은' },
+  { find: '그야말로', suggest: '정말' },
+  { find: '라고 할 수 있습니다', suggest: '예요' },
+  { find: '라고 생각합니다', suggest: '라고 느꼈어요' },
+  { find: '소중한 시간', suggest: '좋은 시간' },
+  { find: '특별한 경험', suggest: '색다른 경험' },
+  { find: '또한,', suggest: '그리고' },
+  { find: '더불어,', suggest: '같이' },
+  { find: '아울러,', suggest: '그리고' },
+]
+
+// 단정 표현 (설정에서 '추측 표현으로 완화'를 켰을 때 함께 검사)
+export const CERTAIN_PHRASES = [
+  { find: '확실히', suggest: '아마' },
+  { find: '틀림없이', suggest: '아마' },
+  { find: '반드시', suggest: '꼭' },
+  { find: '무조건', suggest: '아마' },
+  { find: '정말 최고', suggest: '좋았어요' },
+  { find: '최상', suggest: '좋은 편' },
+]
+
+export const CHECKLIST = [
+  { id: 'title_kw', label: '제목에 필수 키워드 포함' },
+  { id: 'body_kw', label: '본문에 필수 키워드 모두 포함' },
+  { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
+  { id: 'chars', label: '최소 글자 수 충족' },
+  { id: 'photos', label: '사진 장수 조건 충족' },
+  { id: 'photo_outside', label: '외관·간판 사진' },
+  { id: 'photo_inside', label: '내부·시설 사진' },
+  { id: 'photo_menu', label: '메뉴판·가격 사진' },
+  { id: 'photo_closeup', label: '음식·제품 근접 사진' },
+  { id: 'video', label: '동영상 또는 GIF 첨부' },
+  { id: 'map', label: '네이버 지도 첨부' },
+  { id: 'mosaic', label: '사람 얼굴 모자이크' },
+  { id: 'hashtags', label: '필수 해시태그 삽입' },
+  { id: 'public', label: '전체 공개 · 6개월 유지' },
+]
+
+export const stripMarkers = (body) =>
+  String(body || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*#{2,3}\s*/, ''))
+    .join('\n')
+
+export const cleanForCount = (body) =>
+  String(body || '')
+    .split('\n')
+    .filter((line) => !/^\s*\[(사진|지도)/.test(line))
+    .map((line) => line.replace(/^\s*#{2,3}\s*/, ''))
+    .join('\n')
+
+export const countChars = (body) => {
+  const text = cleanForCount(body)
+  const noSpace = text.replace(/\s/g, '').length
+  const withSpace = text.replace(/\n/g, '').length
+  return { noSpace, withSpace }
+}
+
+export const countOccurrences = (text, needle) => {
+  const t = String(text || '').toLowerCase()
+  const n = String(needle || '').trim().toLowerCase()
+  if (!n) return 0
+  let count = 0
+  let idx = 0
+  while ((idx = t.indexOf(n, idx)) !== -1) {
+    count += 1
+    idx += n.length
+  }
+  return count
+}
+
+export const photoSlots = (body) => {
+  const out = []
+  const re = /^\s*\[사진[^\]]*\]\s*(.*)$/gm
+  let m
+  while ((m = re.exec(String(body || '')))) out.push({ desc: (m[1] || '').trim() })
+  return out
+}
+
+export const hashtagList = (text) =>
+  (String(text || '').match(/#[^\s#,.、()<>"'“”]+/g) || []).map((t) =>
+    t.replace(/[)\]}]+$/, '')
+  )
+
+export const countHashtags = (body, hashtags) =>
+  Array.from(new Set([...hashtagList(body), ...hashtagList(hashtags)]))
+
+export const countHeadings = (body) =>
+  String(body || '')
+    .split('\n')
+    .filter((l) => /^\s*(#{2,3}\s+|■\s+)/.test(l)).length
+
+export const countParagraphs = (body) =>
+  String(body || '')
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean).length
+
+const findHits = (text, list, limitPerPhrase = 9) =>
+  list
+    .map((p) => ({
+      ...p,
+      count: Math.min(countOccurrences(text, p.find), limitPerPhrase),
+      total: countOccurrences(text, p.find),
+    }))
+    .filter((p) => p.count > 0)
+
+export function analyze({ draft, conditions, checklist, settings, tone }) {
+  const body = draft?.body || ''
+  const title = draft?.title || ''
+  const hashtags = draft?.hashtags || ''
+  const chars = countChars(body)
+  const photos = photoSlots(body)
+  const tags = countHashtags(body, hashtags)
+  const hasMap = /^\s*\[지도/m.test(body) || /(네이버\s*지도)/.test(body)
+  const hasFairTrade = /(제공받아\s*작성|제공\s*받아\s*작성|경제적\s*이해관계|공정위)/.test(body)
+
+  const keywordHits = (conditions?.keywords || []).map((kw) => ({
+    kw,
+    count: countOccurrences(title, kw) + countOccurrences(body, kw),
+  }))
+
+  const fullText = [title, body, hashtags].filter(Boolean).join('\n')
+  const aiHits = findHits(fullText, [
+    ...AI_PHRASES,
+    ...((settings?.customPhrases || []).filter((p) => p.find && p.suggest)),
+  ])
+  const forbiddenHits = findHits(
+    fullText,
+    (settings?.forbidden || []).filter(Boolean).map((f) => ({ find: f, suggest: '' }))
+  )
+  const certaintyHits = tone?.soften ? findHits(fullText, CERTAIN_PHRASES) : []
+
+  const auto = {
+    title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
+    body_kw:
+      (conditions?.keywords || []).length > 0 &&
+      (conditions?.keywords || []).every((kw) => countOccurrences(body, kw) > 0),
+    fair_trade: hasFairTrade,
+    chars: conditions?.minChars ? chars.noSpace >= conditions.minChars : null,
+    photos: conditions?.photoMin ? photos.length >= conditions.photoMin : null,
+    photo_outside: photos.some((p) => /외관|간판|입구|건물/.test(p.desc)),
+    photo_inside: photos.some((p) => /내부|룸|시설|인테리어|테이블|홀/.test(p.desc)),
+    photo_menu: photos.some((p) => /메뉴판|메뉴|가격|요금/.test(p.desc)),
+    photo_closeup: photos.some((p) => /근접|클로즈업|음식|음료|디저트|케이크|제품/.test(p.desc)),
+    map: hasMap,
+    hashtags:
+      (conditions?.hashtags || []).length > 0 &&
+      (conditions?.hashtags || []).every((h) => tags.includes(h)),
+  }
+
+  const items = CHECKLIST.map((item) => {
+    const manual = checklist ? checklist[item.id] : undefined
+    const autoValue = auto[item.id]
+    const hasAuto = autoValue !== undefined && autoValue !== null
+    const checked = manual === true ? true : manual === false ? false : Boolean(autoValue)
+    return { ...item, checked, auto: hasAuto ? autoValue : null, manual: manual === true || manual === false }
+  })
+
+  const done = items.filter((i) => i.checked).length
+
+  return {
+    chars,
+    charPct: conditions?.minChars
+      ? Math.min(100, Math.round((chars.noSpace / conditions.minChars) * 100))
+      : null,
+    keywordHits,
+    aiHits,
+    forbiddenHits,
+    certaintyHits,
+    photos,
+    tags,
+    counts: {
+      headings: countHeadings(body),
+      paragraphs: countParagraphs(body),
+      photos: photos.length,
+      hashtags: tags.length,
+    },
+    checklist: items,
+    done,
+    total: items.length,
+    pct: Math.round((done / items.length) * 100),
+  }
+}

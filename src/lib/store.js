@@ -1,0 +1,192 @@
+import {
+  SAMPLE_NOTICE,
+  SAMPLE_BODY,
+  SAMPLE_TITLE,
+  SAMPLE_HASHTAGS,
+  SAMPLE_BUSINESS,
+  SAMPLE_MEMO,
+} from './sample.js'
+
+export const STORAGE_KEY = 'review-studio.v1'
+
+export const uid = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+
+export const emptyConditions = () => ({
+  keywords: [],
+  hashtags: [],
+  minChars: null,
+  photoMin: null,
+  needVideo: null,
+  needMap: null,
+  needFairTrade: null,
+  needReceipt: null,
+  aiBanned: null,
+  deadline: '',
+  provide: '',
+  place: '',
+  visitWindow: '',
+  cautions: '',
+})
+
+export const emptyBusiness = () => ({
+  name: '',
+  address: '',
+  phone: '',
+  hours: '',
+  parking: '',
+})
+
+export const emptyDraft = () => ({
+  title: '',
+  body: '',
+  hashtags: '',
+  titleCandidates: [],
+})
+
+export const emptyExtras = () => ({ receipt: '', clip: '', caption: '', thread: '' })
+
+export const emptyTone = () => ({
+  lineMode: 'short', // short | sentence
+  speech: 'polite', // polite | plain
+  soften: true,
+})
+
+export const newCampaign = (patch = {}) => ({
+  id: uid(),
+  name: '새 캠페인',
+  industry: 'food', // food | beauty | party | product
+  status: '작성 중',
+  noticeText: '',
+  conditions: emptyConditions(),
+  parsed: null,
+  business: emptyBusiness(),
+  memo: '',
+  tone: emptyTone(),
+  outputScope: 'blog', // blog | bundle
+  draft: emptyDraft(),
+  extras: emptyExtras(),
+  checklist: {},
+  step: 1,
+  savedAt: new Date().toISOString(),
+  createdAt: new Date().toISOString(),
+  ...patch,
+})
+
+const sampleCampaign = () =>
+  newCampaign({
+    id: 'sample-oceanview',
+    name: '샘플 · 포항 오션뷰 파티룸',
+    industry: 'party',
+    status: '검수 중',
+    sample: true,
+    noticeText: SAMPLE_NOTICE,
+    conditions: {
+      keywords: ['포항 파티룸', '포항 파티룸 추천', '오션뷰 파티룸'],
+      hashtags: [
+        '#포항파티룸',
+        '#포항파티룸추천',
+        '#오션뷰파티룸',
+        '#포항데이트',
+        '#포항모임장소',
+        '#생일파티',
+      ],
+      minChars: 1000,
+      photoMin: 15,
+      needVideo: true,
+      needMap: true,
+      needFairTrade: true,
+      needReceipt: true,
+      aiBanned: true,
+      deadline: '2026-12-18',
+      provide: '파티룸 프라이빗 룸 3시간 이용 (4인 기준) + 생일 데코 세팅',
+      place: '경북 포항시 북구 해안로 (선정 후 상세 주소 안내)',
+      visitWindow: '2026-12-01 ~ 2026-12-20',
+      cautions: 'AI 리뷰 금지 · 직접 찍은 사진만 · 전체 공개 6개월 유지',
+    },
+    parsed: { recognized: 12, total: 14 },
+    business: SAMPLE_BUSINESS,
+    memo: SAMPLE_MEMO,
+    draft: {
+      title: SAMPLE_TITLE,
+      body: SAMPLE_BODY,
+      hashtags: SAMPLE_HASHTAGS,
+      titleCandidates: [],
+    },
+    step: 3,
+  })
+
+export const defaultState = () => {
+  const sample = sampleCampaign()
+  return {
+    version: 1,
+    campaigns: [sample],
+    activeId: sample.id,
+    settings: {
+      provider: 'none', // none | anthropic | openai
+      anthropicKey: '',
+      anthropicModel: 'claude-sonnet-4-5',
+      openaiKey: '',
+      openaiModel: 'gpt-4.1',
+      forbidden: ['최저가', '1위', '보장', '무조건', '완벽'],
+      customPhrases: [],
+      workspaceName: '내 작업공간',
+    },
+    voice: {
+      samples: '',
+      note: '',
+    },
+    versions: [],
+  }
+}
+
+export function normalizeState(parsed) {
+  if (!parsed || !Array.isArray(parsed.campaigns) || parsed.campaigns.length === 0) return null
+  const base = defaultState()
+  const state = {
+    ...base,
+    ...parsed,
+    settings: { ...base.settings, ...(parsed.settings || {}) },
+    voice: { ...base.voice, ...(parsed.voice || {}) },
+    versions: Array.isArray(parsed.versions) ? parsed.versions : [],
+    campaigns: parsed.campaigns.map((c) => ({
+      ...newCampaign(),
+      ...c,
+      conditions: { ...emptyConditions(), ...(c.conditions || {}) },
+      business: { ...emptyBusiness(), ...(c.business || {}) },
+      tone: { ...emptyTone(), ...(c.tone || {}) },
+      draft: { ...emptyDraft(), ...(c.draft || {}) },
+      extras: { ...emptyExtras(), ...(c.extras || {}) },
+      checklist: c.checklist || {},
+    })),
+  }
+  if (!state.campaigns.find((c) => c.id === state.activeId)) {
+    state.activeId = state.campaigns[0].id
+  }
+  return state
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return defaultState()
+    return normalizeState(JSON.parse(raw)) || defaultState()
+  } catch (err) {
+    console.warn('저장된 작업을 불러오지 못했습니다.', err)
+    return defaultState()
+  }
+}
+
+export function saveState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch (err) {
+    console.warn('저장하지 못했습니다.', err)
+  }
+}
+
+export const activeCampaign = (state) =>
+  state.campaigns.find((c) => c.id === state.activeId) || state.campaigns[0]
+
+export const isMissing = (value) =>
+  !value || /확인\s*필요/.test(String(value))

@@ -1,0 +1,718 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  loadState,
+  saveState,
+  defaultState,
+  newCampaign,
+  uid,
+  activeCampaign,
+  normalizeState,
+} from './lib/store.js'
+import { AppCtx } from './context.js'
+import { buildPrompt } from './lib/prompt.js'
+import { analyze, stripMarkers } from './lib/checks.js'
+import { copyText } from './lib/clipboard.js'
+import { industryLabel } from './lib/templates.js'
+import { Icon, Badge, Modal, Bar } from './ui.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Studio from './pages/Studio.jsx'
+import Voice from './pages/Voice.jsx'
+import Archive from './pages/Archive.jsx'
+import Settings from './pages/Settings.jsx'
+
+const PAGES = ['dashboard', 'studio', 'voice', 'archive', 'settings']
+
+const NAV = [
+  { id: 'dashboard', label: '대시보드', desc: '캠페인 현황', icon: 'dashboard' },
+  { id: 'studio', label: '글 스튜디오', desc: '작성·검수', icon: 'pen' },
+  { id: 'voice', label: '내 말투·템플릿', desc: '문체·금지어', icon: 'voice' },
+  { id: 'archive', label: '보관함', desc: '저장된 글', icon: 'archive' },
+  { id: 'settings', label: '설정', desc: 'API·백업', icon: 'gear' },
+]
+
+function useHashPage() {
+  const read = () => {
+    const h = window.location.hash.replace(/^#\/?/, '')
+    return PAGES.includes(h) ? h : 'dashboard'
+  }
+  const [page, setPage] = useState(read)
+  useEffect(() => {
+    const onChange = () => setPage(read())
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  const go = useCallback((p) => {
+    window.location.hash = `/${p}`
+    setPage(p)
+    window.scrollTo({ top: 0 })
+  }, [])
+  return [page, go]
+}
+
+export default function App() {
+  const [state, setState] = useState(() => loadState())
+  const [page, go] = useHashPage()
+  const [drawer, setDrawer] = useState(false)
+  const [toast, setToast] = useState(null)
+  const [checkOpen, setCheckOpen] = useState(false)
+  const toastTimer = useRef(null)
+
+  const campaign = useMemo(() => activeCampaign(state), [state])
+
+  // 자동 저장
+  useEffect(() => {
+    const t = setTimeout(() => saveState(state), 250)
+    return () => clearTimeout(t)
+  }, [state])
+
+  useEffect(() => {
+    if (!drawer) return
+    const onKey = (e) => e.key === 'Escape' && setDrawer(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawer])
+
+  const showToast = useCallback((text, tone = 'default') => {
+    setToast({ id: Date.now(), text, tone })
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 2800)
+  }, [])
+
+  useEffect(() => () => toastTimer.current && clearTimeout(toastTimer.current), [])
+
+  const patch = useCallback((updater) => {
+    setState((prev) => ({
+      ...prev,
+      campaigns: prev.campaigns.map((c) =>
+        c.id === prev.activeId
+          ? {
+              ...c,
+              ...(typeof updater === 'function' ? updater(c) : updater),
+              savedAt: new Date().toISOString(),
+            }
+          : c
+      ),
+    }))
+  }, [])
+
+  const setActive = useCallback((id) => {
+    setState((prev) => ({
+      ...prev,
+      activeId: id,
+    }))
+  }, [])
+
+  const addCampaign = useCallback(
+    (patchObj = {}) => {
+      const c = newCampaign({ name: patchObj.name || '새 캠페인', ...patchObj })
+      setState((prev) => ({
+        ...prev,
+        campaigns: [c, ...prev.campaigns],
+        activeId: c.id,
+      }))
+      go('studio')
+      showToast('새 캠페인을 만들었어요. 안내문부터 붙여넣어 보세요.')
+      return c
+    },
+    [go, showToast]
+  )
+
+  const deleteCampaign = useCallback(
+    (id) => {
+      setState((prev) => {
+        const campaigns = prev.campaigns.filter((c) => c.id !== id)
+        if (campaigns.length === 0) {
+          const fresh = newCampaign()
+          return { ...prev, campaigns: [fresh], activeId: fresh.id }
+        }
+        return {
+          ...prev,
+          campaigns,
+          activeId: prev.activeId === id ? campaigns[0].id : prev.activeId,
+        }
+      })
+      showToast('캠페인을 지웠어요.')
+    },
+    [showToast]
+  )
+
+  const setSetting = useCallback((key, value) => {
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, [key]: value },
+    }))
+  }, [])
+
+  const setVoice = useCallback((key, value) => {
+    setState((prev) => ({ ...prev, voice: { ...prev.voice, [key]: value } }))
+  }, [])
+
+  const saveVersion = useCallback(() => {
+    setState((prev) => {
+      const c = activeCampaign(prev)
+      if (!c) return prev
+      const version = {
+        id: uid(),
+        campaignId: c.id,
+        campaignName: c.name,
+        title: c.draft.title,
+        body: c.draft.body,
+        hashtags: c.draft.hashtags,
+        extras: c.extras,
+        checklist: c.checklist,
+        savedAt: new Date().toISOString(),
+      }
+      return { ...prev, versions: [version, ...(prev.versions || [])].slice(0, 100) }
+    })
+    showToast('보관함에 저장했어요.')
+  }, [showToast])
+
+  const restoreVersion = useCallback(
+    (version) => {
+      setState((prev) => {
+        const exists = prev.campaigns.some((c) => c.id === version.campaignId)
+        const targetId = exists ? version.campaignId : uid()
+        const campaigns = exists
+          ? prev.campaigns.map((c) =>
+              c.id === version.campaignId
+                ? {
+                    ...c,
+                    draft: {
+                      ...c.draft,
+                      title: version.title,
+                      body: version.body,
+                      hashtags: version.hashtags,
+                    },
+                    extras: version.extras || c.extras,
+                    checklist: version.checklist || c.checklist,
+                    savedAt: new Date().toISOString(),
+                  }
+                : c
+            )
+          : [
+              newCampaign({
+                id: targetId,
+                name: version.campaignName || '복원한 캠페인',
+                draft: {
+                  title: version.title,
+                  body: version.body,
+                  hashtags: version.hashtags,
+                  titleCandidates: [],
+                },
+                extras: version.extras,
+                checklist: version.checklist,
+              }),
+              ...prev.campaigns,
+            ]
+        return { ...prev, campaigns, activeId: targetId }
+      })
+      go('studio')
+      showToast('보관함에서 불러왔어요.')
+    },
+    [go, showToast]
+  )
+
+  const deleteVersion = useCallback((id) => {
+    setState((prev) => ({ ...prev, versions: (prev.versions || []).filter((v) => v.id !== id) }))
+    showToast('보관함에서 지웠어요.')
+  }, [showToast])
+
+  const analysis = useMemo(
+    () =>
+      analyze({
+        draft: campaign?.draft,
+        conditions: campaign?.conditions,
+        checklist: campaign?.checklist,
+        settings: state.settings,
+        tone: campaign?.tone,
+      }),
+    [campaign, state.settings]
+  )
+
+  const promptText = useMemo(
+    () => buildPrompt({ campaign, settings: state.settings, voice: state.voice }),
+    [campaign, state.settings, state.voice]
+  )
+
+  const copy = useCallback(
+    async (text, message) => {
+      const ok = await copyText(text)
+      showToast(ok ? message || '복사했어요.' : '복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요.', ok ? 'default' : 'danger')
+      return ok
+    },
+    [showToast]
+  )
+
+  const copyPrompt = useCallback(() => copy(promptText, '프롬프트를 복사했어요. Claude에 붙여넣으면 돼요.'), [copy, promptText])
+
+  const fullText = useCallback(() => {
+    if (!campaign) return ''
+    const body = stripMarkers(campaign.draft.body || '')
+    return [campaign.draft.title, body, campaign.draft.hashtags].filter(Boolean).join('\n\n')
+  }, [campaign])
+
+  const copyAll = useCallback(
+    () => copy(fullText(), '제목·본문·해시태그를 한 번에 복사했어요.'),
+    [copy, fullText]
+  )
+
+  const openClaude = useCallback(async () => {
+    await copy(promptText, '프롬프트를 복사했어요. Claude에 붙여넣어 주세요.')
+    window.open('https://claude.ai/new', '_blank', 'noopener')
+  }, [copy, promptText])
+
+  const openChatGPT = useCallback(async () => {
+    await copy(promptText, '프롬프트를 복사했어요. ChatGPT에 붙여넣어 주세요.')
+    window.open('https://chatgpt.com/', '_blank', 'noopener')
+  }, [copy, promptText])
+
+  const resetAll = useCallback(() => {
+    setState(defaultState())
+    showToast('처음 상태로 되돌렸어요.')
+    go('dashboard')
+  }, [go, showToast])
+
+  const importState = useCallback(
+    (data) => {
+      const next = normalizeState(data)
+      if (!next) {
+        showToast('백업 파일을 읽지 못했어요. 이 앱에서 내보낸 JSON인지 확인해 주세요.', 'danger')
+        return false
+      }
+      setState((prev) => ({
+        ...next,
+        settings: {
+          ...next.settings,
+          anthropicKey: prev.settings.anthropicKey,
+          openaiKey: prev.settings.openaiKey,
+          provider: prev.settings.provider,
+        },
+      }))
+      showToast(`캠페인 ${next.campaigns.length}개를 불러왔어요.`)
+      go('dashboard')
+      return true
+    },
+    [go, showToast]
+  )
+
+  const value = {
+    state,
+    campaign,
+    analysis,
+    promptText,
+    page,
+    go,
+    patch,
+    setActive,
+    addCampaign,
+    deleteCampaign,
+    setSetting,
+    setVoice,
+    showToast,
+    copy,
+    copyPrompt,
+    copyAll,
+    fullText,
+    openClaude,
+    openChatGPT,
+    saveVersion,
+    restoreVersion,
+    deleteVersion,
+    resetAll,
+    importState,
+    setCheckOpen,
+  }
+
+  return (
+    <AppCtx.Provider value={value}>
+      <div className="min-h-full bg-[#f7f8fa]">
+        <Sidebar page={page} go={go} open={drawer} onClose={() => setDrawer(false)} />
+        <div className="lg:pl-[232px]">
+          <TopBar onMenu={() => setDrawer(true)} />
+          <main className="mx-auto w-full max-w-[1400px] px-3 pb-28 pt-3 sm:px-4 lg:px-6 lg:pb-10">
+            {page === 'dashboard' && <Dashboard />}
+            {page === 'studio' && <Studio />}
+            {page === 'voice' && <Voice />}
+            {page === 'archive' && <Archive />}
+            {page === 'settings' && <Settings />}
+          </main>
+        </div>
+        <MobileNav page={page} go={go} onMenu={() => setDrawer(true)} />
+        <CheckSheet open={checkOpen} onClose={() => setCheckOpen(false)} />
+        {toast && (
+          <div
+            role="status"
+            className="toast-in fixed bottom-24 left-1/2 z-[60] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[14px] bg-[#191f28] px-4 py-3 text-[13px] font-medium text-white shadow-lg lg:bottom-8"
+          >
+            <div className="flex items-start gap-2">
+              <Icon
+                name={toast.tone === 'danger' ? 'alert' : 'check'}
+                className="mt-[1px] h-4 w-4 flex-none text-white/80"
+              />
+              <span className="leading-relaxed">{toast.text}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </AppCtx.Provider>
+  )
+}
+
+function Sidebar({ page, go, open, onClose }) {
+  const { campaign, addCampaign, state, analysis } = useApp()
+  return (
+    <>
+      <div
+        className={`fixed inset-0 z-40 bg-[#191f28]/40 transition-opacity lg:hidden ${
+          open ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-[248px] p-3 transition-transform duration-200 lg:z-30 lg:w-[232px] lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="card flex h-full flex-col p-3">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => go('dashboard')}
+              className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3182f6] text-[15px] font-bold text-white">
+                R
+              </span>
+              <span>
+                <span className="block text-[14px] font-bold leading-tight text-[#191f28]">
+                  리뷰 스튜디오
+                </span>
+                <span className="block text-[11px] leading-tight text-[#8b95a1]">
+                  체험단 글 작업실
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn btn-soft btn-xs !h-7 !w-7 !px-0 lg:hidden"
+              aria-label="메뉴 닫기"
+            >
+              <Icon name="x" className="h-4 w-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full"
+            onClick={() => {
+              addCampaign()
+              onClose()
+            }}
+          >
+            <Icon name="plus" className="h-4 w-4" />
+            새 캠페인
+          </button>
+
+          <nav className="mt-4 space-y-0.5">
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-item ${page === item.id ? 'active' : ''}`}
+                onClick={() => {
+                  go(item.id)
+                  onClose()
+                }}
+              >
+                <Icon name={item.icon} className="h-[17px] w-[17px]" />
+                <span className="flex-1">{item.label}</span>
+                {item.id === 'studio' && campaign && (
+                  <span className="text-[11px] font-semibold text-[#8b95a1]">
+                    {analysis.done}/{analysis.total}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] px-3 py-2.5">
+            <p className="text-[11.5px] font-semibold text-[#4e5968]">이 브라우저에만 저장돼요</p>
+            <p className="hint mt-1">
+              API 키도 이 기기 밖으로 나가지 않아요. 보관함에서 JSON으로 백업할 수 있어요.
+            </p>
+          </div>
+
+          <div className="mt-auto pt-4">
+            <div className="flex items-center gap-2.5 rounded-xl px-1 py-1">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f3ff] text-[12px] font-bold text-[#1b64da]">
+                {(state.settings.workspaceName || '내')[0]}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[12.5px] font-semibold text-[#333d4b]">
+                  {state.settings.workspaceName || '내 작업공간'}
+                </p>
+                <p className="hint">무료 · 로컬 저장</p>
+              </div>
+            </div>
+            <p className="mt-2 px-1 text-[10.5px] leading-relaxed text-[#b0b8c1]">
+              리뷰 스튜디오 v1.0 · 글은 '초안'으로만 씁니다
+            </p>
+          </div>
+        </div>
+      </aside>
+    </>
+  )
+}
+
+function TopBar({ onMenu }) {
+  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go } = useApp()
+  return (
+    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">
+      <div className="card flex items-center gap-2 bg-white/90 px-2.5 py-2 backdrop-blur-md sm:px-3">
+        <button
+          type="button"
+          className="btn btn-soft !h-9 !w-9 !px-0 lg:hidden"
+          onClick={onMenu}
+          aria-label="메뉴 열기"
+        >
+          <Icon name="menu" className="h-[18px] w-[18px]" />
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="작업 중인 캠페인"
+              className="max-w-[190px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              value={campaign?.id || ''}
+              onChange={(e) => setActive(e.target.value)}
+            >
+              {state.campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
+              검수 {analysis.done}/{analysis.total}
+            </Badge>
+          </div>
+          <p className="hint mt-0.5 hidden truncate sm:block">
+            {industryLabel(campaign?.industry)} · 마감 {campaign?.conditions?.deadline || '확인 필요'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            className="btn btn-line btn-sm hidden sm:inline-flex"
+            onClick={copyPrompt}
+          >
+            <Icon name="copy" className="h-3.5 w-3.5" />
+            프롬프트 복사
+          </button>
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => setCheckOpen(true)}>
+            <Icon name="clipboard" className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">글 점검</span>
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={copyAll}>
+            <Icon name="copy" className="h-3.5 w-3.5" />
+            전체 복사
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function MobileNav({ page, go }) {
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e5e8eb] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+      <div className="mx-auto flex max-w-[560px] items-stretch justify-between px-2">
+        {NAV.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => go(item.id)}
+            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium ${
+              page === item.id ? 'text-[#1b64da]' : 'text-[#8b95a1]'
+            }`}
+          >
+            <Icon name={item.icon} className="h-[19px] w-[19px]" />
+            {item.label.replace('내 말투·템플릿', '말투')}
+          </button>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
+function CheckSheet({ open, onClose }) {
+  const { campaign, analysis, setCheckOpen, go, patch } = useApp()
+  if (!campaign) return null
+  const cond = campaign.conditions
+  const zeroKeywords = analysis.keywordHits.filter((k) => k.count === 0)
+  const leftChecks = analysis.checklist.filter((c) => !c.checked)
+  const problems =
+    (analysis.charPct !== null && analysis.charPct < 100 ? 1 : 0) +
+    zeroKeywords.length +
+    analysis.aiHits.length +
+    analysis.forbiddenHits.length +
+    analysis.certaintyHits.length +
+    leftChecks.length
+
+  const clean = problems === 0
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="글 점검"
+      subtitle={`${campaign.name} · ${analysis.done}/${analysis.total} 통과`}
+      wide
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <span className="hint">
+            {clean ? '게시해도 좋은 상태예요.' : `${problems}가지가 남았어요.`}
+          </span>
+          <div className="flex gap-1.5">
+            <button type="button" className="btn btn-line btn-sm" onClick={onClose}>
+              닫기
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                onClose()
+                go('studio')
+              }}
+            >
+              글 스튜디오로
+            </button>
+          </div>
+        </div>
+      }
+    >
+      {clean ? (
+        <div className="py-6 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#f1f7f3] text-[#2f855a]">
+            <Icon name="check" className="h-5 w-5" />
+          </div>
+          <p className="text-[14px] font-semibold text-[#191f28]">걸리는 것이 없어요.</p>
+          <p className="hint mx-auto mt-1 max-w-[320px]">
+            필수 키워드·글자 수·금지어·체크리스트를 모두 통과했어요. 올리기 전에 직접 찍은 사진만
+            확인해 주세요.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {analysis.charPct !== null && analysis.charPct < 100 && (
+            <CheckRow
+              tone="warn"
+              title={`글자 수 ${analysis.chars.noSpace.toLocaleString()}자`}
+              desc={`목표 ${cond.minChars.toLocaleString()}자까지 ${(
+                cond.minChars - analysis.chars.noSpace
+              ).toLocaleString()}자 남았어요.`}
+            >
+              <Bar value={analysis.charPct} tone="warn" />
+            </CheckRow>
+          )}
+
+          {zeroKeywords.length > 0 && (
+            <CheckRow
+              tone="danger"
+              title={`필수 키워드 ${zeroKeywords.length}개가 본문에 없어요`}
+              desc={zeroKeywords.map((k) => k.kw).join('  ·  ')}
+            >
+              <p className="hint">소제목이나 첫 문단에 자연스럽게 한 번씩 넣어 주세요.</p>
+            </CheckRow>
+          )}
+
+          {(analysis.aiHits.length > 0 || analysis.forbiddenHits.length > 0) && (
+            <CheckRow
+              tone="danger"
+              title={`AI 티 나는 표현 ${analysis.aiHits.length + analysis.forbiddenHits.length}종`}
+              desc={[...analysis.aiHits, ...analysis.forbiddenHits]
+                .map((h) => `"${h.find}" ${h.count}회`)
+                .join('  ·  ')}
+            >
+              <p className="hint">우측 검수 레일에서 한 번에 바꿀 수 있어요.</p>
+            </CheckRow>
+          )}
+
+          {leftChecks.length > 0 && (
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[13px] font-semibold text-[#333d4b]">
+                  남은 체크 {leftChecks.length}개
+                </p>
+                <Badge tone="warn">{analysis.pct}%</Badge>
+              </div>
+              <ul className="space-y-1.5">
+                {leftChecks.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-xl border border-[#e5e8eb] px-3 py-2 text-left hover:bg-[#f9fafb]"
+                      onClick={() =>
+                        patch((c) => ({ checklist: { ...c.checklist, [item.id]: true } }))
+                      }
+                    >
+                      <span className="checkbox" />
+                      <span className="flex-1 text-[12.5px] text-[#4e5968]">{item.label}</span>
+                      <span className="text-[11px] text-[#b0b8c1]">눌러서 체크</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {analysis.certaintyHits.length > 0 && (
+            <CheckRow
+              tone="warn"
+              title={`단정 표현 ${analysis.certaintyHits.length}종`}
+              desc={analysis.certaintyHits.map((h) => `"${h.find}"`).join('  ·  ')}
+            />
+          )}
+
+          <p className="hint border-t border-[#e5e8eb] pt-3">
+            금지어는 설정에서 직접 추가할 수 있어요. 이 점검은 글자 기준이라 사진·지도·공개 범위는
+            올리기 전에 직접 확인해 주세요.
+          </p>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+function CheckRow({ tone, title, desc, children }) {
+  const colors = {
+    warn: 'border-[#f3ead5] bg-[#fdf9ef]',
+    danger: 'border-[#f6e3e1] bg-[#fdf6f5]',
+  }
+  return (
+    <div className={`rounded-xl border px-3.5 py-3 ${colors[tone]}`}>
+      <div className="flex items-start gap-2">
+        <Icon
+          name="alert"
+          className={`mt-[1px] h-4 w-4 flex-none ${
+            tone === 'danger' ? 'text-[#b9473f]' : 'text-[#8f6623]'
+          }`}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-semibold text-[#333d4b]">{title}</p>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[#6b7684]">{desc}</p>
+          {children && <div className="mt-2">{children}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}

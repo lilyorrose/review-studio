@@ -99,6 +99,20 @@ export async function generateFree({ prompt, minChars = 1300 }) {
   try {
     let text = await callFree([{ role: 'user', content: prompt }])
     if (!text) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
+    // 응답이 중간에 끊겼으면(해시태그 칸이 없으면) 이어서 마저 쓰게 한다 (최대 2번)
+    for (let i = 0; i < 2 && !/\[?\s*해시태그\s*\]?\s*\n?\s*#/.test(text); i++) {
+      const rest = await callFree([
+        { role: 'user', content: prompt },
+        { role: 'assistant', content: text },
+        {
+          role: 'user',
+          content:
+            '응답이 중간에 끊겼어요. 끊긴 바로 다음 문장부터 이어서 마저 써 주세요. 앞부분은 절대 반복하지 말고, 본문을 끝낸 뒤 [해시태그]와 "확인 필요: …" 줄까지 마무리해 주세요.',
+        },
+      ])
+      if (!rest) break
+      text = text + '\n' + rest
+    }
     if (countChars(text) < minChars) {
       const more = await callFree([
         { role: 'user', content: prompt },

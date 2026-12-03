@@ -166,7 +166,7 @@ export default function Step2() {
               </p>
             </div>
             <button type="button" className="btn btn-primary" onClick={() => runGenerate()} disabled={loading}>
-              {loading ? '초안 쓰는 중… (30초쯤 걸려요)' : campaign.draft?.body ? '초안 다시 만들기' : '초안 바로 만들기'}
+              {loading ? '초안 쓰는 중… (1~2분 걸려요, 창을 닫지 마세요)' : campaign.draft?.body ? '초안 다시 만들기' : '초안 바로 만들기'}
             </button>
           </div>
           <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">

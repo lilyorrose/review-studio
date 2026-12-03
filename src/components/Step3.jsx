@@ -130,11 +130,15 @@ export default function Step3() {
         {view === 'editor' && (
           <section className="card overflow-hidden">
             <div className="border-b border-[#e5e8eb] px-4 py-3">
-              <input
-                className="w-full bg-transparent text-[18px] font-bold leading-snug text-[#191f28] outline-none placeholder:text-[#b0b8c1]"
+              <textarea
+                rows={2}
+                className="w-full resize-none bg-transparent text-[17px] font-bold leading-snug text-[#191f28] outline-none placeholder:text-[#b0b8c1] sm:text-[18px]"
                 value={draft.title}
                 placeholder="제목을 입력하세요"
                 onChange={(e) => patch((c) => ({ draft: { ...c.draft, title: e.target.value } }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.preventDefault()
+                }}
               />
               {draft.titleCandidates?.length > 1 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">

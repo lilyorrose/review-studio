@@ -490,7 +490,7 @@ function TopBar({ onMenu }) {
           <div className="flex items-center gap-2">
             <select
               aria-label="작업 중인 캠페인"
-              className="max-w-[190px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              className="w-full max-w-[132px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
               value={campaign?.id || ''}
               onChange={(e) => setActive(e.target.value)}
             >

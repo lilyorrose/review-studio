@@ -1,10 +1,41 @@
 import React, { useState } from 'react'
 import { useApp } from '../context.js'
-import { generateDraft } from '../lib/api.js'
-import { splitDraft } from '../lib/prompt.js'
+import { generateDraft, generateFree } from '../lib/api.js'
+import { buildPrompt, splitDraft } from '../lib/prompt.js'
 import { industryLabel, industryPhotoTemplate } from '../lib/templates.js'
 import { Badge, Icon } from '../ui.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
+
+const INTERVIEW = {
+  party: [
+    '누구랑, 몇 명이서, 어떤 날(생일·모임·촬영 등)에 갔어요?',
+    '들어갔을 때 첫인상은 어땠어요? (공간 크기·분위기·청결)',
+    '4시간 동안 뭘 하면서 놀았어요?',
+    '제일 좋았던 점 하나와 아쉬웠던 점 하나를 말해 주세요.',
+    '찾아가는 길·주차는 어땠어요? 그리고 누구한테 추천하고 싶어요?',
+  ],
+  food: [
+    '누구랑, 언제 갔고 몇 시쯤이었어요?',
+    '시킨 메뉴와 제일 맛있었던 메뉴는 뭐예요?',
+    '가게 분위기와 자리는 어땠어요?',
+    '아쉬웠던 점이나 알아두면 좋은 점이 있나요?',
+    '다시 간다면 뭘 먹고 싶고, 누구한테 추천하고 싶어요?',
+  ],
+  beauty: [
+    '어떤 시술·서비스를 받았어요? 얼마나 걸렸어요?',
+    '상담 과정과 원장님(선생님) 응대는 어땠어요?',
+    '받는 동안 편했던 점이나 불편했던 점이 있나요?',
+    '결과물은 마음에 들었어요? 어떤 점이 좋았어요?',
+    '어떤 분께 추천하고 싶어요?',
+  ],
+  product: [
+    '언제부터 써 봤고, 어디에 썼어요?',
+    '받자마자 첫인상은 어땠어요? (포장·크기·냄새 등)',
+    '써 보니 좋았던 점 하나는?',
+    '아쉬웠던 점이나 주의할 점은?',
+    '어떤 분께 추천하고 싶어요?',
+  ],
+}
 
 const SCOPE_OPTIONS = [
   {
@@ -43,7 +74,11 @@ export default function Step2() {
   const model = provider === 'anthropic' ? settings.anthropicModel : settings.openaiModel
   const canGenerate = provider !== 'none' && Boolean(key)
 
-  const applyText = (text, silent = false) => {
+  const [answers, setAnswers] = useState({})
+  const questions = INTERVIEW[campaign.industry] || INTERVIEW.product
+  const draftChars = (campaign.draft?.body || '').replace(/\s/g, '').length
+
+  const applyText = (text, silent = false, goPreview = true) => {
     const parts = splitDraft(text)
     if (!parts.body && !parts.title) {
       showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')
@@ -65,29 +100,46 @@ export default function Step2() {
         caption: parts.caption || c.extras.caption,
         thread: parts.thread || c.extras.thread,
       },
-      step: 3,
+      ...(goPreview ? { step: 3 } : {}),
     }))
     if (!silent) showToast('제목·본문·해시태그로 나눠 담았어요.')
     return true
   }
 
-  const runGenerate = async () => {
+  const runGenerate = async (promptOverride) => {
     setError('')
     setLoading(true)
     try {
-      const { text } = await generateDraft({
-        provider,
-        key,
-        model,
-        prompt: promptText,
-      })
-      const ok = applyText(text, true)
-      if (ok) showToast('초안을 만들었어요. 미리보기에서 다듬어 보세요.')
+      const usePrompt = typeof promptOverride === 'string' ? promptOverride : promptText
+      const minChars = Math.max(Number(campaign.conditions.minChars) || 0, 1300)
+      const { text } = canGenerate
+        ? await generateDraft({ provider, key, model, prompt: usePrompt })
+        : await generateFree({ prompt: usePrompt, minChars })
+      const ok = applyText(text, true, false)
+      if (ok) showToast('초안을 만들었어요. 아래에서 확인하고 질문에 답해 보세요.')
     } catch (err) {
       setError(err.message || '생성하지 못했어요.')
     } finally {
       setLoading(false)
     }
+  }
+
+  const reviseWithAnswers = async () => {
+    const filled = questions
+      .map((q, i) => (answers[i] && answers[i].trim() ? `- ${q} → ${answers[i].trim()}` : ''))
+      .filter(Boolean)
+    if (!filled.length) {
+      showToast('답을 한 줄이라도 적어 주세요.')
+      return
+    }
+    const newMemo = [campaign.memo?.trim(), ...filled].filter(Boolean).join('\n')
+    patch({ memo: newMemo })
+    const next = buildPrompt({
+      campaign: { ...campaign, memo: newMemo },
+      settings: state.settings,
+      voice: state.voice,
+    })
+    await runGenerate(next)
   }
 
   const included = [
@@ -105,6 +157,88 @@ export default function Step2() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
+        <section className="card border-[#3182f6] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-bold text-[#191f28]">바로 초안 만들기</h2>
+              <p className="hint mt-0.5">
+                조건만으로 바로 써 드려요. 키도 비용도 필요 없어요. 방문 메모가 없으면 경험 부분은 비워 두고, 아래 질문으로 채워요.
+              </p>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={() => runGenerate()} disabled={loading}>
+              {loading ? '초안 쓰는 중… (30초쯤 걸려요)' : campaign.draft?.body ? '초안 다시 만들기' : '초안 바로 만들기'}
+            </button>
+          </div>
+          <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">
+            레퍼런스 글 (선택)
+          </label>
+          <textarea
+            className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+            placeholder="같은 키워드로 상위에 노출되는 다른 블로그 글의 제목·소제목·본문 일부를 붙여넣으면, 구성과 다루는 정보만 참고해요. 문장은 따라 쓰지 않아요."
+            value={campaign.references || ''}
+            onChange={(e) => patch({ references: e.target.value })}
+          />
+          {error && (
+            <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">
+              {error}
+            </p>
+          )}
+        </section>
+
+        {Boolean(campaign.draft?.body) && (
+          <section className="card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] font-bold text-[#191f28]">만들어진 초안</h2>
+              <div className="flex items-center gap-2">
+                <Badge tone={draftChars >= Math.max(Number(campaign.conditions.minChars) || 0, 1300) ? 'ok' : 'gray'}>
+                  공백 제외 {draftChars.toLocaleString()}자
+                </Badge>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={() => copy(`${campaign.draft.title}\n\n${campaign.draft.body}\n\n${campaign.draft.hashtags}`, '초안을 복사했어요.')}
+                >
+                  복사
+                </button>
+                <button type="button" className="btn btn-line btn-sm" onClick={() => patch({ step: 3 })}>
+                  미리보기·검수로
+                </button>
+              </div>
+            </div>
+            <p className="mt-3 text-[14px] font-bold text-[#191f28]">{campaign.draft.title}</p>
+            <div className="mt-2 max-h-[520px] overflow-y-auto rounded-lg bg-[#fbfcfd] p-3 thin-scroll">
+              <pre className="pre">{campaign.draft.body}</pre>
+            </div>
+            <p className="mt-2 text-[12px] text-[#6b7684]">{campaign.draft.hashtags}</p>
+          </section>
+        )}
+
+        {Boolean(campaign.draft?.body) && (
+          <section className="card p-4">
+            <h2 className="text-[15px] font-bold text-[#191f28]">어땠어요? 몇 가지만 물어볼게요</h2>
+            <p className="hint mt-0.5">
+              편하게 한두 줄씩만 적어 주세요. 비워 둔 건 [내 경험] 자리로 남겨요. 적은 내용만 사실로 반영해서 다시 써 드려요.
+            </p>
+            <div className="mt-3 space-y-2.5">
+              {questions.map((q, i) => (
+                <div key={q}>
+                  <p className="text-[12.5px] font-semibold text-[#333d4b]">
+                    {i + 1}. {q}
+                  </p>
+                  <textarea
+                    className="input mt-1 min-h-[52px] resize-y text-[13px]"
+                    value={answers[i] || ''}
+                    onChange={(e) => setAnswers((a) => ({ ...a, [i]: e.target.value }))}
+                  />
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn btn-primary mt-3" onClick={reviseWithAnswers} disabled={loading}>
+              {loading ? '다시 쓰는 중…' : '답변 반영해서 다시 쓰기'}
+            </button>
+          </section>
+        )}
+
         <section className="card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

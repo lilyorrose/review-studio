@@ -143,7 +143,7 @@ export default function Voice() {
             </div>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {AI_PHRASES.slice(0, 14).map((p) => (
+              {AI_PHRASES.map((p) => (
                 <span key={p.find} className="chip">
                   {p.find} <span className="text-[#b0b8c1]">→</span> {p.suggest}
                 </span>

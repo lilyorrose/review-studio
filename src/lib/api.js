@@ -99,45 +99,63 @@ async function callFree(messages) {
   return String(data.choices?.[0]?.message?.content || '').trim()
 }
 
-// 키 없이 0원으로 바로 초안을 만드는 경로. 글자 수가 모자라면 한 번 더 늘려 달라고 요청한다.
-export async function generateFree({ prompt, minChars = 1300 }) {
+const stripMarks = (t) =>
+  String(t || '')
+    .replace(/^\s*\[(제목|본문|해시태그)\]\s*$/gm, '')
+    .replace(/^\s*```.*$/gm, '')
+    .trim()
+
+// 키 없이 0원으로 바로 초안을 만드는 경로.
+// 무료 AI는 한 번에 길게 못 쓰므로 '제목·해시태그 / 본문 앞쪽 / 본문 뒤쪽'으로 나눠 받아 합친다.
+export async function generateFree({ prompt }) {
   try {
-    let text = await callFree([{ role: 'user', content: prompt }])
-    if (!text) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
-    // 응답이 중간에 끊겼으면(해시태그 칸이 없으면) 이어서 마저 쓰게 한다 (최대 2번)
-    for (let i = 0; i < 2 && !/\[?\s*해시태그\s*\]?\s*\n?\s*#/.test(text); i++) {
-      let rest = ''
-      try {
-        rest = await callFree([
-          {
-            role: 'user',
-            content:
-              '네이버 블로그 초안이 중간에 끊겼어요. 아래는 끊기기 직전까지의 내용입니다. 끊긴 바로 다음부터 이어서 마저 써 주세요. 앞부분은 절대 반복하지 말고, 매장 정보 블록을 끝낸 뒤 다음 형식으로 마무리해 주세요.\n\n[해시태그]\n(한 줄, #태그들)\n\n확인 필요: …\n\n끊기기 직전 내용:\n"""\n' + text.slice(-1500) + '\n"""',
-          },
-        ])
-      } catch (e) {
-        rest = ''
-      }
-      if (!rest) break
-      text = text + '\n' + rest
-    }
-    if (countChars(text) < minChars) {
-      let more = ''
-      try {
-        more = await callFree([
-        { role: 'user', content: prompt },
-        { role: 'assistant', content: text },
+    const refHint =
+      '레퍼런스에 나온 시설·구성 정보(보드게임, 넷플릭스, 냉장고, 배달 가능 등)가 있으면 "다른 후기에서는 ~라고 소개돼요. 방문해서 직접 확인해 볼게요"처럼 출처를 밝히고 약하게 2~3곳에 활용해 줘. "확인되지 않았어요" 같은 문장은 반복하지 마.'
+
+    const meta = await callFree([
+      {
+        role: 'user',
+        content:
+          prompt +
+          '\n\n[이번 요청] 본문은 쓰지 말고 아래 형식으로만 답해 줘.\n[제목]\n(제목 한 줄)\n\n[해시태그]\n(한 줄)',
+      },
+    ])
+
+    const part1 = stripMarks(
+      await callFree([
         {
           role: 'user',
           content:
-            '본문이 공백 제외 ' + minChars + '자보다 짧아요. 같은 형식([제목]/[본문]/[해시태그])을 그대로 지키고, 소제목별 설명과 정보를 더 풍부하게 늘려서 공백 제외 ' + (minChars + 200) + '자 이상이 되도록 전체를 다시 써 주세요. 겪지 않은 경험은 여전히 만들지 마세요.',
+            prompt +
+            '\n\n[이번 요청] 전체 글의 앞쪽 절반만 써 줘: 공정위 문구, 도입 문단, 소제목 2~3개까지. 제목·해시태그·매장 정보 블록·마무리 인사는 쓰지 마. 공백 제외 800자 이상. ' +
+            refHint +
+            ' 설명 없이 본문 텍스트만 답해 줘.',
         },
       ])
-      } catch (e) {
-        more = ''
-      }
-      if (countChars(more) > countChars(text) && /해시태그/.test(more)) text = more
+    )
+    if (!part1) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
+
+    let part2 = ''
+    try {
+      part2 = stripMarks(
+        await callFree([
+          {
+            role: 'user',
+            content:
+              prompt +
+              '\n\n[이번 요청] 아래는 이미 쓴 앞쪽 절반이에요(내용 반복 금지). 그 바로 뒤에 이어서 나머지 소제목들, 매장 정보 블록, 게시 전 확인 문장, 마지막 "확인 필요: …" 줄까지 써 줘. 제목·해시태그는 쓰지 마. 공백 제외 800자 이상. ' +
+              refHint +
+              ' 설명 없이 본문 텍스트만 답해 줘.\n\n앞쪽 절반:\n"""\n' +
+              part1.slice(-1800) +
+              '\n"""',
+          },
+        ])
+      )
+    } catch (e) {
+      part2 = ''
     }
+
+    const text = [meta.includes('[제목]') ? meta.split(/\[해시태그\]/)[0] : '[제목]\n' + meta.split('\n')[0], '[본문]\n' + part1 + (part2 ? '\n\n' + part2 : ''), '[해시태그]' + (meta.split(/\[해시태그\]/)[1] || '\n')].join('\n\n')
     return { text }
   } catch (err) {
     if (err instanceof TypeError) {

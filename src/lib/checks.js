@@ -309,13 +309,17 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     chars: conditions?.minChars ? chars.noSpace >= conditions.minChars : null,
     photos: conditions?.photoMin ? photos.length >= conditions.photoMin : null,
     photo_outside: photos.some((p) => /외관|간판|입구|건물/.test(p.desc)),
-    photo_inside: photos.some((p) => /내부|룸|시설|인테리어|테이블|홀/.test(p.desc)),
-    photo_menu: photos.some((p) => /메뉴판|메뉴|가격|요금/.test(p.desc)),
-    photo_closeup: photos.some((p) => /근접|클로즈업|음식|음료|디저트|케이크|제품/.test(p.desc)),
+    photo_inside: photos.some((p) => /내부|룸|시설|인테리어|테이블|홀|교실|매장|수업/.test(p.desc)),
+    photo_menu: photos.some((p) => /메뉴판|메뉴|가격|요금|시간표|수강료|안내 ?표지/.test(p.desc)),
+    photo_closeup: photos.some((p) =>
+      /근접|클로즈업|음식|음료|디저트|케이크|제품|교재|학습지|작업|시술/.test(p.desc)
+    ),
     map: hasMap,
-    hashtags:
-      (conditions?.hashtags || []).length > 0 &&
-      (conditions?.hashtags || []).every((h) => tags.includes(h)),
+    // 홍보 모드는 필수 해시태그가 없어도 글에 태그가 있으면 통과로 본다.
+    hashtags: promo
+      ? tags.length > 0
+      : (conditions?.hashtags || []).length > 0 &&
+        (conditions?.hashtags || []).every((h) => tags.includes(h)),
   }
 
   const items = (promo ? PROMO_CHECKLIST : CHECKLIST).map((item) => {

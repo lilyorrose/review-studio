@@ -261,6 +261,16 @@ check('검수: 키워드·글자 수·사진 자리를 센다', () => {
   assert.ok(promoAnalysis.counts.photos >= 5)
 })
 
+check('검수: 홍보 글은 사진 자리·해시태그가 채워지면 통과로 센다', () => {
+  const byId = Object.fromEntries(promoAnalysis.checklist.map((i) => [i.id, i]))
+  assert.equal(byId.hashtags.checked, true)
+  assert.equal(byId.photo_outside.checked, true)
+  assert.equal(byId.photo_inside.checked, true)
+  assert.equal(byId.photo_menu.checked, true)
+  assert.equal(byId.photo_closeup.checked, true)
+  assert.equal(byId.map.checked, true)
+})
+
 check('검수: 체험단 모드는 그대로 15개 항목', () => {
   const a = analyze({
     draft: { title: '', body: '', hashtags: '' },

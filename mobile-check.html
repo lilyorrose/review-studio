@@ -14,7 +14,10 @@
   <body>
     <p>390 × 844 모바일 뷰포트 확인용 (임시 페이지)</p>
     <div class="row">
-      <div class="phone"><iframe src="./index.html#/studio" title="모바일 미리보기"></iframe></div>
+      <div class="phone"><iframe id="frame" title="모바일 미리보기"></iframe></div>
     </div>
+    <script>
+      document.getElementById('frame').src = './index.html?t=' + Date.now() + '#/studio'
+    </script>
   </body>
 </html>

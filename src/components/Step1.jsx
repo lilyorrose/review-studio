@@ -638,6 +638,12 @@ export default function Step1() {
                         {campaign.draft.hashtags}
                       </p>
                     )}
+                    {cond.minChars && draftChars < cond.minChars && (
+                      <p className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#8f6623]">
+                        최소 {cond.minChars.toLocaleString()}자보다 {(cond.minChars - draftChars).toLocaleString()}자 적어요.
+                        메뉴·분위기 이야기를 한두 문장만 더 말하고 다시 뽑으면 채워져요.
+                      </p>
+                    )}
                     {campaign.extras?.tips && (
                       <div className="mt-2 rounded-lg bg-[#f9fafb] px-2.5 py-2">
                         <p className="text-[13px] font-semibold text-[#6b7684]">사진 배치 팁</p>

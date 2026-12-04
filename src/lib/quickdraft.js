@@ -223,16 +223,15 @@ export function buildQuickDraft(campaign) {
     lines.push('')
   }
 
-  // 추천 대상
+  // 추천 대상 — 메모의 재방문 문장은 마무리에 쓰고, 여기는 대상별로 정리한다.
   lines.push('## 이런 분께 추천해요')
   lines.push('')
-  const recommend = byCat.revisit.length
-    ? byCat.revisit.slice(0, 2).map((x) => `- ${polite(x)}`)
-    : [
-        `- ${mainKeyword}를 찾고 있는 분`,
-        hasOppa ? '- 오빠·친구와 가볍게 다녀오고 싶은 분' : '- 가볍게 다녀오고 싶은 분',
-        '- 사진 남기기 좋은 곳을 찾는 분',
-      ]
+  const recommend = [
+    `- ${mainKeyword}를 찾고 있는 분`,
+    hasOppa ? '- 오빠·친구와 가볍게 다녀오고 싶은 분' : '- 가볍게 다녀오고 싶은 분',
+    '- 사진 남기기 좋은 곳을 찾는 분',
+    byCat.service.length ? '- 응대가 친절한 곳을 좋아하는 분' : '',
+  ].filter(Boolean)
   lines.push(...recommend)
   lines.push('')
 
@@ -242,7 +241,7 @@ export function buildQuickDraft(campaign) {
     lines.push('')
     lines.push(joinClauses(byCat.downside.slice(0, 2)))
     lines.push('')
-  } else {
+  } else if (!/자리.{0,6}없|웨이팅|기다|붐비/.test(String(c.memo || ''))) {
     lines.push('## 한 가지 아쉬웠던 점')
     lines.push('')
     lines.push('붐비는 시간에는 자리가 없을 수 있어요. 방문 전에 확인하시면 좋아요.')
@@ -252,7 +251,7 @@ export function buildQuickDraft(campaign) {
   // 마무리
   lines.push(`## ${secs.again}`)
   lines.push('')
-  lines.push(`${byCat.revisit.length ? joinClauses(byCat.revisit.slice(0, 2)) : `다음에도 ${mainKeyword} 생각나면 또 들러야겠어요.`}`)
+  lines.push(`${byCat.revisit.length ? joinClauses(byCat.revisit.slice(0, 1)) : `다음에도 ${mainKeyword} 생각나면 또 들러야겠어요.`}`)
   lines.push('')
   if (cond.needBanner) {
     lines.push('[배너] 디너의여왕 배너 코드복사 자리')

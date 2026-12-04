@@ -309,7 +309,8 @@ export default function Dashboard() {
                 {
                   n: 2,
                   title: '완성본에서 검수·썸네일',
-                  desc: '오른쪽 검수 레일(키워드·글자 수·금지어·14항목·시간 혼동 경고)을 보며 고치고, 3단 썸네일은 자동으로 채워진 값으로 저장해요.',
+                  desc:
+                    '오른쪽 검수 레일(키워드·글자 수·금지어·게시 전 체크리스트·시간 혼동·배너 경고)을 보며 고치고, 3단 썸네일은 자동으로 채워진 값으로 저장해요.',
                 },
               ].map((s) => (
                 <div key={s.n} className="rounded-xl border border-[#e5e8eb] px-3 py-2.5">

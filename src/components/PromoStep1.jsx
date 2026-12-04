@@ -47,6 +47,17 @@ export default function PromoStep1() {
   const setBiz = (key, value) => patch((c) => ({ business: { ...c.business, [key]: value } }))
   const setPromo = (key, value) => patch((c) => ({ promo: { ...(c.promo || {}), [key]: value } }))
 
+  // 상호가 교습소·학원이면 업종도 학원으로 맞춰 준다 (가게·매장이면 바꾸지 않는다).
+  const setBizName = (value) =>
+    patch((c) => {
+      const nextBiz = { ...c.business, name: value }
+      const school = isEduCampaign({ ...c, business: nextBiz })
+      return {
+        business: nextBiz,
+        industry: school && c.industry === 'shop' ? 'edu' : c.industry,
+      }
+    })
+
   const mainKeyword = (cond.keywords || [])[0] || ''
 
   const fillKeyword = () => {
@@ -181,7 +192,7 @@ export default function PromoStep1() {
                 className="input text-[16.5px] font-semibold"
                 value={biz.name}
                 placeholder="예: 양덕 국어교습소"
-                onChange={(e) => setBiz('name', e.target.value)}
+                onChange={(e) => setBizName(e.target.value)}
               />
             </Field>
 

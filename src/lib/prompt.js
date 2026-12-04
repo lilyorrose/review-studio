@@ -11,6 +11,7 @@ export function buildPrompt({ campaign, settings, voice }) {
   const bundle = c.outputScope === 'bundle'
   const template = industryPhotoTemplate(c.industry)
   const ph = isPohangStyle(tone.referenceStyle)
+  const phKind = c.industry === 'food' ? '맛집' : industryLabel(c.industry)
 
   const keywordLine = cond.keywords?.length
     ? cond.keywords.join(', ')
@@ -140,7 +141,7 @@ export function buildPrompt({ campaign, settings, voice }) {
         `3. 매장 정보: 첫 소제목 바로 다음에 5~7줄을 이모지 틀로 고정 배치한다. 확인 안 된 값은 [확인 필요].`,
         `   📍 주소 : / ⏰ 영업시간 : / 📅 휴무 : / 📞 문의 : / 🚘 주차 : / ✅ 예약 : / 📌 기타 :`,
         `4. 소제목: "## " 소제목 5~6곳, 각 6~14자. "■ 1." 같은 번호를 붙이지 않는다.`,
-        `   첫 소제목만 "[지역] OO 맛집 + [매장명]"으로 키워드를 담고, 나머지는 그 자리의 장점을 말로 쓴다.`,
+        `   첫 소제목만 "[지역] OO ${phKind} + [매장명]"으로 키워드를 담고, 나머지는 그 자리의 장점을 말로 쓴다.`,
         `   가격을 확인했다면 소제목 하나는 숫자로 쓴다. 예) "49,000원에 과메기삼합과 해물탕까지", "사이드메뉴가 단돈 9,000원!?"`,
         `5. 문장: 한 줄 2~4어절에서 끊고 2~3줄마다 빈 문단.`,
         `   이모지는 정보 블록(📍⏰📅📞🚘✅📌)에서만 쓰고 "ㅋㅋ"·"ㅎㅎ"·느낌표 남발은 넣지 않는다.`,
@@ -182,7 +183,7 @@ export function buildPrompt({ campaign, settings, voice }) {
         : `3. 도입 5~8문단 — 인사 → 이 업체를 찾은 계기 → 방문 전 기대 → 미리 결론.`,
       `3-1. 분량: 본문은 공백 제외 ${targetChars}자 이상, 소제목 5~7개. 필수 키워드는 도입·소제목·마무리에 자연스럽게 나눠 넣는다.`,
       ph
-        ? `4. 소제목은 "## "로 시작, 번호 없이 5~6개. 첫 소제목만 "[지역] OO 맛집 + [매장명]", 나머지는 장점·가격을 말로 쓴다.`
+        ? `4. 소제목은 "## "로 시작, 번호 없이 5~6개. 첫 소제목만 "[지역] OO ${phKind} + [매장명]", 나머지는 장점·가격을 말로 쓴다.`
         : `4. 소제목은 "## "로 시작. 소제목에 필수 키워드가 자연스럽게 들어가게 하고, 세부는 "### "로 (위치·주차 / 분위기 / 메뉴·서비스 / 재방문).`,
       ph
         ? `5. 매장 정보 블록 — 📍 주소 / ⏰ 영업시간 / 📅 휴무 / 📞 문의 / 🚘 주차 / ✅ 예약 / 📌 기타 (5~7줄). 확인 안 된 값은 [확인 필요].`

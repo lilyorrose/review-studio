@@ -117,6 +117,7 @@ const sampleCampaign = () =>
     parsed: { recognized: 12, total: 14 },
     business: SAMPLE_BUSINESS,
     memo: SAMPLE_MEMO,
+    tone: { ...emptyTone(), referenceStyle: 'basic' },
     draft: {
       title: SAMPLE_TITLE,
       body: SAMPLE_BODY,

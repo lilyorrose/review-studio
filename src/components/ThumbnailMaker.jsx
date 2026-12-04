@@ -83,11 +83,12 @@ function drawFrame(canvas, img, fields) {
   }
 
   // 2) 하단 어두운 그라데이션 — 글씨 가독성
-  const gradTop = SIZE * 0.4
+  const gradTop = SIZE * 0.34
   const g = ctx.createLinearGradient(0, gradTop, 0, SIZE)
   g.addColorStop(0, 'rgba(8,10,14,0)')
-  g.addColorStop(0.5, `rgba(8,10,14,${0.28 * dark})`)
-  g.addColorStop(1, `rgba(8,10,14,${0.82 * dark})`)
+  g.addColorStop(0.45, `rgba(8,10,14,${0.34 * dark})`)
+  g.addColorStop(0.75, `rgba(8,10,14,${0.62 * dark})`)
+  g.addColorStop(1, `rgba(8,10,14,${0.86 * dark})`)
   ctx.fillStyle = g
   ctx.fillRect(0, gradTop, SIZE, SIZE - gradTop)
 
@@ -101,8 +102,8 @@ function drawFrame(canvas, img, fields) {
   ctx.textBaseline = 'alphabetic'
 
   const maxTextW = SIZE - PAD * 2
-  const hookSize = 38
-  const hookLh = 52
+  const hookSize = 42
+  const hookLh = 56
   ctx.font = `600 ${hookSize}px ${FONT}`
   let hookLines = hook ? wrapLines(ctx, hook, maxTextW) : []
   if (hookLines.length > 2) {
@@ -111,7 +112,7 @@ function drawFrame(canvas, img, fields) {
   }
 
   const storeSize = store
-    ? fitFont(ctx, store, { maxWidth: maxTextW, max: 132, min: 58, weight: 800 })
+    ? fitFont(ctx, store, { maxWidth: maxTextW, max: 140, min: 58, weight: 800 })
     : 0
   const pillH = label ? 62 : 0
   const pillFont = 30
@@ -143,12 +144,18 @@ function drawFrame(canvas, img, fields) {
   // 매장명 — 큰 흰 글씨
   if (store) {
     ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.55)'
-    ctx.shadowBlur = 22
-    ctx.shadowOffsetY = 8
-    ctx.fillStyle = '#ffffff'
     ctx.font = `800 ${storeSize}px ${FONT}`
     if ('letterSpacing' in ctx) ctx.letterSpacing = '-1.5px'
+    // 밝은 사진 위에서도 또렷하게 — 얇은 어두운 테두리 + 그림자
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'
+    ctx.shadowBlur = 26
+    ctx.shadowOffsetY = 8
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = 'rgba(0,0,0,0.26)'
+    ctx.lineWidth = Math.max(4, storeSize * 0.055)
+    ctx.strokeText(store, PAD, y + storeSize * 0.86)
+    ctx.shadowColor = 'transparent'
+    ctx.fillStyle = '#ffffff'
     ctx.fillText(store, PAD, y + storeSize * 0.86)
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
     ctx.restore()
@@ -159,8 +166,8 @@ function drawFrame(canvas, img, fields) {
   if (hook && hookLines.length) {
     y += 20
     ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.5)'
-    ctx.shadowBlur = 12
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'
+    ctx.shadowBlur = 16
     ctx.shadowOffsetY = 4
     ctx.fillStyle = 'rgba(255,255,255,0.96)'
     ctx.font = `600 ${hookSize}px ${FONT}`

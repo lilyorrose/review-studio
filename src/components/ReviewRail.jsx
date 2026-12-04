@@ -17,6 +17,7 @@ function RailCard({ title, right, children, className = '' }) {
 
 export default function ReviewRail({ campaign, analysis }) {
   const { patch, showToast } = useApp()
+  const promo = campaign.mode === 'promo'
   const cond = campaign.conditions || {}
   const biz = campaign.business || {}
   const chars = analysis.chars
@@ -44,7 +45,7 @@ export default function ReviewRail({ campaign, analysis }) {
 
   return (
     <div className="space-y-3">
-      <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />
+      {!promo && <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />}
 
       {timeIssues.length > 0 && (
         <section className="card overflow-hidden border-[#f0c9c4]">
@@ -69,23 +70,25 @@ export default function ReviewRail({ campaign, analysis }) {
         </section>
       )}
 
-      <RailCard title="시간 정보 확인">
-        <div className="space-y-2">
-          <div className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
-            <p className="text-[12.5px] font-semibold text-[#8b95a1]">고객용 실제 영업시간 (⏰에 쓰는 값)</p>
-            <p className={`mt-0.5 text-[13.5px] font-medium ${biz.hours ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
-              {biz.hours || '확인 필요'}
-            </p>
+      {!promo && (
+        <RailCard title="시간 정보 확인">
+          <div className="space-y-2">
+            <div className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
+              <p className="text-[12.5px] font-semibold text-[#8b95a1]">고객용 실제 영업시간 (⏰에 쓰는 값)</p>
+              <p className={`mt-0.5 text-[13.5px] font-medium ${biz.hours ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+                {biz.hours || '확인 필요'}
+              </p>
+            </div>
+            <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2">
+              <p className="text-[12.5px] font-semibold text-[#8f6623]">체험단 방문 가능 시간 (원고에 쓰지 않음)</p>
+              <p className={`mt-0.5 text-[13.5px] font-medium ${cond.visitTime ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+                {cond.visitTime || '안내문에 없음'}
+              </p>
+            </div>
           </div>
-          <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2">
-            <p className="text-[12.5px] font-semibold text-[#8f6623]">체험단 방문 가능 시간 (원고에 쓰지 않음)</p>
-            <p className={`mt-0.5 text-[13.5px] font-medium ${cond.visitTime ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
-              {cond.visitTime || '안내문에 없음'}
-            </p>
-          </div>
-        </div>
-        <p className="hint mt-2">두 값이 같으면 1단계 업체 정보에서 영업시간을 다시 확인해 주세요.</p>
-      </RailCard>
+          <p className="hint mt-2">두 값이 같으면 1단계 업체 정보에서 영업시간을 다시 확인해 주세요.</p>
+        </RailCard>
+      )}
 
       <RailCard
         title="글자 수"
@@ -151,11 +154,11 @@ export default function ReviewRail({ campaign, analysis }) {
       </RailCard>
 
       <RailCard
-        title="필수 키워드"
+        title={promo ? '메인 키워드' : '필수 키워드'}
         right={<Badge tone="gray">{analysis.keywordHits.length}개</Badge>}
       >
         {analysis.keywordHits.length === 0 ? (
-          <p className="hint">1단계에서 필수 키워드를 넣어 주세요.</p>
+          <p className="hint">1단계에서 {promo ? '지역·메인 키워드' : '필수 키워드'}를 넣어 주세요.</p>
         ) : (
           <ul className="space-y-1.5">
             {analysis.keywordHits.map((k) => (

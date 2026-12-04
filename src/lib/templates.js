@@ -3,7 +3,44 @@ export const INDUSTRIES = [
   { id: 'beauty', label: '뷰티·네일' },
   { id: 'party', label: '파티룸·숙소' },
   { id: 'product', label: '제품·기타' },
+  { id: 'edu', label: '학원·교습소' },
+  { id: 'shop', label: '가게·매장' },
 ]
+
+// 가게·학원 홍보 모드에서 고르는 글 성격
+// (체험단 리뷰 모드의 '업종'과 별개로, 글의 목적을 정한다)
+export const PROMO_KINDS = [
+  {
+    id: 'story',
+    label: '수업·시술 기록',
+    desc: '오늘 수업·시술·매장에서 있었던 일을 기록처럼',
+    section: '오늘 수업은 이렇게',
+    shopSection: '오늘 매장에서는',
+  },
+  {
+    id: 'recruit',
+    label: '신규 원생·고객 모집',
+    desc: '새로 여는 반·시간표·새 메뉴를 알리는 글',
+    section: '새로 시작하는 반 안내',
+    shopSection: '새로 시작하는 안내',
+  },
+  {
+    id: 'notice',
+    label: '이벤트·공지',
+    desc: '휴무·시간 변경·이벤트처럼 꼭 알려야 하는 소식',
+    section: '이번 주 안내',
+    shopSection: '이번 주 안내',
+  },
+  {
+    id: 'tip',
+    label: '정보성 꿀팁',
+    desc: '지역 학부모·고객이 검색할 만한 정보 글',
+    section: '알아두시면 좋은 점',
+    shopSection: '알아두시면 좋은 점',
+  },
+]
+
+export const promoKind = (id) => PROMO_KINDS.find((k) => k.id === id) || PROMO_KINDS[0]
 
 export const industryLabel = (id) =>
   (INDUSTRIES.find((i) => i.id === id) || INDUSTRIES[3]).label
@@ -134,6 +171,51 @@ export const PHOTO_TEMPLATES = {
     '영수증·주문 내역',
     '마무리 한 컷',
   ],
+  edu: [
+    '학원 외관·간판',
+    '출입구·층 안내',
+    '교실 전경',
+    '칠판·수업 장면',
+    '교재·학습지',
+    '시간표·반 편성표',
+    '학생 자리 (얼굴은 모자이크)',
+    '상담 데스크',
+    '게시판·안내문',
+    '주차·오시는 길',
+    '마무리 한 컷',
+  ],
+  shop: [
+    '가게 외관·간판',
+    '입구',
+    '매장 내부',
+    '대표 상품·서비스',
+    '작업·진행 장면',
+    '가격·안내 표지',
+    '직원·사장님 한 컷',
+    '주변 풍경',
+    '주차 안내',
+    '영업시간 표시',
+    '마무리 한 컷',
+  ],
 }
 
+// 가게·학원 홍보 글에서 [사진] 자리로 쓰는 기본 순서
+// (체험단처럼 '영수증·메뉴판'을 요구하지 않고, 손님이 궁금해할 장면을 고른다)
+export const PROMO_PHOTO_TEMPLATES = {
+  food: ['대표 메뉴 클로즈업', '가게 외관·간판', '매장 내부', '메뉴판', '한 상 차림', '주차·오시는 길'],
+  beauty: ['매장 외관', '시술실', '작업 장면', '사용 제품', '완성 모습'],
+  party: ['공간 전체', '테이블 세팅', '창가·뷰', '주차장'],
+  product: ['제품 전체컷', '사용 장면', '구성품', '상세 컷'],
+  edu: ['학원 외관·간판', '교실 전경', '수업 장면 (얼굴은 모자이크)', '교재·학습지', '시간표', '상담 데스크'],
+  shop: ['가게 외관·간판', '매장 내부', '대표 상품·서비스', '작업 장면', '가격·안내 표지'],
+}
+
+export const promoPhotoTemplate = (id) =>
+  PROMO_PHOTO_TEMPLATES[id] || PROMO_PHOTO_TEMPLATES.shop
+
 export const industryPhotoTemplate = (id) => PHOTO_TEMPLATES[id] || PHOTO_TEMPLATES.product
+
+// 홍보 모드에서 '가게'인지 '학원'인지에 따라 부르는 말이 달라진다.
+export const isEdu = (id) => id === 'edu'
+export const promoSubject = (id) => (isEdu(id) ? '학원' : '가게')
+export const promoCustomer = (id) => (isEdu(id) ? '학생·학부모' : '손님')

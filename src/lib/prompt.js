@@ -6,6 +6,7 @@ import {
   isBasicStyle,
   referenceStyleLabel,
 } from './templates.js'
+import { buildPromoPrompt } from './promo.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -21,6 +22,8 @@ const BANNER_RULE = [
 
 export function buildPrompt({ campaign, settings, voice }) {
   const c = campaign
+  // 가게·학원 홍보 모드는 체험단 규칙(공정위·배너·방문시간)이 없는 전용 프롬프트를 쓴다.
+  if (c?.mode === 'promo') return buildPromoPrompt({ campaign: c, settings, voice })
   const cond = c.conditions || {}
   const biz = c.business || {}
   const tone = c.tone || {}

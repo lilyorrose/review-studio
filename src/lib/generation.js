@@ -55,10 +55,13 @@ export function useGeneration() {
           typeof promptOverride === 'string'
             ? promptOverride
             : buildPrompt({ campaign, settings: state.settings, voice: state.voice })
-        const minChars = Math.max(Number(campaign.conditions?.minChars) || 0, 1300)
+        const minChars = Math.max(
+          Number(campaign.conditions?.minChars) || 0,
+          campaign.mode === 'promo' ? 1200 : 1300
+        )
         const { text } = canGenerate
           ? await generateDraft({ provider, key, model, prompt: usePrompt })
-          : await generateFree({ prompt: usePrompt, minChars })
+          : await generateFree({ prompt: usePrompt, mode: campaign.mode, minChars })
         const ok = apply(text, { goComplete })
         if (ok) showToast('초안을 만들었어요. 2단계에서 검수하고 썸네일까지 마무리하세요.')
         return ok

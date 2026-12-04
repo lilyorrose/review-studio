@@ -13,6 +13,8 @@ import {
   uid,
   activeCampaign,
   normalizeState,
+  campaignMode,
+  emptyConditions,
 } from './lib/store.js'
 import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
@@ -64,6 +66,7 @@ export default function App() {
   const toastTimer = useRef(null)
 
   const campaign = useMemo(() => activeCampaign(state), [state])
+  const mode = campaignMode(campaign)
 
   // 자동 저장
   useEffect(() => {
@@ -110,17 +113,68 @@ export default function App() {
 
   const addCampaign = useCallback(
     (patchObj = {}) => {
-      const c = newCampaign({ name: patchObj.name || '새 캠페인', ...patchObj })
+      const nextMode = campaignMode(campaign)
+      const c = newCampaign({
+        mode: nextMode,
+        industry: campaign?.industry || 'food',
+        name: '새 캠페인',
+        // 홍보 글은 글자 수·사진 자리 기본값을 채워 두면 바로 검수를 통과할 수 있다.
+        ...(nextMode === 'promo'
+          ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 } }
+          : {}),
+        ...patchObj,
+      })
       setState((prev) => ({
         ...prev,
         campaigns: [c, ...prev.campaigns],
         activeId: c.id,
       }))
       go('studio')
-      showToast('새 캠페인을 만들었어요. 안내문부터 붙여넣어 보세요.')
+      showToast(
+        campaignMode(c) === 'promo'
+          ? '새 홍보 글을 열었어요. 상호와 오늘 이야기부터 넣어 보세요.'
+          : '새 캠페인을 만들었어요. 안내문부터 붙여넣어 보세요.'
+      )
       return c
     },
-    [go, showToast]
+    [campaign, go, showToast]
+  )
+
+  // 상단 모드 스위치 — 체험단 리뷰 ↔ 가게·학원 홍보
+  // 모드를 바꿔도 각 모드의 작업물은 그대로 남고, 마지막에 보던 글로 돌아온다.
+  const switchMode = useCallback(
+    (nextMode) => {
+      const target = nextMode === 'promo' ? 'promo' : 'review'
+      go('studio')
+      if (campaignMode(campaign) === target) return
+      setState((prev) => {
+        const current = activeCampaign(prev)
+        const lastId = prev.lastIds?.[target]
+        const sameMode = prev.campaigns.filter((c) => campaignMode(c) === target)
+        const found =
+          prev.campaigns.find((c) => c.id === lastId && campaignMode(c) === target) ||
+          sameMode
+            .slice()
+            .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0]
+        const lastIds = { ...(prev.lastIds || {}), [campaignMode(current)]: current?.id }
+        if (found) return { ...prev, activeId: found.id, lastIds }
+        const fresh = newCampaign({
+          mode: target,
+          name: target === 'promo' ? '가게·학원 홍보 글' : '새 캠페인',
+          industry: target === 'promo' ? 'shop' : 'food',
+          ...(target === 'promo'
+            ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 } }
+            : {}),
+        })
+        return { ...prev, campaigns: [fresh, ...prev.campaigns], activeId: fresh.id, lastIds }
+      })
+      showToast(
+        target === 'promo'
+          ? '가게·학원 홍보 모드예요. 상호와 오늘 이야기만 넣으면 바로 글이 나와요.'
+          : '체험단 리뷰 모드로 돌아왔어요.'
+      )
+    },
+    [campaign, go, showToast]
   )
 
   const deleteCampaign = useCallback(
@@ -232,6 +286,7 @@ export default function App() {
         settings: state.settings,
         tone: campaign?.tone,
         business: campaign?.business,
+        mode: campaignMode(campaign),
       }),
     [campaign, state.settings]
   )
@@ -305,6 +360,8 @@ export default function App() {
   const value = {
     state,
     campaign,
+    mode,
+    switchMode,
     analysis,
     promptText,
     page,
@@ -396,7 +453,7 @@ function Sidebar({ page, go, open, onClose }) {
                   리뷰 스튜디오
                 </span>
                 <span className="block text-[13px] leading-tight text-[#8b95a1]">
-                  체험단 글 작업실
+                  체험단·홍보 글 작업실
                 </span>
               </span>
             </button>
@@ -474,7 +531,11 @@ function Sidebar({ page, go, open, onClose }) {
 }
 
 function TopBar({ onMenu }) {
-  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go } = useApp()
+  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go, mode } = useApp()
+  const promo = mode === 'promo'
+  const subtitle = promo
+    ? `홍보 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '상호를 넣어 주세요'}`
+    : `${industryLabel(campaign?.industry)} · 마감 ${campaign?.conditions?.deadline || '확인 필요'}`
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">
       <div className="card flex items-center gap-2 bg-white px-2.5 py-2 sm:px-3">
@@ -507,9 +568,7 @@ function TopBar({ onMenu }) {
               </Badge>
             </span>
           </div>
-          <p className="hint mt-0.5 hidden truncate sm:block">
-            {industryLabel(campaign?.industry)} · 마감 {campaign?.conditions?.deadline || '확인 필요'}
-          </p>
+          <p className="hint mt-0.5 hidden truncate sm:block">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-1.5">

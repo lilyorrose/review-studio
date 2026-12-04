@@ -2,6 +2,8 @@ import React, { useMemo } from 'react'
 import { useApp } from '../context.js'
 import { analyze } from '../lib/checks.js'
 import { industryLabel } from '../lib/templates.js'
+import { campaignMode } from '../lib/store.js'
+import ModeSwitch from '../components/ModeSwitch.jsx'
 import { Badge, Bar, Icon, Stat, Empty } from '../ui.jsx'
 
 const daysLeft = (iso) => {
@@ -32,6 +34,8 @@ export default function Dashboard() {
           checklist: c.checklist,
           settings: state.settings,
           tone: c.tone,
+          business: c.business,
+          mode: campaignMode(c),
         }),
       })),
     [state]
@@ -104,10 +108,13 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <ModeSwitch />
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
           <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">대시보드</h1>
-          <p className="hint mt-1">오늘 손댈 캠페인과 마감을 한눈에 봐요.</p>
+          <p className="hint mt-1">
+            맨 위에서 [🍽️ 체험단 리뷰] / [🏪 가게·학원 홍보]를 골라 써요. 오늘 손댈 글과 마감을 한눈에 봐요.
+          </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => addCampaign()}>
           <Icon name="plus" className="h-4 w-4" />새 캠페인
@@ -184,6 +191,7 @@ export default function Dashboard() {
                         <p className="font-semibold text-[#191f28]">{c.name}</p>
                         <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                           {industryLabel(c.industry)}
+                          {campaignMode(c) === 'promo' ? ' · 홍보' : ''}
                           {c.sample ? ' · 예시' : ''}
                         </p>
                       </td>
@@ -203,15 +211,19 @@ export default function Dashboard() {
                         <StatusBadge campaign={c} pct={a.pct} />
                       </td>
                       <td className="px-2 py-2.5">
-                        <span
-                          className={
-                            (daysLeft(c.conditions?.deadline) ?? 99) <= 7
-                              ? 'font-semibold text-[#b9473f]'
-                              : ''
-                          }
-                        >
-                          {deadlineLabel(c.conditions?.deadline)}
-                        </span>
+                        {campaignMode(c) === 'promo' ? (
+                          <span className="text-[#b0b8c1]">—</span>
+                        ) : (
+                          <span
+                            className={
+                              (daysLeft(c.conditions?.deadline) ?? 99) <= 7
+                                ? 'font-semibold text-[#b9473f]'
+                                : ''
+                            }
+                          >
+                            {deadlineLabel(c.conditions?.deadline)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 py-2.5 tabular-nums">
                         {a.chars.noSpace.toLocaleString()}
@@ -250,7 +262,10 @@ export default function Dashboard() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-semibold text-[#191f28]">{c.name}</p>
                     <p className="mt-0.5 text-[13px] text-[#8b95a1]">
-                      {industryLabel(c.industry)} · {deadlineLabel(c.conditions?.deadline)}
+                      {industryLabel(c.industry)} ·{' '}
+                      {campaignMode(c) === 'promo'
+                        ? c.conditions?.keywords?.[0] || '키워드를 넣어 주세요'
+                        : deadlineLabel(c.conditions?.deadline)}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <Bar value={a.pct} tone={a.pct === 100 ? 'ok' : 'brand'} className="!w-24" />

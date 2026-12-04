@@ -56,6 +56,22 @@ export const CHECKLIST = [
   { id: 'public', label: '전체 공개 · 6개월 유지' },
 ]
 
+// 가게·학원 홍보 모드 체크리스트 — 공정위·배너·체험단 미션 항목이 들어가지 않는다.
+export const PROMO_CHECKLIST = [
+  { id: 'title_kw', label: '제목에 지역·업종 키워드 포함' },
+  { id: 'body_kw', label: '본문에 지역·업종 키워드 포함' },
+  { id: 'chars', label: '글자 수 충족' },
+  { id: 'photos', label: '사진 장수 충족' },
+  { id: 'photo_outside', label: '외관·간판 사진' },
+  { id: 'photo_inside', label: '내부·수업·작업 사진' },
+  { id: 'photo_menu', label: '메뉴판·시간표·안내 사진' },
+  { id: 'photo_closeup', label: '대표 메뉴·교재 근접 사진' },
+  { id: 'map', label: '네이버 지도 첨부 · 오시는 길' },
+  { id: 'mosaic', label: '학생·손님 얼굴 모자이크' },
+  { id: 'hashtags', label: '해시태그 삽입' },
+  { id: 'public', label: '전체 공개' },
+]
+
 export const stripMarkers = (body) =>
   String(body || '')
     .split('\n')
@@ -252,7 +268,8 @@ export function findBannerIssues({ body, conditions }) {
   return issues
 }
 
-export function analyze({ draft, conditions, checklist, settings, tone, business }) {
+export function analyze({ draft, conditions, checklist, settings, tone, business, mode }) {
+  const promo = mode === 'promo'
   const body = draft?.body || ''
   const title = draft?.title || ''
   const hashtags = draft?.hashtags || ''
@@ -279,8 +296,9 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     (settings?.forbidden || []).filter(Boolean).map((f) => ({ find: f, suggest: '' }))
   )
   const certaintyHits = tone?.soften ? findHits(fullText, CERTAIN_PHRASES) : []
-  const timeIssues = findTimeIssues({ body: fullText, business, conditions })
-  const bannerIssues = findBannerIssues({ body, conditions })
+  // 홍보 모드는 체험단 방문 조건·디너의여왕 배너가 없으므로 두 검사를 건너뜨다.
+  const timeIssues = promo ? [] : findTimeIssues({ body: fullText, business, conditions })
+  const bannerIssues = promo ? [] : findBannerIssues({ body, conditions })
 
   const auto = {
     title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
@@ -300,7 +318,7 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
       (conditions?.hashtags || []).every((h) => tags.includes(h)),
   }
 
-  const items = CHECKLIST.map((item) => {
+  const items = (promo ? PROMO_CHECKLIST : CHECKLIST).map((item) => {
     const manual = checklist ? checklist[item.id] : undefined
     const autoValue = auto[item.id]
     const hasAuto = autoValue !== undefined && autoValue !== null

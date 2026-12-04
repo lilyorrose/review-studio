@@ -1,66 +1,11 @@
 // 내장 '바로 글 뽑기' 생성기 — API 키가 없어도 말한 메모를 커스텀 GPT 스타일 골격에 바로 녹여 준다.
 // 원칙: 메모에 있는 말만 사실로 쓰고, 확인되지 않은 값은 [확인 필요]로 남긴다.
+// 가게·학원 홍보 모드(campaign.mode === 'promo')는 lib/promo.js 가 맡는다.
 import { industryLabel } from './templates.js'
+import { josa, pick, polite, splitClauses, joinClauses } from './text.js'
+import { buildPromoDraft } from './promo.js'
 
-const pick = (v, fallback = '[확인 필요]') => (v && String(v).trim() ? String(v).trim() : fallback)
-
-// 받침에 따라 조사를 고른다 (예: '디저트 1개' → '를', '음료' → '를', '케이크' → '를')
-const josa = (word, withBatchim, withoutBatchim) => {
-  const t = String(word || '').trim()
-  if (!t) return withoutBatchim
-  const code = t.charCodeAt(t.length - 1)
-  if (code < 0xac00 || code > 0xd7a3) return withoutBatchim
-  return (code - 0xac00) % 28 > 0 ? withBatchim : withoutBatchim
-}
-
-// 음성으로 말한 문장(반말)을 블로그 구어체(존댓말)로 가볍게 다듬는다.
-export function polite(text) {
-  let t = String(text || '').trim()
-  if (!t) return ''
-  t = t.replace(/[.!?]+$/, '')
-  t = t
-    .replace(/더라고$/, '더라고요')
-    .replace(/거든$/, '거든요')
-    .replace(/는데$/, '는데요')
-    .replace(/었어$/, '었어요')
-    .replace(/았어$/, '았어요')
-    .replace(/였어$/, '였어요')
-    .replace(/했어$/, '했어요')
-    .replace(/네$/, '네요')
-    .replace(/지$/, '지요')
-    .replace(/([가-힣])어$/, '$1어요')
-    .replace(/([가-힣])아$/, '$1아요')
-    .replace(/([가-힣])야$/, '$1요')
-    .replace(/다$/, '다요')
-  if (!/[.!?]$/.test(t)) t += '.'
-  return t
-}
-
-const SPLIT_RE = /(?<=[.!?])\s+|\n+/
-export function splitClauses(memo) {
-  const raw = String(memo || '').replace(/\r/g, '')
-  const base = raw
-    .split(SPLIT_RE)
-    .map((s) => s.replace(/^[\s\-•·*]+/, '').trim())
-    .filter(Boolean)
-  const out = []
-  base.forEach((chunk) => {
-    if (chunk.length <= 70) {
-      out.push(chunk)
-      return
-    }
-    // 한 문장이 길면 '고', '서', '는데' 앞에서 한 번씩 끊는다.
-    let rest = chunk
-    while (rest.length > 70) {
-      const cut = rest.search(/고\s|서\s|는데\s|지만\s/)
-      if (cut < 12) break
-      out.push(rest.slice(0, cut + 1).trim())
-      rest = rest.slice(cut + 1).trim()
-    }
-    if (rest) out.push(rest)
-  })
-  return out
-}
+export { polite, splitClauses }
 
 const CATEGORY = [
   { id: 'downside', re: /아쉬|별로|그랬|웨이팅|기다|비싸|좁|불편|실망/ },
@@ -96,12 +41,10 @@ const PHOTO_BY_INDUSTRY = {
   product: ['제품 전체컷', '구성품 펼친 컷', '사용 중', '사용 후', '크기 비교'],
 }
 
-function joinClauses(list) {
-  return list.map((c) => polite(c)).join(' ')
-}
-
 export function buildQuickDraft(campaign) {
   const c = campaign || {}
+  // 가게·학원 홍보 모드는 전용 생성기를 쓴다.
+  if (c.mode === 'promo') return buildPromoDraft(c)
   const cond = c.conditions || {}
   const biz = c.business || {}
   const industry = c.industry || 'food'

@@ -12,6 +12,13 @@ export const STORAGE_KEY = 'review-studio.v1'
 export const uid = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
+// 가게·학원 홍보 모드의 기본 설정
+// '캠페인 안내문' 대신 상호·지역 키워드·명의만 있으면 글이 나간다.
+export const emptyPromo = () => ({
+  owner: '', // 글에 나가는 사장님·원장님 명의 (예: 양덕 국어교습소 원장)
+  kind: 'story', // story | recruit | notice | tip
+})
+
 export const emptyConditions = () => ({
   keywords: [],
   hashtags: [],
@@ -69,7 +76,9 @@ export const emptyThumb = () => ({
 export const newCampaign = (patch = {}) => ({
   id: uid(),
   name: '새 캠페인',
-  industry: 'food', // food | beauty | party | product
+  mode: 'review', // review(체험단 리뷰) | promo(가게·학원 홍보)
+  industry: 'food', // food | beauty | party | product | edu | shop
+  promo: emptyPromo(),
   status: '작성 중',
   noticeText: '',
   conditions: emptyConditions(),
@@ -143,6 +152,7 @@ export const defaultState = () => {
     version: 2,
     campaigns: [sample],
     activeId: sample.id,
+    lastIds: {}, // 모드별로 마지막에 보던 캠페인 id (모드 전환 시 되돌아오기)
     settings: {
       provider: 'none', // none | anthropic | openai
       anthropicKey: '',
@@ -173,6 +183,8 @@ export function normalizeState(parsed) {
     campaigns: parsed.campaigns.map((c) => ({
       ...newCampaign(),
       ...c,
+      mode: c.mode === 'promo' ? 'promo' : 'review',
+      promo: { ...emptyPromo(), ...(c.promo || {}) },
       conditions: { ...emptyConditions(), ...(c.conditions || {}) },
       business: { ...emptyBusiness(), ...(c.business || {}) },
       tone: { ...emptyTone(), ...(c.tone || {}) },
@@ -232,6 +244,9 @@ export function saveState(state) {
 
 export const activeCampaign = (state) =>
   state.campaigns.find((c) => c.id === state.activeId) || state.campaigns[0]
+
+// 예전에 저장한 캠페인은 mode가 없으므로 체험단 리뷰로 본다. (기존 데이터 보존)
+export const campaignMode = (c) => (c?.mode === 'promo' ? 'promo' : 'review')
 
 export const isMissing = (value) =>
   !value || /확인\s*필요/.test(String(value))

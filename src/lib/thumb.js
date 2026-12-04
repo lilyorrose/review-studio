@@ -60,6 +60,8 @@ function deriveLabel(c) {
   if (c.industry === 'beauty') kind = /네일/.test(source) ? '네일' : /피부|에스테틱/.test(source) ? '피부관리' : '뷰티'
   if (c.industry === 'party') kind = /숙소|펜션|글램핑|호텔|스테이/.test(source) ? '숙소' : '파티룸'
   if (c.industry === 'product') kind = ''
+  if (c.industry === 'edu') kind = /교습소/.test(source) ? '교습소' : '학원'
+  if (c.industry === 'shop') kind = '매장'
 
   return cut([city, kind].filter(Boolean).join(' '), 20)
 }

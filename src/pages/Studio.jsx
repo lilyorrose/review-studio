@@ -1,38 +1,66 @@
 import React from 'react'
 import { useApp } from '../context.js'
 import { Badge } from '../ui.jsx'
+import ModeSwitch from '../components/ModeSwitch.jsx'
 import Step1 from '../components/Step1.jsx'
+import PromoStep1 from '../components/PromoStep1.jsx'
 import Step2 from '../components/Step2.jsx'
 
-const STEPS = [
-  {
-    n: 1,
-    label: '안내문 · 메모 · 만들기',
-    short: '1. 입력',
-    desc: '안내문·플레이스·메모·생성',
-  },
-  {
-    n: 2,
-    label: '완성본 · 자동 검증 · 썸네일',
-    short: '2. 완성본',
-    desc: '원고·검수·썸네일',
-  },
-]
+const STEPS = {
+  review: [
+    {
+      n: 1,
+      label: '안내문 · 메모 · 만들기',
+      short: '1. 입력',
+      desc: '안내문·플레이스·메모·생성',
+    },
+    {
+      n: 2,
+      label: '완성본 · 자동 검증 · 썸네일',
+      short: '2. 완성본',
+      desc: '원고·검수·썸네일',
+    },
+  ],
+  promo: [
+    {
+      n: 1,
+      label: '기본 설정 · 오늘 이야기 · 만들기',
+      short: '1. 기본 설정',
+      desc: '상호·키워드·메모·생성',
+    },
+    {
+      n: 2,
+      label: '완성본 · 자동 검증 · 썸네일',
+      short: '2. 완성본',
+      desc: '원고·검수·썸네일',
+    },
+  ],
+}
 
 export default function Studio() {
-  const { campaign, patch, analysis } = useApp()
+  const { campaign, patch, analysis, mode } = useApp()
   if (!campaign) return null
+  const promo = mode === 'promo'
   const step = Number(campaign.step) === 2 ? 2 : 1
+  const steps = promo ? STEPS.promo : STEPS.review
 
   return (
     <div className="space-y-3">
+      <ModeSwitch />
+
       <section className="card p-3 sm:p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">글 스튜디오</h1>
+            <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">
+              글 스튜디오
+              <span className="ml-1.5 align-middle text-[13.5px] font-semibold text-[#8b95a1]">
+                {promo ? '가게·학원 홍보' : '체험단 리뷰'}
+              </span>
+            </h1>
             <p className="hint mt-1">
-              안내문만 붙여넣으면 조건과 매장 정보가 채워지고, 만들기 → 완성본 → 자동 검수·썸네일까지
-              두 단계로 끝나요.
+              {promo
+                ? '상호·지역 키워드와 오늘 있었던 일만 넣으면 홍보 글이 바로 나오고, 검수와 3단 썸네일까지 그대로 끝나요.'
+                : '안내문만 붙여넣으면 조건과 매장 정보가 채워지고, 만들기 → 완성본 → 자동 검수·썸네일까지 두 단계로 끝나요.'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -44,7 +72,7 @@ export default function Studio() {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-1.5 sm:gap-2">
-          {STEPS.map((s) => {
+          {steps.map((s) => {
             const active = step === s.n
             return (
               <button
@@ -78,7 +106,7 @@ export default function Studio() {
         </div>
       </section>
 
-      {step === 1 && <Step1 />}
+      {step === 1 && (promo ? <PromoStep1 /> : <Step1 />)}
       {step === 2 && <Step2 />}
     </div>
   )

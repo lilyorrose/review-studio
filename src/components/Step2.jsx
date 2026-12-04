@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useApp } from '../context.js'
 import { useGeneration } from '../lib/generation.js'
 import { buildPrompt } from '../lib/prompt.js'
+import { promoQuestions } from '../lib/promo.js'
 import { stripMarkers } from '../lib/checks.js'
 import { toSentenceLines, toShortLines } from '../lib/shortline.js'
 import { Badge, Icon, Seg } from '../ui.jsx'
@@ -50,7 +51,8 @@ const INTERVIEW = {
 }
 
 export default function Step2() {
-  const { campaign, analysis, patch, copy, showToast, saveVersion, state } = useApp()
+  const { campaign, analysis, patch, copy, showToast, saveVersion, state, mode } = useApp()
+  const promo = mode === 'promo'
   const { loading, error, generate, apply } = useGeneration()
   const dictation = useMemoDictation()
   const [view, setView] = useState('editor')
@@ -93,7 +95,7 @@ export default function Step2() {
     showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
   }
 
-  const questions = INTERVIEW[campaign.industry] || INTERVIEW.product
+  const questions = promo ? promoQuestions(campaign) : INTERVIEW[campaign.industry] || INTERVIEW.product
   const aiCount = analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length
   const hasDraft = Boolean(draft?.body)
 
@@ -118,7 +120,7 @@ export default function Step2() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
-        <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />
+        {!promo && <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />}
 
         {(analysis.timeIssues || []).length > 0 && (
           <section className="rounded-2xl border border-[#f0c9c4] bg-[#fdf1ef] px-4 py-3">
@@ -301,11 +303,13 @@ export default function Step2() {
           >
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[16.5px] font-bold text-[#191f28]">포항 맛집 3단 썸네일</span>
+                <span className="text-[16.5px] font-bold text-[#191f28]">
+                  {promo ? '가게·학원 3단 썸네일' : '포항 맛집 3단 썸네일'}
+                </span>
                 <Badge tone="brand">자동 채움</Badge>
               </span>
               <span className="hint mt-0.5 block">
-                사진 1장 + 주황 라벨·매장명·한 줄 후킹 → 1080×1080 JPG · 칸을 비우면 1단계 정보로 자동으로 채워요
+                사진 1장 + 주황 라벨·상호·한 줄 후킹 → 1080×1080 JPG · 칸을 비우면 1단계 정보로 자동으로 채워요
               </span>
             </span>
             <span className="flex flex-none items-center gap-1.5">
@@ -433,7 +437,9 @@ export default function Step2() {
           <section className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-[16.5px] font-bold text-[#191f28]">어땠어요? 몇 가지만 물어볼게요</h2>
+                <h2 className="text-[16.5px] font-bold text-[#191f28]">
+                  {promo ? '조금만 더 알려주시면 다시 써 드려요' : '어땠어요? 몇 가지만 물어볼게요'}
+                </h2>
                 <p className="hint mt-0.5">
                   편하게 한두 줄씩만 적어 주세요. 적은 내용만 사실로 반영해서 다시 써 드려요.
                 </p>
@@ -474,7 +480,7 @@ export default function Step2() {
           이 검수는 브라우저에서 글자만 보고 판정해요. 사진 장수·지도·공개 범위는 올리기 전에 직접 확인해 주세요.
         </p>
         <button type="button" className="btn btn-line btn-sm mt-2 w-full" onClick={() => patch({ step: 1 })}>
-          1단계로 (안내문·메모)
+          {promo ? '1단계로 (기본 설정·오늘 이야기)' : '1단계로 (안내문·메모)'}
         </button>
       </aside>
     </div>

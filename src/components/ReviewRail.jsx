@@ -3,6 +3,9 @@ import { useApp } from '../context.js'
 import { Badge, Bar, Icon } from '../ui.jsx'
 import BannerWarning from './BannerWarning.jsx'
 
+// 홍보 모드에서는 글자 수 눈금 이름을 홍보 글로 바꾼다.
+const PROMO_TIER_LABEL = { 1000: '짧은 글', 1300: '안정권', 1800: '충실한 글' }
+
 function RailCard({ title, right, children, className = '' }) {
   return (
     <section className={`card overflow-hidden ${className}`}>
@@ -143,7 +146,9 @@ export default function ReviewRail({ campaign, analysis }) {
                 >
                   {t.chars.toLocaleString()}자
                 </span>
-                <span className="text-[13px] text-[#8b95a1]">{t.label}</span>
+                <span className="text-[13px] text-[#8b95a1]">
+                  {promo ? PROMO_TIER_LABEL[t.chars] || t.label : t.label}
+                </span>
                 <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-[#8b95a1]">
                   {reached ? '통과' : `${(t.chars - chars.noSpace).toLocaleString()}자 남음`}
                 </span>

@@ -215,6 +215,7 @@ export default function App() {
         id: uid(),
         campaignId: c.id,
         campaignName: c.name,
+        mode: campaignMode(c),
         title: c.draft.title,
         body: c.draft.body,
         hashtags: c.draft.hashtags,
@@ -253,6 +254,7 @@ export default function App() {
               newCampaign({
                 id: targetId,
                 name: version.campaignName || '복원한 캠페인',
+                mode: version.mode === 'promo' ? 'promo' : 'review',
                 draft: {
                   title: version.title,
                   body: version.body,

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { parseNotice, parsePlacePaste } from '../src/lib/parse.js'
 import { deriveThumb, cleanStoreName } from '../src/lib/thumb.js'
 import { findTimeIssues } from '../src/lib/checks.js'
+import { splitDraft } from '../src/lib/prompt.js'
 
 let pass = 0
 const results = []
@@ -244,6 +245,28 @@ check('썸네일: 카페 신호가 있으면 카페 라벨', () => {
     draft: { title: '' },
   })
   assert.equal(t.label, '포항 카페')
+})
+
+/* ------------------------------------------------------------------ */
+/* 6. AI 결과 나누기                                                     */
+/* ------------------------------------------------------------------ */
+check('나누기: [제목] 한 줄 붙여쓰기', () => {
+  const r = splitDraft('[제목] 포항 물회 맛집 다녀왔어요\n[본문]\n본문 내용\n[해시태그] #포항물회')
+  assert.equal(r.title, '포항 물회 맛집 다녀왔어요')
+  assert.equal(r.body, '본문 내용')
+  assert.equal(r.hashtags, '#포항물회')
+})
+
+check('나누기: 콜론 형식', () => {
+  const r = splitDraft('제목: 콜론 제목\n본문: 콜론 본문')
+  assert.equal(r.title, '콜론 제목')
+  assert.equal(r.body, '콜론 본문')
+})
+
+check('나누기: 부가 산출물', () => {
+  const r = splitDraft('[제목]\n제목입니다\n[본문]\n본문입니다\n[영수증 리뷰]\n맛있게 먹었습니다\n[클립 자막]\n1. 자막')
+  assert.equal(r.receipt, '맛있게 먹었습니다')
+  assert.equal(r.clip, '1. 자막')
 })
 
 /* ------------------------------------------------------------------ */

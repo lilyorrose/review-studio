@@ -92,8 +92,13 @@ export default function Step1() {
         if (found) merged[key] = value
       })
       const nextBiz = { ...c.business }
+      // 플레이스에서 받은 실제 매장 정보를 안내문의 애매한 문구로 덮지 않는다.
+      // 빈 칸이거나 '확인 필요'일 때만 안내문 값으로 채운다.
       BIZ_FIELDS.forEach(([key]) => {
-        if (result.business[key]) nextBiz[key] = result.business[key]
+        const found = result.business[key]
+        if (!found) return
+        const current = String(nextBiz[key] || '').trim()
+        if (!current || /확인\s*필요/.test(current)) nextBiz[key] = found
       })
       return {
         noticeText: text,
@@ -217,10 +222,10 @@ export default function Step1() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#191f28]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e8f3ff] text-[11px] font-bold text-[#1b64da]">
-                  1
+                <span className="flex h-5 items-center gap-1 rounded-md bg-[#e8f3ff] px-1.5 text-[10.5px] font-bold text-[#1b64da]">
+                  플레이스
                 </span>
-                네이버 플레이스 복붙 자동 채움
+                복붙 자동 채움
               </h2>
               <p className="hint mt-1">
                 플레이스 앱·웹에서 매장 정보를 전체 선택해 복사한 뒤 그대로 붙여넣으면 영업시간·주소·전화·주차·메뉴를 읽어 <b className="font-semibold text-[#6b7684]">빈 칸만</b> 채워요.

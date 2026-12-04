@@ -317,18 +317,31 @@ export function splitDraft(text) {
   const bucket = { title: [], body: [], hashtags: [], receipt: [], clip: [], caption: [], thread: [] }
   let current = null
 
-  raw.split('\n').forEach((lineText) => {
-    const m = lineText.match(
-      /^\s*(?:\[|\*\*)?\s*(제목|본문|해시태그|영수증\s?리뷰|클립\s?자막|인스타\s?캡션|스레드\s?캡션)\s*(?:\]|\*\*)?\s*(?:[:：]\s*(.*))?$/
-    )
-    if (m) {
+  // '[제목] 제목 내용' 처럼 한 줄에 붙여 쓴 경우와 '[제목]' 만 있는 줄을 모두 인식한다.
+  const LABELS = '제목|본문|해시태그|영수증\\s?리뷰|클립\\s?자막|인스타\\s?캡션|스레드\\s?캡션'
+  const parseMarker = (lineText) => {
+    const t = String(lineText || '').trim()
+    const patterns = [
+      new RegExp(`^\\[\\s*(${LABELS})\\s*\\]\\s*(?:[:：]\\s*)?(.*)$`),
+      new RegExp(`^\\*\\*\\s*(${LABELS})\\s*\\*\\*\\s*(?:[:：]\\s*)?(.*)$`),
+      new RegExp(`^(${LABELS})\\s*[:：]\\s*(.*)$`),
+      new RegExp(`^(${LABELS})\\s*$`),
+    ]
+    for (const re of patterns) {
+      const m = t.match(re)
+      if (!m) continue
       const key = markers[m[1].replace(/\s/g, '')]
-      if (key) {
-        current = key
-        const rest = (m[2] || '').trim()
-        if (rest) bucket[key].push(rest)
-        return
-      }
+      if (key) return { key, rest: (m[2] || '').trim() }
+    }
+    return null
+  }
+
+  raw.split('\n').forEach((lineText) => {
+    const hit = parseMarker(lineText)
+    if (hit) {
+      current = hit.key
+      if (hit.rest) bucket[hit.key].push(hit.rest)
+      return
     }
     if (current) bucket[current].push(lineText)
     else bucket.body.push(lineText)

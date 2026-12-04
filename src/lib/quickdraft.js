@@ -4,6 +4,15 @@ import { industryLabel } from './templates.js'
 
 const pick = (v, fallback = '[확인 필요]') => (v && String(v).trim() ? String(v).trim() : fallback)
 
+// 받침에 따라 조사를 고른다 (예: '디저트 1개' → '를', '음료' → '를', '케이크' → '를')
+const josa = (word, withBatchim, withoutBatchim) => {
+  const t = String(word || '').trim()
+  if (!t) return withoutBatchim
+  const code = t.charCodeAt(t.length - 1)
+  if (code < 0xac00 || code > 0xd7a3) return withoutBatchim
+  return (code - 0xac00) % 28 > 0 ? withBatchim : withoutBatchim
+}
+
 // 음성으로 말한 문장(반말)을 블로그 구어체(존댓말)로 가볍게 다듬는다.
 export function polite(text) {
   let t = String(text || '').trim()
@@ -55,7 +64,7 @@ export function splitClauses(memo) {
 
 const CATEGORY = [
   { id: 'downside', re: /아쉬|별로|그랬|웨이팅|기다|비싸|좁|불편|실망/ },
-  { id: 'revisit', re: /또 가|재방문|다음에|또 오|단골/ },
+  { id: 'revisit', re: /또 가|다시 가|재방문|또 방문|다음에|또 오|단골/ },
   { id: 'service', re: /친절|사장|직원|응대|설명|추천해\s*주|물어보/ },
   { id: 'place', re: /주차|위치|찾아|지도|역|버스|골목|건물/ },
   { id: 'space', re: /분위기|인테리어|조명|자리|넓|조용|시끄|깔끔|청결|화장실|룸|테이블/ },
@@ -126,7 +135,7 @@ export function buildQuickDraft(campaign) {
   const title = titleCandidates[0]
 
   const lines = []
-  lines.push(name ? `이 포스팅은 ${name}에서 ${pick(cond.provide, '제공 서비스')}을 제공받아 작성했습니다.` : '')
+  lines.push(name ? `이 포스팅은 ${name}에서 ${pick(cond.provide, '제공 서비스')}${josa(pick(cond.provide, '서비스'), '을', '를')} 제공받아 작성했습니다.` : '')
   lines.push('')
   lines.push('안녕하세요!')
   lines.push('')

@@ -118,7 +118,7 @@ function drawFrame(canvas, img, fields) {
   const pillFont = 30
 
   const blockH =
-    pillH + (label && store ? 26 : 0) + (store ? storeSize * 0.98 : 0) + (hook ? 20 + hookLines.length * hookLh : 0)
+    pillH + (label && store ? 34 : 0) + (store ? storeSize * 0.98 : 0) + (hook ? 20 + hookLines.length * hookLh : 0)
   let y = SIZE - 96 - blockH
 
   // 주황 알약 라벨
@@ -138,7 +138,7 @@ function drawFrame(canvas, img, fields) {
     ctx.textBaseline = 'middle'
     ctx.fillText(label, PAD + 28, y + pillH / 2 + 1)
     ctx.textBaseline = 'alphabetic'
-    y += pillH + 26
+    y += pillH + 34
   }
 
   // 매장명 — 큰 흰 글씨

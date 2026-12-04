@@ -270,8 +270,8 @@ export default function Dashboard() {
               <div>
                 <p className="text-[15px] font-bold text-[#191f28]">0원으로 바로 쓰는 방법</p>
                 <p className="hint mt-1">
-                  조건을 채우면 맞춤 프롬프트가 만들어져요. 복사해서 Claude에 붙여넣으면 초안이
-                  나옵니다.
+                  안내문을 붙이고 소감을 말하면 내장 생성기가 바로 글을 써 줘요. 프롬프트를 복사해
+                  Claude·ChatGPT에 붙여넣어 다듬을 수도 있습니다.
                 </p>
               </div>
               <button type="button" className="btn btn-line btn-sm self-start" onClick={() => go('studio')}>
@@ -281,10 +281,10 @@ export default function Dashboard() {
             </div>
             <div className="card flex flex-col justify-between gap-3 p-4">
               <div>
-                <p className="text-[15px] font-bold text-[#191f28]">API를 연결하면 한 번에 생성</p>
+                <p className="text-[15px] font-bold text-[#191f28]">API를 연결하면 매번 새로 써 줘요</p>
                 <p className="hint mt-1">
-                  Claude나 OpenAI 키를 넣어 두면 사이트 안에서 초안을 바로 만들 수 있어요. 키는 이
-                  브라우저에만 저장됩니다.
+                  키 없이도 내장 생성기로 바로 써 드려요. Claude나 OpenAI 키를 한 번 넣어 두면 말한
+                  메모로 매번 새롭게 써 줍니다. 키는 이 브라우저에만 저장됩니다.
                 </p>
               </div>
               <button type="button" className="btn btn-line btn-sm self-start" onClick={() => go('settings')}>
@@ -303,14 +303,15 @@ export default function Dashboard() {
               {[
                 {
                   n: 1,
-                  title: '안내문·플레이스 붙여넣기 → 만들기',
-                  desc: '조건 자동 추출과 플레이스 복붙으로 업체·키워드·미션·영업시간까지 채우고, 프롬프트 복사나 AI 생성으로 초안을 받아요.',
+                  title: '안내문 붙여넣기 → 🎤 소감 말하기',
+                  desc:
+                    '조건 자동 추출과 플레이스 복붙으로 업체·키워드·미션·영업시간까지 채우고, 오늘 소감을 마이크로 말해요.',
                 },
                 {
                   n: 2,
-                  title: '완성본에서 검수·썸네일',
+                  title: '바로 아래 완성 글 → 검수·썸네일',
                   desc:
-                    '오른쪽 검수 레일(키워드·글자 수·금지어·게시 전 체크리스트·시간 혼동·배너 경고)을 보며 고치고, 3단 썸네일은 자동으로 채워진 값으로 저장해요.',
+                    '마이크를 끄면 말한 메모로 바로 글이 나와요. 오른쪽 검수 레일(키워드·글자 수·금지어·게시 전 체크리스트·시간 혼동·배너 경고)을 보며 고치고, 3단 썸네일은 자동으로 채워진 값으로 저장해요.',
                 },
               ].map((s) => (
                 <div key={s.n} className="rounded-xl border border-[#e5e8eb] px-3 py-2.5">

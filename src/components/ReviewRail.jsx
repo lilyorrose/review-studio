@@ -17,7 +17,9 @@ function RailCard({ title, right, children, className = '' }) {
 export default function ReviewRail({ campaign, analysis }) {
   const { patch, showToast } = useApp()
   const cond = campaign.conditions || {}
+  const biz = campaign.business || {}
   const chars = analysis.chars
+  const timeIssues = analysis.timeIssues || []
 
   const replacePhrase = (find, suggest) => {
     if (!find) return
@@ -41,6 +43,47 @@ export default function ReviewRail({ campaign, analysis }) {
 
   return (
     <div className="space-y-3">
+      {timeIssues.length > 0 && (
+        <section className="card overflow-hidden border-[#f0c9c4]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#f7e2df] bg-[#fdf1ef] px-3.5 py-2.5">
+            <h3 className="text-[12.5px] font-bold text-[#b9473f]">⚠️ 체험단 방문시간·영업시간 혼동주의</h3>
+            <Badge tone="danger">{timeIssues.length}</Badge>
+          </div>
+          <div className="px-3.5 py-3">
+            <ul className="space-y-2">
+              {timeIssues.map((issue, i) => (
+                <li key={`${issue.type}-${i}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#8a3c34]">
+                  <b className="font-semibold">{issue.reason}</b>
+                  {issue.line ? <span className="mt-0.5 block break-words text-[11px] opacity-80">“{issue.line}”</span> : null}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11px] leading-relaxed text-[#8a3c34]/80">
+              ⏰ 영업시간에는 고객용 실제 영업시간만 넣고, 확인 안 된 값은 [확인 필요]로 두세요.
+              체험단 방문 가능 시간은 1단계에만 남깁니다.
+            </p>
+          </div>
+        </section>
+      )}
+
+      <RailCard title="시간 정보 확인">
+        <div className="space-y-2">
+          <div className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
+            <p className="text-[10.5px] font-semibold text-[#8b95a1]">고객용 실제 영업시간 (⏰에 쓰는 값)</p>
+            <p className={`mt-0.5 text-[12px] font-medium ${biz.hours ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+              {biz.hours || '확인 필요'}
+            </p>
+          </div>
+          <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2">
+            <p className="text-[10.5px] font-semibold text-[#8f6623]">체험단 방문 가능 시간 (원고에 쓰지 않음)</p>
+            <p className={`mt-0.5 text-[12px] font-medium ${cond.visitTime ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+              {cond.visitTime || '안내문에 없음'}
+            </p>
+          </div>
+        </div>
+        <p className="hint mt-2">두 값이 같으면 1단계 업체 정보에서 영업시간을 다시 확인해 주세요.</p>
+      </RailCard>
+
       <RailCard
         title="글자 수"
         right={cond.minChars ? <Badge tone={analysis.charPct >= 100 ? 'ok' : 'warn'}>{analysis.charPct}%</Badge> : null}

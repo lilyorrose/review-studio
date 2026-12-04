@@ -231,6 +231,7 @@ export default function App() {
         checklist: campaign?.checklist,
         settings: state.settings,
         tone: campaign?.tone,
+        business: campaign?.business,
       }),
     [campaign, state.settings]
   )
@@ -573,6 +574,7 @@ function CheckSheet({ open, onClose }) {
     analysis.aiHits.length +
     analysis.forbiddenHits.length +
     analysis.certaintyHits.length +
+    (analysis.timeIssues?.length || 0) +
     leftChecks.length
 
   const clean = problems === 0
@@ -620,6 +622,19 @@ function CheckSheet({ open, onClose }) {
         </div>
       ) : (
         <div className="space-y-4">
+          {analysis.timeIssues?.length > 0 && (
+            <CheckRow
+              tone="danger"
+              title="⚠️ 체험단 방문시간과 실제 영업시간 혼동 주의"
+              desc={analysis.timeIssues.map((i) => i.reason).join('  ·  ')}
+            >
+              <p className="hint">
+                ⏰ 영업시간에는 고객용 실제 영업시간만 넣어 주세요. 체험단 방문 가능 시간은
+                안내문에만 두고, 확인되지 않은 영업시간은 [확인 필요]로 남깁니다.
+              </p>
+            </CheckRow>
+          )}
+
           {analysis.charPct !== null && analysis.charPct < 100 && (
             <CheckRow
               tone="warn"

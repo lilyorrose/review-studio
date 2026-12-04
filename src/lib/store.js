@@ -26,6 +26,7 @@ export const emptyConditions = () => ({
   provide: '',
   place: '',
   visitWindow: '',
+  visitTime: '', // 체험단 방문 가능 요일·시간 (고객용 영업시간과 별개)
   cautions: '',
 })
 
@@ -33,8 +34,10 @@ export const emptyBusiness = () => ({
   name: '',
   address: '',
   phone: '',
-  hours: '',
+  hours: '', // 고객용 실제 영업시간
+  holiday: '',
   parking: '',
+  menus: '',
 })
 
 export const emptyDraft = () => ({
@@ -110,11 +113,12 @@ const sampleCampaign = () =>
       aiBanned: true,
       deadline: '2026-12-18',
       provide: '파티룸 프라이빗 룸 3시간 이용 (4인 기준) + 생일 데코 세팅',
-      place: '경북 포항시 북구 해안로 (선정 후 상세 주소 안내)',
+      place: '경북 포항시 북구 해안로 12',
       visitWindow: '2026-12-01 ~ 2026-12-20',
+      visitTime: '수요일 ~ 일요일 17:00 ~ 21:00 (토요일 제외)',
       cautions: 'AI 리뷰 금지 · 직접 찍은 사진만 · 전체 공개 6개월 유지',
     },
-    parsed: { recognized: 12, total: 14 },
+    parsed: { recognized: 18, total: 21 },
     business: SAMPLE_BUSINESS,
     memo: SAMPLE_MEMO,
     tone: { ...emptyTone(), referenceStyle: 'basic' },
@@ -124,7 +128,7 @@ const sampleCampaign = () =>
       hashtags: SAMPLE_HASHTAGS,
       titleCandidates: [],
     },
-    step: 3,
+    step: 2,
   })
 
 export const defaultState = () => {
@@ -170,6 +174,8 @@ export function normalizeState(parsed) {
       extras: { ...emptyExtras(), ...(c.extras || {}) },
       thumb: { ...emptyThumb(), ...(c.thumb || {}) },
       checklist: c.checklist || {},
+      // 3단계 → 2단계로 합쳐진 구조. 예전에 3단계에서 저장한 캠페인은 2단계로 옮긴다.
+      step: Number(c.step) >= 3 ? 2 : Number(c.step) === 2 ? 2 : 1,
     })),
   }
   if (!state.campaigns.find((c) => c.id === state.activeId)) {

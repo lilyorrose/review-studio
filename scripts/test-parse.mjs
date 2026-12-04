@@ -1,0 +1,251 @@
+// 리뷰노트·디너의여왕 안내문 / 네이버 플레이스 복붙 파서 검증
+// 실행: node scripts/test-parse.mjs
+import assert from 'node:assert/strict'
+import { parseNotice, parsePlacePaste } from '../src/lib/parse.js'
+import { deriveThumb, cleanStoreName } from '../src/lib/thumb.js'
+import { findTimeIssues } from '../src/lib/checks.js'
+
+let pass = 0
+const results = []
+
+function check(name, fn) {
+  try {
+    fn()
+    pass += 1
+    results.push(`✅ ${name}`)
+  } catch (err) {
+    results.push(`❌ ${name}\n   ${err.message}`)
+    process.exitCode = 1
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. 리뷰노트 안내문 — 매장 정보까지 자동 추출                         */
+/* ------------------------------------------------------------------ */
+const REVIEWNOTE = `[리뷰노트] 포항 물회 맛집 '퐝물회' 체험단 모집
+
+■ 업체명 : 퐝물회
+■ 제공 내역 : 물회 2인 세트 + 오징어통숙회
+■ 방문 주소 : 경북 포항시 북구 해안로 12 2층
+■ 영업시간 : 매일 11:00 ~ 21:00 (브레이크타임 15:00~17:00)
+■ 정기휴무 : 매주 월요일
+■ 전화번호 : 054-242-7777
+■ 주차 : 건물 뒤 2시간 무료
+■ 체험 가능 기간 : 2026-12-01 ~ 2026-12-20
+■ 체험 가능 요일 : 수요일 ~ 일요일 17:00 ~ 20:00 (토요일 제외)
+■ 마감일 : 2026-12-15
+
+■ 필수 키워드 : 포항 물회 맛집, 포항 물회, 퐝물회
+■ 필수 해시태그 : #포항물회 #퐝물회
+
+■ 체험단 미션
+- 사진 15장 이상
+- 글자 수 1,000자 이상
+- 네이버 지도 첨부
+- 공정위 문구 표기
+- 영수증 리뷰 작성`
+
+const r = parseNotice(REVIEWNOTE, 2026)
+
+check('리뷰노트: 업체명', () => assert.equal(r.businessName, '퐝물회'))
+check('리뷰노트: 주소', () => assert.match(r.business.address, /해안로 12/))
+check('리뷰노트: 전화', () => assert.equal(r.business.phone, '054-242-7777'))
+check('리뷰노트: 영업시간', () => {
+  assert.match(r.business.hours, /11:00/)
+  assert.match(r.business.hours, /21:00/)
+})
+check('리뷰노트: 정기휴무', () => assert.match(r.business.holiday, /월요일/))
+check('리뷰노트: 주차', () => assert.match(r.business.parking, /2시간 무료/))
+check('리뷰노트: 체험 가능 시간(visitTime)', () => {
+  assert.match(r.conditions.visitTime, /수요일/)
+  assert.match(r.conditions.visitTime, /토요일 제외/)
+})
+check('리뷰노트: 영업시간에 체험단 문구가 섞이지 않음', () => {
+  assert.doesNotMatch(r.business.hours, /체험|제외/)
+  assert.notEqual(r.business.hours, r.conditions.visitTime)
+})
+check('리뷰노트: 조건(키워드·글자수·사진·지도·영수증)', () => {
+  assert.deepEqual(r.conditions.keywords, ['포항 물회 맛집', '포항 물회', '퐝물회'])
+  assert.equal(r.conditions.minChars, 1000)
+  assert.equal(r.conditions.photoMin, 15)
+  assert.equal(r.conditions.needMap, true)
+  assert.equal(r.conditions.needReceipt, true)
+})
+check('리뷰노트: 마감일', () => assert.equal(r.conditions.deadline, '2026-12-15'))
+check('리뷰노트: 인식 개수', () => {
+  assert.ok(r.recognized >= 16, `recognized=${r.recognized}/${r.total}`)
+})
+
+/* ------------------------------------------------------------------ */
+/* 2. 디너의여왕 — 영업시간 없이 '체험 가능 시간'만 있는 경우            */
+/* ------------------------------------------------------------------ */
+const DINNER = `[디너의여왕] 포항 카페 '모모앤쥬시' 체험단 모집
+
+■ 업체 정보
+- 상호명 : 모모앤쥬시
+- 주소 : 경북 포항시 남구 대잠동 1234-5
+- 전화 : 054-111-2222
+- 주차 : 매장 앞 주차 가능
+
+■ 제공 내역 : 음료 2잔 + 디저트 1개
+■ 체험 가능 시간 : 화~금 14:00~18:00 (주말 제외)
+■ 리뷰 마감 : 2026년 12월 20일
+
+■ 필수 키워드 : 포항 카페, 모모앤쥬시
+■ 사진 10장 이상, 1,200자 이상`
+
+const d = parseNotice(DINNER, 2026)
+
+check('디너의여왕: 영업시간은 비어 있음(체험 시간으로 채우지 않음)', () => assert.equal(d.business.hours, ''))
+check('디너의여왕: 체험 가능 시간', () => assert.match(d.conditions.visitTime, /14:00/))
+check('디너의여왕: 주소', () => assert.match(d.business.address, /대잠동|포항시 남구/))
+check('디너의여왕: 주차', () => assert.match(d.business.parking, /주차/))
+check('디너의여왕: 시간 혼동 경고 없음(아직 원고 없음)', () => {
+  const issues = findTimeIssues({ body: '', business: d.business, conditions: d.conditions })
+  assert.equal(issues.length, 0)
+})
+
+/* 2-1. 영업시간 라벨 없이 체험 시간만 두 줄로 적힌 경우 */
+const WRAPPED = `[디너의여왕] 포항 참치 맛집 체험단 모집
+■ 상호명 : 참치일번지
+■ 주소 : 경북 포항시 북구 두호동 12
+■ 체험 가능 요일
+수요일 ~ 일요일
+17:00 ~ 20:00 (토요일 제외)
+■ 필수 키워드 : 포항 참치 맛집
+■ 사진 10장 이상, 1,000자 이상`
+const w = parseNotice(WRAPPED, 2026)
+check('디너의여왕: 줄바꿈된 체험 시간을 visitTime으로', () => {
+  assert.match(w.conditions.visitTime, /수요일/)
+  assert.match(w.conditions.visitTime, /17:00/)
+})
+check('디너의여왕: 체험 시간이 영업시간으로 새지 않음', () => assert.equal(w.business.hours, ''))
+
+/* ------------------------------------------------------------------ */
+/* 3. 네이버 플레이스 복붙                                              */
+/* ------------------------------------------------------------------ */
+const PLACE = `포항 오션뷰 파티룸
+포항시 북구 해안로 12 2층
+4.9
+리뷰 218
+파티룸
+영업시간
+매일 10:00 - 22:00
+브레이크타임 15:00 - 17:00
+라스트오더 21:00
+휴무일
+매주 화요일
+전화번호
+054-242-7777
+주차
+건물 뒤 주차장 2시간 무료
+메뉴
+기본 3시간 60,000원
+생일 데코 20,000원
+오션뷰 룸 80,000원
+예약
+네이버 예약 가능`
+
+const p = parsePlacePaste(PLACE)
+const pf = p.fields
+
+check('플레이스: 상호', () => assert.equal(pf.name, '포항 오션뷰 파티룸'))
+check('플레이스: 주소', () => assert.match(pf.address, /해안로 12/))
+check('플레이스: 전화', () => assert.equal(pf.phone, '054-242-7777'))
+check('플레이스: 영업시간', () => {
+  assert.match(pf.hours, /10:00/)
+  assert.match(pf.hours, /22:00/)
+})
+check('플레이스: 브레이크타임도 함께', () => assert.match(pf.hours, /브레이크/))
+check('플레이스: 휴무', () => assert.match(pf.holiday, /화요일/))
+check('플레이스: 주차', () => assert.match(pf.parking, /2시간 무료/))
+check('플레이스: 메뉴·가격', () => {
+  assert.match(pf.menus, /60,000원/)
+  assert.match(pf.menus, /20,000원/)
+})
+check('플레이스: 채운 칸 수', () => assert.ok(p.count >= 6, `count=${p.count} (${p.found.join(',')})`))
+check('플레이스: 업종 추정', () => assert.equal(p.industry, 'party'))
+
+/* ------------------------------------------------------------------ */
+/* 4. 시간 혼동 검증기                                                   */
+/* ------------------------------------------------------------------ */
+const badBody = [
+  '📍 주소 : 경북 포항시 북구 해안로 12',
+  '⏰ 영업시간 : 수~일 17:00~20:00 (체험 가능, 토요일 제외)',
+  '📅 휴무 : 매주 월요일',
+].join('\n')
+
+check('검증: ⏰ 줄에 체험단 문구 → 빨간 경고', () => {
+  const issues = findTimeIssues({
+    body: badBody,
+    business: { hours: '수~일 17:00~20:00 (체험 가능, 토요일 제외)' },
+    conditions: { visitTime: '수~일 17:00~20:00 (토요일 제외)' },
+  })
+  assert.ok(issues.length >= 1)
+  assert.ok(issues.some((i) => /체험단|방문|요일/.test(i.reason)))
+})
+
+check('검증: visitTime = hours 로 똑같이 들어간 경우', () => {
+  const issues = findTimeIssues({
+    body: '⏰ 영업시간 : 17:00~20:00',
+    business: { hours: '17:00~20:00' },
+    conditions: { visitTime: '17:00~20:00' },
+  })
+  assert.ok(issues.some((i) => i.type === 'same-value'))
+})
+
+check('검증: 정상 원고는 경고 없음', () => {
+  const issues = findTimeIssues({
+    body: '⏰ 영업시간 : 매일 11:00~21:00\n📅 휴무 : 매주 월요일',
+    business: { hours: '매일 11:00~21:00' },
+    conditions: { visitTime: '수~일 17:00~20:00 (토요일 제외)' },
+  })
+  assert.equal(issues.length, 0)
+})
+
+/* ------------------------------------------------------------------ */
+/* 5. 썸네일 자동 채움                                                   */
+/* ------------------------------------------------------------------ */
+check('썸네일: 빈 칸 자동값(라벨·매장명·후킹)', () => {
+  const campaign = {
+    name: '새 캠페인',
+    industry: 'food',
+    conditions: { keywords: ['포항 물회 맛집', '포항 물회'], provide: '물회 2인 세트 + 오징어통숙회', place: '경북 포항시 북구 해안로 12' },
+    business: { name: '포항 퐝물회', address: '경북 포항시 북구 해안로 12' },
+    memo: '- 4명이서 방문, 뷰 좋았음',
+    draft: { title: '포항 물회 맛집 퐝물회, 오징어통숙회가 통째로 올라온 물회' },
+    thumb: { label: '', store: '', hook: '' },
+  }
+  const t = deriveThumb(campaign)
+  assert.equal(t.label, '포항 물회 맛집')
+  assert.equal(t.store, '퐝물회')
+  assert.match(t.hook, /오징어통숙회가 통째로 올라온 물회/)
+})
+
+check('썸네일: 지역 접두어 제거', () => {
+  assert.equal(cleanStoreName('포항 퐝물회', '경북 포항시 북구 해안로 12'), '퐝물회')
+})
+
+check('썸네일: 업종 기본 라벨', () => {
+  const t = deriveThumb({
+    industry: 'food',
+    conditions: { keywords: [] },
+    business: { name: '모모앤쥬시', address: '경북 포항시 남구 대잠동 1' },
+    draft: { title: '' },
+  })
+  assert.equal(t.label, '포항 맛집')
+})
+
+check('썸네일: 카페 신호가 있으면 카페 라벨', () => {
+  const t = deriveThumb({
+    industry: 'food',
+    conditions: { keywords: [] },
+    business: { name: '모모앤쥬시 카페', address: '경북 포항시 남구 대잠동 1' },
+    draft: { title: '' },
+  })
+  assert.equal(t.label, '포항 카페')
+})
+
+/* ------------------------------------------------------------------ */
+console.log(results.join('\n'))
+console.log(`\n${pass}개 통과${process.exitCode ? ' · 실패 있음' : ''}`)

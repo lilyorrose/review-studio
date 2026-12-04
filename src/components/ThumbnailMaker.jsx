@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../context.js'
+import { effectiveThumb } from '../lib/thumb.js'
 import { Icon } from '../ui.jsx'
 
 const SIZE = 1080
@@ -180,9 +181,16 @@ function drawFrame(canvas, img, fields) {
   ctx.restore()
 }
 
+function AutoBadge() {
+  return (
+    <span className="rounded bg-[#e8f3ff] px-1 py-[1px] text-[9.5px] font-bold text-[#1b64da]">자동</span>
+  )
+}
+
 export default function ThumbnailMaker() {
   const { campaign, patch, showToast } = useApp()
   const thumb = campaign.thumb || {}
+  const eff = effectiveThumb(campaign)
   const canvasRef = useRef(null)
   const imgRef = useRef(null)
   const [photo, setPhoto] = useState(null) // { url, name }
@@ -196,8 +204,13 @@ export default function ThumbnailMaker() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    drawFrame(canvas, imgRef.current, thumb)
-  }, [thumb.label, thumb.store, thumb.hook, thumb.dark, ready, fontTick])
+    drawFrame(canvas, imgRef.current, {
+      label: eff.label,
+      store: eff.store,
+      hook: eff.hook,
+      dark: thumb.dark ?? 1,
+    })
+  }, [eff.label, eff.store, eff.hook, thumb.dark, ready, fontTick])
 
   useEffect(() => {
     if (!document.fonts?.ready) return
@@ -239,7 +252,7 @@ export default function ThumbnailMaker() {
       showToast('사진을 먼저 올려 주세요.')
       return
     }
-    const name = (thumb.store || '리뷰').trim().replace(/[\\/:*?"<>|]/g, '')
+    const name = (eff.store || '리뷰').trim().replace(/[\\/:*?"<>|]/g, '')
     canvas.toBlob(
       (blob) => {
         if (!blob) {
@@ -261,31 +274,43 @@ export default function ThumbnailMaker() {
     )
   }
 
-  const fillFromCampaign = () => {
-    const bizName = (campaign.business?.name || '').trim()
-    const kw = (campaign.conditions?.keywords || []).find((k) => /맛집|카페|식당|물회|참치|고기/.test(k))
-    const label = kw || (campaign.conditions?.keywords || [])[0] || ''
+  // 자동값을 입력칸에 고정해 두면 그 뒤로는 직접 고친 값이 쓰인다.
+  const applyAuto = () => {
+    const auto = eff.auto
     patch((c) => ({
       thumb: {
         ...(c.thumb || {}),
-        store: c.thumb?.store || bizName || c.name,
-        label: c.thumb?.label || label,
+        store: c.thumb?.store || auto.store,
+        label: c.thumb?.label || auto.label,
+        hook: c.thumb?.hook || auto.hook,
       },
     }))
-    showToast('캠페인 정보에서 매장명·라벨을 채웠어요.')
+    showToast('1·2단계 정보에서 만든 값을 칸에 넣었어요. 그대로 고쳐도 돼요.')
+  }
+
+  const clearAll = () => {
+    patch((c) => ({ thumb: { ...(c.thumb || {}), label: '', store: '', hook: '' } }))
+    showToast('직접 넣은 값을 비웠어요. 자동값으로 다시 채워집니다.')
   }
 
   return (
     <div className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="hint max-w-[54ch]">
-          사진 1장 위에 주황 라벨·매장명·한 줄 후킹을 얹어 1080×1080 JPG로 저장해요. 사진은 이
-          브라우저 안에서만 쓰고 어디로도 보내지 않아요.
+          사진 1장 위에 주황 라벨·매장명·한 줄 후킹을 얹어 1080×1080 JPG로 저장해요. 칸을 비우면
+          1·2단계 정보로 자동으로 채워지고, 직접 고친 값이 있으면 그 값을 써요. 사진은 이 브라우저
+          안에서만 쓰고 어디로도 보내지 않아요.
         </p>
-        <button type="button" className="btn btn-line btn-xs" onClick={fillFromCampaign}>
-          <Icon name="refresh" className="h-3.5 w-3.5" />
-          캠페인 정보로 채우기
-        </button>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className="btn btn-soft btn-xs" onClick={applyAuto}>
+            <Icon name="spark" className="h-3.5 w-3.5" />
+            자동값 칸에 넣기
+          </button>
+          <button type="button" className="btn btn-line btn-xs" onClick={clearAll}>
+            <Icon name="refresh" className="h-3.5 w-3.5" />
+            자동으로 되돌리기
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -340,43 +365,61 @@ export default function ThumbnailMaker() {
           </div>
 
           <div>
-            <div className="mb-1 flex items-baseline justify-between">
-              <span className="text-[12px] font-semibold text-[#6b7684]">지역·업종 (주황 라벨)</span>
-              <span className="hint">{(thumb.label || '').length}/20</span>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+                지역·업종 (주황 라벨)
+                {eff.filled.label && <AutoBadge />}
+              </span>
+              <span className="hint flex-none">{(thumb.label || '').length}/20</span>
             </div>
             <input
               className="input input-sm"
               maxLength={20}
-              placeholder="포항 물회 맛집"
+              placeholder={eff.auto.label || '포항 물회 맛집'}
               value={thumb.label || ''}
               onChange={(e) => setThumb('label', e.target.value)}
             />
+            {eff.filled.label && eff.auto.label && (
+              <p className="hint mt-1">비워 두면 “{eff.auto.label}”로 자동으로 들어가요.</p>
+            )}
           </div>
           <div>
-            <div className="mb-1 flex items-baseline justify-between">
-              <span className="text-[12px] font-semibold text-[#6b7684]">매장명 (큰 흰 글씨)</span>
-              <span className="hint">{(thumb.store || '').length}/16</span>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+                매장명 (큰 흰 글씨)
+                {eff.filled.store && <AutoBadge />}
+              </span>
+              <span className="hint flex-none">{(thumb.store || '').length}/16</span>
             </div>
             <input
               className="input input-sm text-[15px] font-bold"
               maxLength={16}
-              placeholder="퐝물회"
+              placeholder={eff.auto.store || '퐝물회'}
               value={thumb.store || ''}
               onChange={(e) => setThumb('store', e.target.value)}
             />
+            {eff.filled.store && eff.auto.store && (
+              <p className="hint mt-1">비워 두면 “{eff.auto.store}”로 자동으로 들어가요.</p>
+            )}
           </div>
           <div>
-            <div className="mb-1 flex items-baseline justify-between">
-              <span className="text-[12px] font-semibold text-[#6b7684]">한 줄 후킹 (작은 흰 글씨)</span>
-              <span className="hint">{(thumb.hook || '').length}/26</span>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+                한 줄 후킹 (작은 흰 글씨)
+                {eff.filled.hook && <AutoBadge />}
+              </span>
+              <span className="hint flex-none">{(thumb.hook || '').length}/26</span>
             </div>
             <input
               className="input input-sm"
               maxLength={26}
-              placeholder="물회에 오징어통숙회까지!"
+              placeholder={eff.auto.hook || '물회에 오징어통숙회까지!'}
               value={thumb.hook || ''}
               onChange={(e) => setThumb('hook', e.target.value)}
             />
+            {eff.filled.hook && eff.auto.hook && (
+              <p className="hint mt-1">비워 두면 “{eff.auto.hook}”로 자동으로 들어가요.</p>
+            )}
           </div>
           <div>
             <div className="mb-1 flex items-baseline justify-between">

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { useApp } from '../context.js'
-import { parseNotice } from '../lib/parse.js'
+import { parseNotice, parsePlacePaste } from '../lib/parse.js'
+import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
 import { isMissing } from '../lib/store.js'
-import { SAMPLE_NOTICE } from '../lib/sample.js'
+import { SAMPLE_NOTICE, SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
 import ConditionSummary from './ConditionSummary.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
@@ -39,12 +40,25 @@ function Tri({ label, value, onChange }) {
   )
 }
 
+const BIZ_FIELDS = [
+  ['name', '상호'],
+  ['address', '주소'],
+  ['phone', '전화'],
+  ['hours', '영업시간'],
+  ['holiday', '정기휴무'],
+  ['parking', '주차'],
+  ['menus', '메뉴·가격'],
+]
+
 export default function Step1() {
-  const { campaign, patch, showToast, setCheckOpen } = useApp()
+  const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT } = useApp()
   const dictation = useMemoDictation()
+  const { loading, error, canGenerate, provider, model, generate } = useGeneration()
   const cond = campaign.conditions
   const biz = campaign.business
   const [kwText, setKwText] = useState((cond.keywords || []).join(', '))
+  const [placeText, setPlaceText] = useState('')
+  const [placeResult, setPlaceResult] = useState(null)
 
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
@@ -61,12 +75,14 @@ export default function Step1() {
     setCond('keywords', Array.from(new Set(list)))
   }
 
-  const runParse = () => {
-    if (!campaign.noticeText.trim()) {
+  // 안내문 → 조건 + 매장 정보 자동 채움
+  const runParse = (textOverride) => {
+    const text = typeof textOverride === 'string' ? textOverride : campaign.noticeText
+    if (!text.trim()) {
       showToast('안내문을 먼저 붙여넣어 주세요.')
       return
     }
-    const result = parseNotice(campaign.noticeText)
+    const result = parseNotice(text)
     patch((c) => {
       const merged = { ...c.conditions }
       Object.entries(result.conditions).forEach(([key, value]) => {
@@ -75,32 +91,68 @@ export default function Step1() {
           : value !== null && value !== '' && value !== false && value !== undefined
         if (found) merged[key] = value
       })
+      const nextBiz = { ...c.business }
+      BIZ_FIELDS.forEach(([key]) => {
+        if (result.business[key]) nextBiz[key] = result.business[key]
+      })
       return {
+        noticeText: text,
         conditions: merged,
         parsed: {
           recognized: result.recognized,
           total: result.total,
           fields: result.fields,
+          businessFound: BIZ_FIELDS.filter(([k]) => result.business[k]).map(([k]) => k),
         },
         industry: result.industry || c.industry,
-        business: {
-          ...c.business,
-          name: c.business.name || result.businessName || '',
-          address: c.business.address || result.conditions.place || '',
-        },
-        name:
-          c.name === '새 캠페인' && result.businessName ? result.businessName : c.name,
+        business: nextBiz,
+        name: c.name === '새 캠페인' && result.businessName ? result.businessName : c.name,
       }
     })
     setKwText(result.conditions.keywords.join(', '))
+    const bFound = BIZ_FIELDS.filter(([k]) => result.business[k]).length
     showToast(
       result.recognized === 0
         ? '조건을 찾지 못했어요. 아래 조건표에 직접 적어 주세요.'
-        : `${result.total}개 항목 중 ${result.recognized}개를 찾았어요. 빈칸은 직접 채워 주세요.`
+        : `${result.total}개 항목 중 ${result.recognized}개, 매장 정보 ${bFound}개를 찾았어요.`
     )
   }
 
+  // 네이버 플레이스 복붙 → 빈 칸만 채움
+  const runPlaceParse = () => {
+    if (!placeText.trim()) {
+      showToast('플레이스 화면에서 복사한 내용을 먼저 붙여넣어 주세요.')
+      return
+    }
+    const result = parsePlacePaste(placeText)
+    const fillable = BIZ_FIELDS.map(([k]) => k).filter(
+      (k) => result.fields[k] && !String(campaign.business?.[k] || '').trim()
+    )
+    if (!fillable.length) {
+      setPlaceResult({ count: result.count, fields: [], filled: [] })
+      showToast('빈 칸이 없어요. 다시 읽어 오려면 해당 칸을 비우고 눌러 주세요.')
+      return
+    }
+    patch((c) => {
+      const nextBiz = { ...c.business }
+      fillable.forEach((k) => {
+        nextBiz[k] = result.fields[k]
+      })
+      return {
+        business: nextBiz,
+        industry: result.industry || c.industry,
+        name: c.name === '새 캠페인' && result.fields.name ? result.fields.name : c.name,
+      }
+    })
+    setPlaceResult({ count: result.count, fields: result.found, filled: fillable })
+    showToast(`${fillable.length}칸을 플레이스 정보로 채웠어요. (${fillable.map((k) => BIZ_FIELDS.find(([x]) => x === k)[1]).join(' · ')})`)
+  }
+
   const industryOptions = INDUSTRIES.map((i) => ({ value: i.id, label: i.label }))
+  const searchQuery = (biz.name || campaign.name || cond.keywords?.[0] || '').replace(/새 캠페인/, '').trim()
+  const placeSearchUrl = `https://map.naver.com/p/search/${encodeURIComponent(searchQuery || '포항 맛집')}`
+
+  const bizCount = BIZ_FIELDS.filter(([k]) => String(biz[k] || '').trim()).length
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
@@ -115,16 +167,11 @@ export default function Step1() {
                 캠페인 안내문
               </h2>
               <p className="hint mt-1">
-                리뷰노트·디너의여왕 안내문을 <b className="font-semibold text-[#6b7684]">통째로</b>{' '}
-                붙여넣으세요. 조건표가 자동으로 채워집니다.
+                리뷰노트·디너의여왕 안내문을 <b className="font-semibold text-[#6b7684]">통째로</b> 붙여넣으세요. 조건과 매장 정보(주소·영업시간·휴무·전화·주차)가 함께 채워집니다.
               </p>
             </div>
             {!campaign.noticeText && (
-              <button
-                type="button"
-                className="btn btn-soft btn-xs"
-                onClick={() => patch({ noticeText: SAMPLE_NOTICE })}
-              >
+              <button type="button" className="btn btn-soft btn-xs" onClick={() => patch({ noticeText: SAMPLE_NOTICE })}>
                 예시 안내문 넣어 보기
               </button>
             )}
@@ -132,13 +179,20 @@ export default function Step1() {
 
           <textarea
             className="input mt-3 min-h-[180px] resize-y text-[13px] leading-relaxed"
-            placeholder={`[리뷰노트] ○○ 맛집 체험단 모집\n\n■ 제공 내역 : ...\n■ 필수 키워드 : ...\n■ 미션 : 사진 15장, 1,000자, 지도, 동영상, 공정위 문구`}
+            placeholder={`[리뷰노트] ○○ 맛집 체험단 모집\n\n■ 제공 내역 : ...\n■ 영업시간 : 매일 11:00~21:00\n■ 정기휴무 : 매주 월요일\n■ 체험 가능 요일 : 수~일 17:00~21:00\n■ 필수 키워드 : ...\n■ 미션 : 사진 15장, 1,000자, 지도, 동영상, 공정위 문구`}
             value={campaign.noticeText}
             onChange={(e) => patch({ noticeText: e.target.value })}
+            onPaste={(e) => {
+              const el = e.currentTarget
+              setTimeout(() => {
+                const next = el.value || ''
+                if (next.trim().length >= 40) runParse(next)
+              }, 30)
+            }}
           />
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary" onClick={runParse}>
+            <button type="button" className="btn btn-primary" onClick={() => runParse()}>
               <Icon name="spark" className="h-4 w-4" />
               조건 자동 추출
             </button>
@@ -154,23 +208,90 @@ export default function Step1() {
             <span className="hint">
               {campaign.parsed
                 ? `${campaign.parsed.total}개 중 ${campaign.parsed.recognized}개 인식 · 빈칸은 아래에서 고칠 수 있어요`
-                : '업체명·키워드·글자 수·사진·마감·해시태그·AI 금지 여부를 찾아냅니다'}
+                : '업체명·키워드·글자 수·마감·영업시간·주소·전화·주차를 찾아냅니다'}
             </span>
           </div>
         </section>
 
         <section className="card p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#191f28]">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e8f3ff] text-[11px] font-bold text-[#1b64da]">
+                  1
+                </span>
+                네이버 플레이스 복붙 자동 채움
+              </h2>
+              <p className="hint mt-1">
+                플레이스 앱·웹에서 매장 정보를 전체 선택해 복사한 뒤 그대로 붙여넣으면 영업시간·주소·전화·주차·메뉴를 읽어 <b className="font-semibold text-[#6b7684]">빈 칸만</b> 채워요.
+              </p>
+            </div>
+            <a
+              className="btn btn-line btn-sm"
+              href={placeSearchUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="네이버 지도·플레이스에서 매장을 검색합니다"
+            >
+              <Icon name="external" className="h-3.5 w-3.5" />
+              네이버 플레이스 검색 열기
+            </a>
+          </div>
+
+          <textarea
+            className="input mt-3 min-h-[110px] resize-y text-[12.5px] leading-relaxed"
+            placeholder={'예)\n포항 오션뷰 파티룸\n포항시 북구 해안로 12 2층\n영업시간\n매일 10:00 - 22:00\n휴무일\n매주 화요일\n전화번호\n054-242-7777\n주차\n건물 뒤 2시간 무료\n메뉴\n기본 3시간 60,000원'}
+            value={placeText}
+            onChange={(e) => setPlaceText(e.target.value)}
+          />
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-soft" onClick={runPlaceParse}>
+              <Icon name="clipboard" className="h-4 w-4" />
+              빈 칸만 채우기
+            </button>
+            <button
+              type="button"
+              className="btn btn-line btn-sm"
+              onClick={() => {
+                setPlaceText(SAMPLE_PLACE)
+                setPlaceResult(null)
+              }}
+            >
+              예시 붙여넣기
+            </button>
+            {placeText && (
+              <button
+                type="button"
+                className="btn btn-line btn-sm"
+                onClick={() => {
+                  setPlaceText('')
+                  setPlaceResult(null)
+                }}
+              >
+                비우기
+              </button>
+            )}
+            <span className="hint">
+              {placeResult
+                ? placeResult.filled.length
+                  ? `${placeResult.filled.length}칸 채움 · ${placeResult.filled
+                      .map((k) => BIZ_FIELDS.find(([x]) => x === k)[1])
+                      .join(' · ')}`
+                  : '읽을 수 있는 칸이 없었어요'
+                : '붙여넣으면 영업시간·주소·전화·주차·메뉴를 자동으로 나눠 담아요'}
+            </span>
+          </div>
+        </section>
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-[#191f28]">추출된 조건</h2>
             <Badge tone="gray">직접 고칠 수 있어요</Badge>
           </div>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field
-              label="필수 키워드"
-              hint="쉼표로 구분해요. 본문 검수는 이 키워드로 셉니다."
-              className="sm:col-span-2"
-            >
+            <Field label="필수 키워드" hint="쉼표로 구분해요. 본문 검수는 이 키워드로 셉니다." className="sm:col-span-2">
               <input
                 className="input"
                 value={kwText}
@@ -186,11 +307,7 @@ export default function Step1() {
               />
             </Field>
 
-            <Field
-              label="필수 해시태그"
-              hint="한 글자도 바꾸지 말아야 하는 태그예요."
-              className="sm:col-span-2"
-            >
+            <Field label="필수 해시태그" hint="한 글자도 바꾸지 말아야 하는 태그예요." className="sm:col-span-2">
               <input
                 className="input"
                 value={(cond.hashtags || []).join(' ')}
@@ -219,9 +336,7 @@ export default function Step1() {
                   className="input"
                   value={cond.minChars ?? ''}
                   placeholder="1000"
-                  onChange={(e) =>
-                    setCond('minChars', e.target.value === '' ? null : Number(e.target.value))
-                  }
+                  onChange={(e) => setCond('minChars', e.target.value === '' ? null : Number(e.target.value))}
                 />
                 <span className="flex-none text-[12.5px] text-[#6b7684]">자</span>
               </div>
@@ -235,9 +350,7 @@ export default function Step1() {
                   className="input"
                   value={cond.photoMin ?? ''}
                   placeholder="15"
-                  onChange={(e) =>
-                    setCond('photoMin', e.target.value === '' ? null : Number(e.target.value))
-                  }
+                  onChange={(e) => setCond('photoMin', e.target.value === '' ? null : Number(e.target.value))}
                 />
                 <span className="flex-none text-[12.5px] text-[#6b7684]">장</span>
               </div>
@@ -274,16 +387,8 @@ export default function Step1() {
           <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
             <Tri label="동영상·GIF 필요" value={cond.needVideo} onChange={(v) => setCond('needVideo', v)} />
             <Tri label="네이버 지도 필요" value={cond.needMap} onChange={(v) => setCond('needMap', v)} />
-            <Tri
-              label="공정위 문구 필요"
-              value={cond.needFairTrade}
-              onChange={(v) => setCond('needFairTrade', v)}
-            />
-            <Tri
-              label="영수증 리뷰 필요"
-              value={cond.needReceipt}
-              onChange={(v) => setCond('needReceipt', v)}
-            />
+            <Tri label="공정위 문구 필요" value={cond.needFairTrade} onChange={(v) => setCond('needFairTrade', v)} />
+            <Tri label="영수증 리뷰 필요" value={cond.needReceipt} onChange={(v) => setCond('needReceipt', v)} />
             <Tri label="AI 리뷰 금지" value={cond.aiBanned} onChange={(v) => setCond('aiBanned', v)} />
           </div>
 
@@ -298,21 +403,19 @@ export default function Step1() {
         </section>
 
         <section className="card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-bold text-[#191f28]">업체 기본 정보</h2>
-            <span className="hint">모르면 비워 두세요</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-bold text-[#191f28]">업체 기본 정보</h2>
+              <p className="hint mt-1">
+                안내문·플레이스에서 찾은 값이 자동으로 들어와요. 확인되지 않은 값은 글에{' '}
+                <b className="font-semibold">[확인 필요]</b>로 나가고, 지어내지 않아요.
+              </p>
+            </div>
+            <Badge tone={bizCount >= 5 ? 'ok' : bizCount >= 3 ? 'brand' : 'warn'}>{bizCount}/7 채움</Badge>
           </div>
-          <p className="hint mt-1">
-            확인되지 않은 값은 글에 <b className="font-semibold">[확인 필요]</b>로 나가고, 지어내지
-            않아요.
-          </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field
-              label="상호"
-              className="sm:col-span-2"
-              right={isMissing(biz.name) ? <Badge tone="warn">확인 필요</Badge> : null}
-            >
+            <Field label="상호" className="sm:col-span-2" right={isMissing(biz.name) ? <Badge tone="warn">확인 필요</Badge> : null}>
               <input
                 className="input"
                 value={biz.name}
@@ -326,35 +429,32 @@ export default function Step1() {
               right={isMissing(biz.address) ? <Badge tone="warn">확인 필요</Badge> : null}
               hint="네이버 플레이스 주소(m.place.naver.com)를 붙여 넣으면 좋아요."
             >
-              <input
-                className="input"
-                value={biz.address}
-                placeholder="주소"
-                onChange={(e) => setBiz('address', e.target.value)}
-              />
+              <input className="input" value={biz.address} placeholder="주소" onChange={(e) => setBiz('address', e.target.value)} />
             </Field>
             <Field label="전화" right={isMissing(biz.phone) ? <Badge tone="warn">확인 필요</Badge> : null}>
-              <input
-                className="input"
-                value={biz.phone}
-                placeholder="전화번호"
-                onChange={(e) => setBiz('phone', e.target.value)}
-              />
+              <input className="input" value={biz.phone} placeholder="전화번호" onChange={(e) => setBiz('phone', e.target.value)} />
             </Field>
-            <Field label="영업시간" right={isMissing(biz.hours) ? <Badge tone="warn">확인 필요</Badge> : null}>
+            <Field
+              label="영업시간 (고객용 실제)"
+              right={isMissing(biz.hours) ? <Badge tone="warn">확인 필요</Badge> : null}
+              hint="체험단 방문 시간이 아니라, 손님이 실제로 이용할 수 있는 시간이에요."
+            >
               <input
                 className="input"
                 value={biz.hours}
-                placeholder="예: 매일 10:00~22:00"
+                placeholder="예: 매일 11:00~21:00"
                 onChange={(e) => setBiz('hours', e.target.value)}
               />
             </Field>
-            <Field
-              label="주차"
-              className="sm:col-span-2"
-              right={isMissing(biz.parking) ? <Badge tone="warn">확인 필요</Badge> : null}
-              hint="체험단 안내 시간과 실제 영업시간은 다를 수 있어요. 확인한 값만 적어 주세요."
-            >
+            <Field label="정기휴무" right={isMissing(biz.holiday) ? <Badge tone="warn">확인 필요</Badge> : null}>
+              <input
+                className="input"
+                value={biz.holiday}
+                placeholder="예: 매주 월요일"
+                onChange={(e) => setBiz('holiday', e.target.value)}
+              />
+            </Field>
+            <Field label="주차" right={isMissing(biz.parking) ? <Badge tone="warn">확인 필요</Badge> : null}>
               <input
                 className="input"
                 value={biz.parking}
@@ -362,6 +462,33 @@ export default function Step1() {
                 onChange={(e) => setBiz('parking', e.target.value)}
               />
             </Field>
+            <Field label="메뉴·가격" className="sm:col-span-2" hint="플레이스 복붙에서 읽은 메뉴를 그대로 넣어 두면 원고에 가격이 들어가요.">
+              <input
+                className="input"
+                value={biz.menus}
+                placeholder="예: 물회 15,000원 · 오징어통숙회 20,000원"
+                onChange={(e) => setBiz('menus', e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="mt-3 rounded-xl border border-[#f3ead5] bg-[#fdf9ef] px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#8f6623]">
+                <Icon name="clock" className="h-4 w-4" />
+                체험단 방문 가능 시간
+              </span>
+              <Badge tone="warn">영업시간 아님</Badge>
+            </div>
+            <input
+              className="input mt-2"
+              value={cond.visitTime || ''}
+              placeholder="예: 수~일 17:00~21:00 (토요일 제외)"
+              onChange={(e) => setCond('visitTime', e.target.value)}
+            />
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#8f6623]/85">
+              이 시간은 내가 체험단으로 방문할 수 있는 시간이에요. 고객용 영업시간 칸과 섞이지 않게 따로 보관하고, 원고의 ⏰ 영업시간 줄에는 쓰지 않아요.
+            </p>
           </div>
         </section>
 
@@ -374,44 +501,35 @@ export default function Step1() {
             </div>
           </div>
           <p className="hint mt-1">
-            실제로 겪은 일만 적어 주세요. 여기 적힌 것만 사실로 쓰고, 사진 자리도 이 내용에 맞춰
-            잡아 드려요. 말로 적으면 아래 메모 끝에 차곡차곡 붙어요.
+            실제로 겪은 일만 적어 주세요. 여기 적힌 것만 사실로 쓰고, 사진 자리도 이 내용에 맞춰 잡아 드려요.
           </p>
 
           <div className="mt-3">
             <p className="mb-1.5 text-[12px] font-semibold text-[#6b7684]">업종 프리셋</p>
-            <Seg
-              options={industryOptions}
-              value={campaign.industry}
-              onChange={(v) => patch({ industry: v })}
-            />
+            <Seg options={industryOptions} value={campaign.industry} onChange={(v) => patch({ industry: v })} />
             <p className="hint mt-1.5">업종마다 사진 15컷 구성표가 달라져요. 프롬프트에 함께 들어갑니다.</p>
           </div>
 
           <textarea
-            className="input mt-3 min-h-[170px] resize-y text-[13px] leading-relaxed"
+            className="input mt-3 min-h-[150px] resize-y text-[13px] leading-relaxed"
             placeholder={`예)\n- 4명이서 방문, 룸 넓고 조용했음\n- 생일 데코 미리 해 주심\n- 주차는 건물 뒤 (요금은 확인 필요)`}
             value={campaign.memo}
             onChange={(e) => patch({ memo: e.target.value })}
           />
           <DictationStatus dictation={dictation} />
-          <p className="hint mt-1.5">
-            음성은 크롬에서 잘 돼요. 말한 내용은 앞에 쓴 메모를 지우지 않고 뒤에 이어 붙습니다.
-          </p>
+          <p className="hint mt-1.5">음성은 크롬에서 잘 돼요. 말한 내용은 앞에 쓴 메모를 지우지 않고 뒤에 이어 붙습니다.</p>
         </section>
 
         <section className="card p-4">
-          <h2 className="text-[15px] font-bold text-[#191f28]">문체·줄바꿈</h2>
+          <h2 className="text-[15px] font-bold text-[#191f28]">글쓰기 스타일</h2>
           <div className="mt-3">
-            <p className="label">글쓰기 스타일</p>
+            <p className="label">레퍼런스 형식</p>
             <Seg
               options={REFERENCE_STYLES.map((r) => ({ value: r.id, label: r.label }))}
               value={referenceStyle(campaign.tone?.referenceStyle).id}
               onChange={(v) => patch((c) => ({ tone: { ...c.tone, referenceStyle: v } }))}
             />
-            <p className="hint mt-1.5">
-              {referenceStyle(campaign.tone?.referenceStyle).desc}
-            </p>
+            <p className="hint mt-1.5">{referenceStyle(campaign.tone?.referenceStyle).desc}</p>
             <div className="mt-1.5 flex flex-wrap gap-1">
               {referenceStyle(campaign.tone?.referenceStyle).points.map((t) => (
                 <span key={t} className="chip">
@@ -455,38 +573,113 @@ export default function Step1() {
             />
           </div>
         </section>
+
+        <section className="card border-[#3182f6] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-bold text-[#191f28]">바로 만들기</h2>
+              <p className="hint mt-0.5">
+                프롬프트를 복사해 Claude에 붙여넣거나, 아래 버튼으로 바로 초안을 받아요. 키가 없으면 무료 AI로 만들고, 결과는 2단계 완성본으로 넘어갑니다.
+              </p>
+            </div>
+            <Badge tone={canGenerate ? 'ok' : 'gray'}>
+              {canGenerate ? `${provider === 'anthropic' ? 'Claude' : 'OpenAI'} · ${model}` : '무료 AI로 생성'}
+            </Badge>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => generate()}
+              disabled={loading}
+            >
+              <Icon name="spark" className="h-4 w-4" />
+              {loading ? '초안 쓰는 중… (1~2분)' : campaign.draft?.body ? '초안 다시 만들기' : 'AI로 초안 만들기'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-line btn-sm"
+              onClick={() => copy(promptText, '프롬프트를 복사했어요. Claude에 붙여넣으면 돼요.')}
+            >
+              <Icon name="copy" className="h-3.5 w-3.5" />
+              프롬프트 복사
+            </button>
+            <button type="button" className="btn btn-line btn-sm" onClick={openClaude}>
+              Claude 열기
+              <Icon name="external" className="h-3.5 w-3.5" />
+            </button>
+            <button type="button" className="btn btn-line btn-sm" onClick={openChatGPT}>
+              ChatGPT
+              <Icon name="external" className="h-3.5 w-3.5" />
+            </button>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => patch({ step: 2 })}>
+              완성본으로
+              <Icon name="chevron" className="h-4 w-4" />
+            </button>
+          </div>
+
+          {error && (
+            <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">{error}</p>
+          )}
+
+          <div className="mt-4 border-t border-[#f2f4f6] pt-3">
+            <p className="label">출력 범위</p>
+            <Seg
+              options={[
+                { value: 'blog', label: '블로그 글만' },
+                { value: 'bundle', label: '원샷 풀세트 (영수증·클립·캡션)' },
+              ]}
+              value={campaign.outputScope || 'blog'}
+              onChange={(v) => patch({ outputScope: v })}
+            />
+            <p className="hint mt-1.5">
+              풀세트를 고르면 같은 방문 기록으로 영수증 리뷰·클립 자막·인스타·스레드 캡션까지 한 번에 받아 2단계 부가 산출물에 담아요.
+            </p>
+          </div>
+
+          <details className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#fbfcfd] px-3 py-2.5">
+            <summary className="cursor-pointer text-[12.5px] font-semibold text-[#4e5968]">
+              레퍼런스·내 글 넣기 (선택)
+            </summary>
+            <label className="mt-2 block text-[12px] font-semibold text-[#4e5968]">다른 블로그 상위 노출 글</label>
+            <textarea
+              className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+              placeholder="같은 키워드로 상위에 노출되는 다른 블로그 글의 제목·소제목·본문 일부를 붙여넣으면, 구성과 다루는 정보만 참고해요. 문장은 따라 쓰지 않아요."
+              value={campaign.references || ''}
+              onChange={(e) => patch({ references: e.target.value })}
+            />
+            <label className="mt-3 block text-[12px] font-semibold text-[#4e5968]">내 최근 체험단 글 2개</label>
+            <textarea
+              className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+              placeholder="내가 쓴 최근 체험단 글 본문을 붙여넣으면 그 말투·소제목 형식·구성을 따라 써요. 업체·메뉴·가격 같은 사실은 가져오지 않아요."
+              value={campaign.myRefs || ''}
+              onChange={(e) => patch({ myRefs: e.target.value })}
+            />
+          </details>
+        </section>
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-[92px] lg:self-start">
         <ConditionSummary campaign={campaign} />
 
         <section className="card p-4">
-          <p className="text-[13px] font-bold text-[#191f28]">다음은 초안 만들기</p>
+          <p className="text-[13px] font-bold text-[#191f28]">다음은 완성본</p>
           <p className="hint mt-1">
-            조건과 메모로 맞춤 프롬프트를 만들어 드려요. 복사해서 Claude에 붙여넣으면 끝.
+            초안을 붙여넣으면 자동 검수와 3단 썸네일(자동 채움)까지 2단계 한 화면에서 끝나요.
           </p>
-          <button
-            type="button"
-            className="btn btn-primary mt-3 w-full"
-            onClick={() => patch({ step: 2 })}
-          >
-            프롬프트 만들기
+          <button type="button" className="btn btn-primary mt-3 w-full" onClick={() => patch({ step: 2 })}>
+            완성본으로
             <Icon name="chevron" className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            className="btn btn-line btn-sm mt-2 w-full"
-            onClick={() => setCheckOpen(true)}
-          >
+          <button type="button" className="btn btn-line btn-sm mt-2 w-full" onClick={() => setCheckOpen(true)}>
             지금 글 점검
           </button>
         </section>
 
         <section className="card bg-[#f9fafb] p-4">
           <p className="text-[12.5px] font-semibold text-[#4e5968]">안내문이 길어도 괜찮아요</p>
-          <p className="hint mt-1">
-            모집 공고·유의사항·해시태그까지 전부 붙여넣으세요. 필요한 줄만 골라 읽습니다.
-          </p>
+          <p className="hint mt-1">모집 공고·유의사항·해시태그까지 전부 붙여넣으세요. 필요한 줄만 골라 읽습니다.</p>
         </section>
       </aside>
     </div>

@@ -124,7 +124,70 @@ const findHits = (text, list, limitPerPhrase = 9) =>
     }))
     .filter((p) => p.count > 0)
 
-export function analyze({ draft, conditions, checklist, settings, tone }) {
+// 체험단 방문 가능 시간 ↔ 고객용 영업시간 혼동 검사
+const VISIT_WORDS = /(체험\s*가능|체험단|방문\s*가능|체험\s*시간|이용\s*가능)/
+const EXCLUDE_WORDS = /(제외|불가\s*요일|휴무일\s*제외)/
+
+export const timeRanges = (text) => {
+  const out = []
+  const re = /(\d{1,2})\s*:\s*(\d{2})\s*(?:~|-|–|—|부터)\s*(\d{1,2})\s*:\s*(\d{2})/g
+  let m
+  while ((m = re.exec(String(text || ''))) !== null) {
+    const p = (n) => String(Number(n)).padStart(2, '0')
+    out.push(`${p(m[1])}:${m[2]}-${p(m[3])}:${m[4]}`)
+  }
+  return out
+}
+
+export function findTimeIssues({ body, business, conditions }) {
+  const issues = []
+  const hours = String(business?.hours || '').trim()
+  const visit = String(conditions?.visitTime || '').trim()
+  const lines = String(body || '').split('\n')
+  const push = (issue) => {
+    const key = `${issue.type}|${issue.line || issue.reason}`
+    if (!issues.some((i) => `${i.type}|${i.line || i.reason}` === key)) issues.push(issue)
+  }
+
+  // 1) 본문 ⏰ 영업시간 줄에 '체험 가능·토요일 제외' 같은 체험단 문구
+  lines.forEach((raw) => {
+    const line = raw.trim()
+    if (!line) return
+    const isHoursLine = /⏰/.test(line) || /^\s*영업\s*시간\s*[:：]/.test(line)
+    if (!isHoursLine) return
+    if (VISIT_WORDS.test(line)) {
+      push({ type: 'visit-word', line, reason: '영업시간 줄에 체험단 방문 조건이 들어갔어요' })
+      return
+    }
+    if (EXCLUDE_WORDS.test(line) && !/(정기\s*휴무|휴무일)/.test(line)) {
+      push({ type: 'exclude-word', line, reason: '영업시간 줄에 요일 제외 조건이 들어갔어요' })
+      return
+    }
+    // 실제 영업시간이 없을 때, 체험단 방문 시간대를 그대로 옮긴 경우
+    if (visit && !hours) {
+      const bodyRanges = timeRanges(line)
+      const visitRanges = timeRanges(visit)
+      if (bodyRanges.length && visitRanges.some((r) => bodyRanges.includes(r))) {
+        push({ type: 'copied-visit-time', line, reason: '체험단 방문 시간대가 영업시간으로 옮겨졌어요' })
+      }
+    }
+  })
+
+  // 2) 저장된 값 자체가 잘못된 경우
+  if (hours && visit && hours.replace(/\s/g, '') === visit.replace(/\s/g, '')) {
+    push({ type: 'same-value', reason: '체험단 방문 가능 시간과 영업시간이 똑같이 들어가 있어요' })
+  }
+  if (hours && VISIT_WORDS.test(hours)) {
+    push({ type: 'hours-visit-word', reason: '영업시간 칸에 체험단 조건이 들어가 있어요' })
+  }
+  if (hours && EXCLUDE_WORDS.test(hours) && !/(정기\s*휴무|휴무일)/.test(hours)) {
+    push({ type: 'hours-exclude', reason: '영업시간 칸에 요일 제외 조건이 들어가 있어요' })
+  }
+
+  return issues
+}
+
+export function analyze({ draft, conditions, checklist, settings, tone, business }) {
   const body = draft?.body || ''
   const title = draft?.title || ''
   const hashtags = draft?.hashtags || ''
@@ -149,6 +212,7 @@ export function analyze({ draft, conditions, checklist, settings, tone }) {
     (settings?.forbidden || []).filter(Boolean).map((f) => ({ find: f, suggest: '' }))
   )
   const certaintyHits = tone?.soften ? findHits(fullText, CERTAIN_PHRASES) : []
+  const timeIssues = findTimeIssues({ body: fullText, business, conditions })
 
   const auto = {
     title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
@@ -187,6 +251,7 @@ export function analyze({ draft, conditions, checklist, settings, tone }) {
     aiHits,
     forbiddenHits,
     certaintyHits,
+    timeIssues,
     photos,
     tags,
     counts: {

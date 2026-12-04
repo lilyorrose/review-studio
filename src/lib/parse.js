@@ -1,4 +1,4 @@
-import { emptyConditions } from './store.js'
+import { emptyBusiness, emptyConditions } from './store.js'
 
 const FIELDS = [
   ['businessName', '업체명'],
@@ -15,6 +15,13 @@ const FIELDS = [
   ['aiBanned', 'AI 리뷰 금지'],
   ['place', '방문 주소'],
   ['visitWindow', '체험 기간'],
+  ['visitTime', '체험 가능 시간'],
+  ['address', '주소'],
+  ['phone', '전화번호'],
+  ['hours', '영업시간'],
+  ['holiday', '정기휴무'],
+  ['parking', '주차'],
+  ['menus', '메뉴·가격'],
 ]
 
 const dedupe = (arr) => Array.from(new Set(arr.filter(Boolean)))
@@ -127,6 +134,299 @@ function splitList(value) {
     .filter((s) => s && s.length <= 30 && !/^#/.test(s))
 }
 
+/* ------------------------------------------------------------------
+ * 매장 정보(주소·영업시간·휴무·전화·주차·체험 가능 시간·메뉴) 추출
+ * ------------------------------------------------------------------ */
+
+// 전화번호: 010-1234-5678 / 054.123.4567 / 0541234567 모두 인식
+export function findPhone(text) {
+  const m = String(text || '').match(/(^|[^\d])(0\d{1,2})[-.\s)]?(\d{3,4})[-.\s]?(\d{4})(?!\d)/)
+  return m ? `${m[2]}-${m[3]}-${m[4]}` : ''
+}
+
+const REGION_RE = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/
+
+export function looksLikeAddress(line) {
+  const t = tidy(line)
+  if (!t || t.length < 6 || t.length > 100) return false
+  if (findPhone(t)) return false
+  if (/^(주소|위치|장소|지번|도로명)\s*[:：]?$/.test(t)) return false
+  if (/^(영업\s*시간|휴무|전화|주차|메뉴|리뷰|별점)/.test(t)) return false
+  const hasRegion = REGION_RE.test(t) || /(특별시|광역시|특별자치시|특별자치도)/.test(t)
+  if (!hasRegion && !/^[가-힣]{2,}(시|군)\s/.test(t)) return false
+  return /(시|군|구|읍|면|동|리|로|길|대로|번지)/.test(t) && /[가-힣]/.test(t)
+}
+
+const TIME_RANGE_RE =
+  /(?:\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?)\s*(?:~|～|-|–|—|부터)\s*(?:\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?)/
+
+export const hasTimeText = (t) =>
+  TIME_RANGE_RE.test(String(t || '')) ||
+  /\d{1,2}\s*:\s*\d{2}/.test(String(t || '')) ||
+  /(24\s*시간|연중무휴)/.test(String(t || ''))
+
+// 체험단 방문 가능 시간 — 고객용 영업시간과 절대 섞지 않는다.
+const VISIT_LABEL =
+  /(?:체험\s*가능\s*(?:요일|시간|일시|시각)|방문\s*가능\s*(?:요일|시간|일시)|체험\s*(?:가능\s*)?(?:요일|시간)|체험단\s*(?:이용|방문)\s*(?:시간|요일)|이용\s*가능\s*(?:요일|시간))/
+
+const HOURS_LABEL = /(?:영업\s*시간|영업시간|운영\s*시간|운영시간|오픈\s*시간|영업\s*안내|영업시간\s*안내)/
+
+const HOLIDAY_LABEL = /(?:정기\s*휴무|정기휴무|휴무일|휴무|쉬는\s*날|휴관일)/
+
+const PARKING_LABEL = /(?:주차\s*(?:안내|가능|여부|장소|정보|요금)?|주차)/
+
+const MENU_LABEL = /(?:대표\s*메뉴|메뉴\s*안내|메뉴판|메뉴|가격표|가격)/
+
+const WEEKDAY_RE = /(월|화|수|목|금|토|일)(?:요일)?/
+const DAYISH_RE = /(매일|매주|평일|주말|주중|공휴일|연중무휴|월|화|수|목|금|토|일|요일)/
+
+const looksLikeVisitValue = (v) =>
+  Boolean(v) &&
+  (WEEKDAY_RE.test(v) || /(주중|주말|평일|시간|요일|시부터|시까지|\d{1,2}\s*:\s*\d{2})/.test(v))
+
+const looksLikeHoursValue = (v) =>
+  Boolean(v) &&
+  hasTimeText(v) &&
+  !/(체험\s*가능|체험단|방문\s*가능|제외)/.test(v)
+
+const looksLikeHolidayValue = (v) =>
+  Boolean(v) &&
+  !/^(확인\s*필요|없음|미정)$/.test(v) &&
+  /(매주|요일|휴무|연중무휴|공휴일|없음|정기|월|화|수|목|금|토|일)/.test(v)
+
+function extractVisitTime(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!VISIT_LABEL.test(line)) continue
+    const inline = valueAfter(line, VISIT_LABEL)
+    if (inline && looksLikeVisitValue(inline)) return inline
+
+    // 라벨 다음 줄이 '수요일 ~ 일요일' / '17:00 ~ 20:00 (토요일 제외)' 처럼
+    // 두 줄로 나눠 적힌 경우도 이어 붙인다.
+    const parts = []
+    for (let j = i + 1; j < Math.min(i + 3, lines.length); j++) {
+      const next = tidy(lines[j])
+      if (!next) continue
+      if (/^(■|□|▶|▷|※|★)/.test(next)) break
+      if (!looksLikeVisitValue(next)) {
+        if (parts.length) break
+        break
+      }
+      parts.push(next)
+    }
+    if (parts.length) return parts.join(' ')
+  }
+  // 라벨 없이 '토요일 제외' 같은 조건만 적힌 줄
+  const solo = lines.find((l) => /(체험\s*가능|체험단\s*이용)/.test(l) && looksLikeVisitValue(l))
+  return solo ? tidy(solo) : ''
+}
+
+function extractHours(lines) {
+  // 체험단 방문 시간 라벨과 그 뒤 2줄은 영업시간 후보에서 통째로 뺀다.
+  const visitLines = new Set()
+  lines.forEach((line, i) => {
+    if (!VISIT_LABEL.test(line)) return
+    visitLines.add(i)
+    visitLines.add(i + 1)
+    visitLines.add(i + 2)
+  })
+
+  const withExtras = (startIndex, main) => {
+    // 영업시간 줄 바로 뒤에 이어지는 브레이크타임·라스트오더도 한 줄로 붙인다.
+    const extras = []
+    for (let j = startIndex + 1; j < Math.min(startIndex + 4, lines.length); j++) {
+      const next = tidy(lines[j])
+      if (!next) continue
+      if (!/(브레이크|휴게|라스트\s*오더|라스트오더|주문\s*마감)/.test(next)) break
+      if (!hasTimeText(next)) break
+      extras.push(next)
+    }
+    return [main, ...extras].join(' · ')
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (visitLines.has(i)) continue
+    if (VISIT_LABEL.test(line)) continue // 체험단 방문 시간은 영업시간이 아니다
+    if (!HOURS_LABEL.test(line)) continue
+    const inline = valueAfter(line, HOURS_LABEL)
+    if (looksLikeHoursValue(inline)) return withExtras(i, inline)
+    for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+      const next = tidy(lines[j])
+      if (!next) continue
+      if (/^(■|□|▶|▷|※|★)/.test(next)) break
+      if (looksLikeHoursValue(next)) return withExtras(j, next)
+    }
+  }
+  // 라벨 없이 '매일 11:00~21:00' 처럼 적힌 줄
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (visitLines.has(i)) continue
+    if (VISIT_LABEL.test(line)) continue
+    if (/(체험|방문\s*가능|제외)/.test(line)) continue
+    if (!hasTimeText(line)) continue
+    if (/^(매일|매주|평일|주말|월|화|수|목|금|토|일)/.test(tidy(line)) && !/마감|신청|발표|체험\s*기간/.test(line)) {
+      return withExtras(i, tidy(line))
+    }
+  }
+  return ''
+}
+
+function extractHoliday(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!HOLIDAY_LABEL.test(line)) continue
+    const inline = valueAfter(line, HOLIDAY_LABEL)
+    if (looksLikeHolidayValue(inline)) return inline
+    for (let j = i + 1; j < Math.min(i + 3, lines.length); j++) {
+      const next = tidy(lines[j])
+      if (!next) continue
+      if (/^(■|□|▶|▷|※|★)/.test(next)) break
+      if (looksLikeHolidayValue(next)) return next
+      break
+    }
+  }
+  const solo = lines.find(
+    (l) => /(매주\s*[월화수목금토일]요일|연중무휴|매주\s*[월화수목금토일]\s*휴무)/.test(l) && !/체험|방문/
+  )
+  return solo ? tidy(solo) : ''
+}
+
+function extractParking(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!PARKING_LABEL.test(line)) continue
+    let inline = valueAfter(line, PARKING_LABEL)
+    if (!inline) {
+      const next = i + 1 < lines.length ? tidy(lines[i + 1]) : ''
+      if (next && !/^(■|□|▶|▷|※|★)/.test(next) && next.length <= 40) inline = next
+    }
+    if (inline && !/^(안내|정보|여부|가능\s*여부)$/.test(inline)) {
+      if (/^(가능|불가|유료|무료)$/.test(inline)) return `주차 ${inline}`
+      if (/주차/.test(line) && line.length <= 40 && !inline) return tidy(line)
+      return inline
+    }
+    if (/주차/.test(line) && line.length >= 4 && line.length <= 40 && !/^(주차|주차\s*안내)$/.test(tidy(line))) {
+      return tidy(line)
+    }
+  }
+  return ''
+}
+
+function extractMenus(lines) {
+  const out = []
+  const priceRe = /\d{1,3}(?:,\d{3})*\s*원/
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!MENU_LABEL.test(line) && !priceRe.test(line)) continue
+    if (/^(총\s*)?(제공\s*내역|제공\s*금액|이용\s*요금|체험\s*가격)/.test(line)) continue
+    const inline = MENU_LABEL.test(line) ? valueAfter(line, MENU_LABEL) : tidy(line)
+    const push = (v) => {
+      const item = tidy(v)
+      if (item && priceRe.test(item) && item.length <= 40) out.push(item)
+    }
+    if (priceRe.test(inline)) push(inline)
+    if (MENU_LABEL.test(line)) {
+      for (let j = i + 1; j < Math.min(i + 14, lines.length); j++) {
+        const next = lines[j]
+        if (/^(■|□|▶|▷|※|★|영업|주차|전화|주소|리뷰|예약|편의)/.test(next)) break
+        if (priceRe.test(next)) push(next)
+        else if (out.length && !/^[-•·]/.test(next)) break
+      }
+    }
+  }
+  return dedupe(out).slice(0, 14)
+}
+
+function extractAddress(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!/(방문\s*주소|매장\s*주소|가게\s*주소|주소|위치|장소)/.test(line)) continue
+    const inline = valueAfter(line, /(방문\s*주소|매장\s*주소|가게\s*주소|주소|위치|장소)\s*[:：]?/)
+    if (inline && inline.length >= 4 && !/^(안내|확인\s*필요|첨부)$/.test(inline)) return inline
+    if (i + 1 < lines.length) {
+      const next = tidy(lines[i + 1])
+      if (looksLikeAddress(next)) return next
+    }
+  }
+  const hit = lines.find((l) => looksLikeAddress(l))
+  return hit ? tidy(hit) : ''
+}
+
+/* ------------------------------------------------------------------
+ * 네이버 플레이스 복붙 파서
+ * ------------------------------------------------------------------ */
+const PLACE_CATEGORY_RE =
+  /(한식|일식|중식|양식|분식|카페|디저트|베이커리|술집|호프|고기|국밥|횟집|파티룸|펜션|숙소|글램핑|미용실|네일|피부관리|왁싱)/
+
+const isNoiseLine = (t) =>
+  !t ||
+  /^(리뷰|별점|평점|사진|지도|길찾기|공유|저장|전화|홈페이지|예약|영업\s*중|영업\s*종료|브레이크타임|라스트오더|오늘|어제|메뉴|정보|편의|주차|참고|더보기|\d+(\.\d+)?)$/.test(
+    t
+  ) ||
+  /^(리뷰\s*\d|평점\s*[\d.]+|[\d,]+\s*명\s*리뷰)/.test(t)
+
+export function parsePlacePaste(text) {
+  const raw = String(text || '').replace(/\r\n?/g, '\n')
+  const lines = raw
+    .split('\n')
+    .flatMap((l) => l.split('\t'))
+    .map((l) => tidy(l))
+    .filter(Boolean)
+
+  const fields = { ...emptyBusiness(), name: '', category: '' }
+
+  // 1) 상호 — 첫 줄 중 상호로 볼 수 있는 줄
+  const nameLine = lines.find(
+    (l) =>
+      l.length <= 40 &&
+      !isNoiseLine(l) &&
+      !findPhone(l) &&
+      !hasTimeText(l) &&
+      !looksLikeAddress(l) &&
+      // '파티룸'처럼 업종명만 있는 줄은 상호가 아니다 (상호 안에 업종어가 들어가는 건 허용)
+      !(PLACE_CATEGORY_RE.test(l) && l.length <= 10 && !/\s/.test(l)) &&
+      !/[:：]/.test(l) &&
+      !/#/.test(l) &&
+      !/(매주|요일|휴무|영업|주차|메뉴|가격|예약|문의|가능$)/.test(l)
+  )
+  fields.name = nameLine || ''
+
+  // 2) 주소
+  fields.address = extractAddress(lines)
+
+  // 3) 전화
+  fields.phone = findPhone(raw)
+
+  // 4) 영업시간
+  fields.hours = extractHours(lines)
+
+  // 5) 휴무
+  fields.holiday = extractHoliday(lines)
+
+  // 6) 주차
+  fields.parking = extractParking(lines)
+
+  // 7) 메뉴·가격
+  fields.menus = extractMenus(lines).join(' · ')
+
+  // 8) 업종 힌트
+  const catLine = lines.find((l) => PLACE_CATEGORY_RE.test(l) && l.length <= 40 && !/\d{1,2}:\d{2}/.test(l))
+  fields.category = catLine || ''
+
+  const filled = ['name', 'address', 'phone', 'hours', 'holiday', 'parking', 'menus'].filter((k) => fields[k])
+  return {
+    fields,
+    found: filled,
+    count: filled.length,
+    industry: guessIndustry([raw, fields.category].filter(Boolean).join('\n')),
+  }
+}
+
+/* ------------------------------------------------------------------
+ * 체험단 안내문 파서
+ * ------------------------------------------------------------------ */
+
 export function parseNotice(text, year = new Date().getFullYear()) {
   const raw = String(text || '').replace(/\r\n?/g, '\n')
   const lines = raw
@@ -206,11 +506,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   }
 
   // 방문 주소
-  const place = valueAtOrNext(
-    lines,
-    /(방문\s*주소|주소|장소|위치)\s*[:：]?/,
-    /(방문\s*주소|주소|장소|위치)\s*[:：]?/
-  )
+  const place = extractAddress(lines)
 
   // 체험 기간
   let visitWindow = ''
@@ -250,7 +546,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   const photoMin = photoMatch ? Number(photoMatch[1]) : null
 
   const needVideo = /(동영상|영상|GIF|움짤)/i.test(raw)
-    ? /^\s*(동영상|영상)(\s*(or|또는|\/)\s*GIF)?\s*$/im.test(raw) || /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1개)/i.test(raw) ||
+    ? /^\s*(동영상|영상)(\s*(or|또는|\/)\s*GIF)?\s*$/im.test(raw) ||
+      /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1개)/i.test(raw) ||
       /(첨부|포함|이상|필수|업로드)[^\n]{0,15}(동영상|영상|GIF|움짤)/i.test(raw)
     : null
 
@@ -275,6 +572,15 @@ export function parseNotice(text, year = new Date().getFullYear()) {
       line.length < 90
   )
 
+  // 매장 정보
+  const address = extractAddress(lines) || place
+  const phone = findPhone(raw)
+  const hours = extractHours(lines)
+  const holiday = extractHoliday(lines)
+  const parking = extractParking(lines)
+  const visitTime = extractVisitTime(lines)
+  const menus = extractMenus(lines).join(' · ')
+
   Object.assign(conditions, {
     keywords,
     hashtags,
@@ -289,6 +595,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     provide,
     place,
     visitWindow,
+    visitTime,
     cautions: dedupe(cautionLines).slice(0, 6).join(' / '),
   })
 
@@ -307,6 +614,13 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     aiBanned,
     place,
     visitWindow,
+    visitTime,
+    address,
+    phone,
+    hours,
+    holiday,
+    parking,
+    menus,
   }
 
   const fields = FIELDS.map(([key, label]) => {
@@ -317,6 +631,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
 
   return {
     businessName,
+    business: { name: businessName, address, phone, hours, holiday, parking, menus },
     conditions,
     fields,
     recognized: fields.filter((f) => f.ok).length,
@@ -329,6 +644,6 @@ export function guessIndustry(text) {
   const t = String(text || '')
   if (/(파티룸|숙소|펜션|글램핑|호텔|리조트|스테이)/.test(t)) return 'party'
   if (/(미용실|헤어|네일|피부|속눈썹|왁싱|에스테틱)/.test(t)) return 'beauty'
-  if (/(맛집|식당|카페|디저트|베이커리|국수|추어탕|칼국수|고기|횟집|분식|파티룸)/.test(t)) return 'food'
+  if (/(맛집|식당|카페|디저트|베이커리|국수|추어탕|칼국수|고기|횟집|분식|파티룸|물회|한식|일식|중식|양식)/.test(t)) return 'food'
   return 'product'
 }

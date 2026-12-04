@@ -36,6 +36,8 @@ export function useGeneration() {
           clip: parts.clip || c.extras.clip,
           caption: parts.caption || c.extras.caption,
           thread: parts.thread || c.extras.thread,
+          tips: parts.tips || c.extras.tips,
+          postCheck: parts.postCheck || c.extras.postCheck,
         },
         ...(goComplete ? { step: 2 } : {}),
       }))

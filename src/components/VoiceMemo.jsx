@@ -11,7 +11,7 @@ import {
  * 내 방문 메모용 음성 입력 훅.
  * 확정(isFinal)된 말만 campaign.memo 뒤에 이어 붙이고, 중간 결과는 화면에 미리 보여 준다.
  */
-export function useMemoDictation() {
+export function useMemoDictation({ onStop } = {}) {
   const { patch } = useApp()
   const [supported] = useState(() => Boolean(getRecognitionCtor()))
   const [listening, setListening] = useState(false)
@@ -19,8 +19,11 @@ export function useMemoDictation() {
   const [notice, setNotice] = useState(null) // { tone: 'warn' | 'danger', text }
   const recRef = useRef(null)
   const wantRef = useRef(false)
+  const onStopRef = useRef(onStop)
+  onStopRef.current = onStop
 
   const stop = useCallback(() => {
+    const wasListening = wantRef.current
     wantRef.current = false
     setListening(false)
     setInterim('')
@@ -29,6 +32,10 @@ export function useMemoDictation() {
       try {
         rec.stop()
       } catch {}
+    }
+    // 사용자가 직접 멈췄을 때만 알린다 (오류·자동 종료는 제외).
+    if (wasListening && typeof onStopRef.current === 'function') {
+      setTimeout(() => onStopRef.current(), 400)
     }
   }, [])
 

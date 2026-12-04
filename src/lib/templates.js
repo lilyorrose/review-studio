@@ -8,20 +8,29 @@ export const INDUSTRIES = [
 export const industryLabel = (id) =>
   (INDUSTRIES.find((i) => i.id === id) || INDUSTRIES[3]).label
 
-// 글쓰기 스타일 — 프롬프트의 '레퍼런스 형식' 블록과 사진 구성표를 바꾼다.
+// 글쓰기 스타일 — 프롬프트의 '글의 뼈대' 블록과 사진 구성표를 바꾼다.
+// 기본값은 노마케터스 커스텀 GPTs('체험단 포스팅 딸깍')가 내던 출력 골격을 그대로 옮긴 '커스텀 GPT 스타일'이다.
+export const DEFAULT_STYLE = 'custom-gpt'
+
 export const REFERENCE_STYLES = [
   {
-    id: 'basic',
-    label: '기본 형식',
-    short: '기본',
-    desc: '인사말로 시작하고 소제목에 번호를 붙이는 일반 체험단 형식',
-    points: ['"안녕하세요 :)" 도입', '"■ 1." 번호 소제목', '해시태그 8~10개'],
+    id: 'custom-gpt',
+    label: '커스텀 GPT 스타일',
+    short: '커스텀 GPT',
+    desc: '노마케터스 체험단 GPT처럼 인사로 시작해 방문 계기·반전까지 스토리텔링하고, 메뉴마다 입체 묘사와 추천 대상·사진 배치 팁까지 담는 풍성한 후기 (기본값)',
+    points: [
+      '인사 + 방문 계기·반전 도입 5~8문단',
+      '필수 키워드가 들어간 H2 + 세부 H3',
+      '메뉴마다 3단계 입체 묘사',
+      '매장 정보 블록 · 추천 대상 · 재방문 의사',
+      '사진·영상 배치 팁',
+    ],
   },
   {
     id: 'pohang-food',
-    label: '포항 맛집 레퍼런스',
+    label: '포항 맛집 (ph_theflower)',
     short: '포항 맛집',
-    desc: 'ph_theflower(뚜벅뚜벅 육아여행) 형식 — 인사말 없이 현장 장면부터',
+    desc: 'ph_theflower(뚜벅뚜벅 육아여행) 형식 — 인사말 없이 현장 장면부터, 짧고 담백하게',
     points: [
       '인사말 없이 장면 한 줄로 시작',
       '번호 없는 장점·가격 소제목',
@@ -30,14 +39,23 @@ export const REFERENCE_STYLES = [
       '해시태그 3~7개',
     ],
   },
+  {
+    id: 'basic',
+    label: '기본 형식',
+    short: '기본',
+    desc: '인사말로 시작하고 소제목에 번호를 붙이는 예전 일반 체험단 형식',
+    points: ['"안녕하세요 :)" 도입', '"■ 1." 번호 소제목', '해시태그 8~10개'],
+  },
 ]
 
 export const referenceStyle = (id) =>
-  REFERENCE_STYLES.find((s) => s.id === id) || REFERENCE_STYLES[1]
+  REFERENCE_STYLES.find((s) => s.id === id) || REFERENCE_STYLES[0]
 
 export const referenceStyleLabel = (id) => referenceStyle(id).label
 
 export const isPohangStyle = (id) => referenceStyle(id).id === 'pohang-food'
+export const isCustomGptStyle = (id) => referenceStyle(id).id === 'custom-gpt'
+export const isBasicStyle = (id) => referenceStyle(id).id === 'basic'
 
 export const PHOTO_TEMPLATES = {
   // 포항 맛집 레퍼런스 순서 — 대표 메뉴 클로즈업으로 시작해 22컷

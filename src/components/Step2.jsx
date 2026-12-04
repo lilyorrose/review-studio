@@ -9,6 +9,7 @@ import BlogPreview from './BlogPreview.jsx'
 import DraftView from './DraftView.jsx'
 import ReviewRail from './ReviewRail.jsx'
 import ThumbnailMaker from './ThumbnailMaker.jsx'
+import BannerWarning from './BannerWarning.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 const VIEWS = [
@@ -94,7 +95,6 @@ export default function Step2() {
 
   const questions = INTERVIEW[campaign.industry] || INTERVIEW.product
   const aiCount = analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length
-  const timeIssues = analysis.timeIssues || []
   const hasDraft = Boolean(draft?.body)
 
   const reviseWithAnswers = async () => {
@@ -118,7 +118,9 @@ export default function Step2() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
-        {timeIssues.length > 0 && (
+        <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />
+
+        {(analysis.timeIssues || []).length > 0 && (
           <section className="rounded-2xl border border-[#f0c9c4] bg-[#fdf1ef] px-4 py-3">
             <p className="flex items-center gap-1.5 text-[15px] font-bold text-[#b9473f]">
               <Icon name="alert" className="h-4 w-4" />
@@ -358,11 +360,13 @@ export default function Step2() {
             <span className="hint">표시가 없으면 전체를 본문으로 담아요.</span>
           </div>
 
-          {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread) && (
+          {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread || extras.tips || extras.postCheck) && (
             <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] p-3">
               <p className="text-[14px] font-semibold text-[#4e5968]">부가 산출물</p>
               <div className="mt-2 space-y-2">
                 {[
+                  ['사진 배치 팁', extras.tips, 'tips'],
+                  ['게시 전 확인', extras.postCheck, 'postCheck'],
                   ['영수증 리뷰', extras.receipt, 'receipt'],
                   ['클립 자막', extras.clip, 'clip'],
                   ['인스타 캡션', extras.caption, 'caption'],

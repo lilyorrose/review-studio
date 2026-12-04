@@ -1,6 +1,7 @@
 import React from 'react'
 import { useApp } from '../context.js'
 import { Badge, Bar, Icon } from '../ui.jsx'
+import BannerWarning from './BannerWarning.jsx'
 
 function RailCard({ title, right, children, className = '' }) {
   return (
@@ -43,6 +44,8 @@ export default function ReviewRail({ campaign, analysis }) {
 
   return (
     <div className="space-y-3">
+      <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />
+
       {timeIssues.length > 0 && (
         <section className="card overflow-hidden border-[#f0c9c4]">
           <div className="flex items-center justify-between gap-2 border-b border-[#f7e2df] bg-[#fdf1ef] px-3.5 py-2.5">
@@ -176,7 +179,15 @@ export default function ReviewRail({ campaign, analysis }) {
             ))}
           </ul>
         )}
-        <p className="hint mt-2">제목 + 본문에서 센 횟수예요. 0회면 빨갛게 표시돼요.</p>
+        <p className="hint mt-2">제목 1회 + 본문 2~3회가 자연스러워요. 0회면 빨갛게 표시돼요.</p>
+        {(analysis.keywordWeak || []).length > 0 && (
+          <div className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
+            <b className="font-semibold">
+              {(analysis.keywordWeak || []).map((k) => `“${k.kw}”`).join(', ')}는 1회만 나와요
+            </b>
+            <span className="mt-0.5 block">한 번 더 자연스럽게 넣으면 검색에 유리해요.</span>
+          </div>
+        )}
         {analysis.keywordOveruse && (
           <div className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
             <b className="font-semibold">

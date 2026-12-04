@@ -575,6 +575,7 @@ function CheckSheet({ open, onClose }) {
     analysis.forbiddenHits.length +
     analysis.certaintyHits.length +
     (analysis.timeIssues?.length || 0) +
+    (analysis.bannerIssues?.length || 0) +
     leftChecks.length
 
   const clean = problems === 0
@@ -631,6 +632,19 @@ function CheckSheet({ open, onClose }) {
               <p className="hint">
                 ⏰ 영업시간에는 고객용 실제 영업시간만 넣어 주세요. 체험단 방문 가능 시간은
                 안내문에만 두고, 확인되지 않은 영업시간은 [확인 필요]로 남깁니다.
+              </p>
+            </CheckRow>
+          )}
+
+          {(analysis.bannerIssues || []).length > 0 && (
+            <CheckRow
+              tone="danger"
+              title="⚠️ 디너의여왕 배너 등록 방법을 확인하세요"
+              desc={analysis.bannerIssues.map((i) => i.reason).join('  ·  ')}
+            >
+              <p className="hint">
+                배너는 사진 업로드·글자 링크가 아니라, 폰 네이버 블로그 앱에서 ‘코드복사’ 주소를 ‘링크’
+                기능으로 붙여넣어야 자동 검수를 통과해요. 발행 후 24시간 안에 본문을 크게 고치지 마세요.
               </p>
             </CheckRow>
           )}

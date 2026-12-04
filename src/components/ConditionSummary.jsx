@@ -69,12 +69,14 @@ export default function ConditionSummary({ campaign, compact = false }) {
           <ConditionRow label="네이버 지도" value={yn(c.needMap)} missing={c.needMap === null || c.needMap === undefined} />
           <ConditionRow label="공정위 문구" value={yn(c.needFairTrade)} missing={c.needFairTrade === null} />
           <ConditionRow label="영수증 리뷰" value={yn(c.needReceipt)} missing={c.needReceipt === null} />
+          <ConditionRow label="배너 삽입" value={yn(c.needBanner)} missing={c.needBanner === null || c.needBanner === undefined} />
         </div>
 
-        {(c.needVideo || c.needMap || c.aiBanned) && (
+        {(c.needVideo || c.needMap || c.aiBanned || c.needBanner) && (
           <div className="flex flex-wrap gap-1.5">
             {c.needVideo ? <Badge tone="gray">동영상 필요</Badge> : null}
             {c.needMap ? <Badge tone="gray">지도 필요</Badge> : null}
+            {c.needBanner ? <Badge tone="warn">배너 삽입</Badge> : null}
             {c.aiBanned ? <Badge tone="danger">AI 리뷰 금지</Badge> : null}
           </div>
         )}

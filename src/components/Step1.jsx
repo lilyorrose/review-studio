@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { parseNotice, parsePlacePaste } from '../lib/parse.js'
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
+import { buildQuickDraft } from '../lib/quickdraft.js'
+import { countChars } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
 import { SAMPLE_NOTICE, SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
 import ConditionSummary from './ConditionSummary.jsx'
+import BannerWarning from './BannerWarning.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 function Tri({ label, value, onChange }) {
@@ -52,13 +55,21 @@ const BIZ_FIELDS = [
 
 export default function Step1() {
   const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT } = useApp()
-  const dictation = useMemoDictation()
   const { loading, error, canGenerate, provider, model, generate } = useGeneration()
+  const quickRef = useRef(null)
+  const dictation = useMemoDictation({
+    onStop: () => {
+      // 말하기를 직접 멈추면 바로 아래에 글을 뽑아 준다.
+      setTimeout(() => quickRef.current?.(true), 120)
+    },
+  })
   const cond = campaign.conditions
   const biz = campaign.business
   const [kwText, setKwText] = useState((cond.keywords || []).join(', '))
   const [placeText, setPlaceText] = useState('')
   const [placeResult, setPlaceResult] = useState(null)
+  const [quickBusy, setQuickBusy] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(true)
 
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
@@ -159,6 +170,52 @@ export default function Step1() {
 
   const bizCount = BIZ_FIELDS.filter(([k]) => String(biz[k] || '').trim()).length
 
+  /* ------------------------------------------------------------------ */
+  /* 음성 메모 → 바로 아래에 완성글 (3박자 흐름)                           */
+  /* ------------------------------------------------------------------ */
+  const applyQuick = (q) => {
+    patch((c) => ({
+      draft: {
+        ...c.draft,
+        title: q.title,
+        body: q.body,
+        hashtags: q.hashtags,
+        titleCandidates: q.titleCandidates || [],
+      },
+      extras: { ...c.extras, tips: q.tips, postCheck: q.postCheck },
+    }))
+    setQuickOpen(true)
+    showToast(
+      q.short
+        ? '말한 내용이 적어 초안이 짧아요. 한두 문장만 더 말해 보세요.'
+        : '바로 아래에 글을 만들었어요. 마음에 안 드는 부분은 고쳐 주세요.'
+    )
+  }
+
+  const runQuick = async (auto = false) => {
+    const memo = String(campaign.memo || '').trim()
+    if (memo.length < 12) {
+      if (!auto) showToast('먼저 오늘 소감을 🎤 음성으로 말해 주세요.', 'danger')
+      return
+    }
+    setQuickOpen(true)
+    setQuickBusy(true)
+    try {
+      if (canGenerate) {
+        const ok = await generate(undefined, { goComplete: false })
+        if (ok) setQuickOpen(true)
+        else applyQuick(buildQuickDraft(campaign)) // API가 실패해도 바로 보여 준다
+      } else {
+        applyQuick(buildQuickDraft(campaign))
+      }
+    } finally {
+      setQuickBusy(false)
+    }
+  }
+  quickRef.current = runQuick
+
+  const draftChars = countChars(campaign.draft?.body).noSpace
+
   // 체험단 신청 코멘트 2줄 — 캠페인 조건에서 숫자를 가져온다
   const photoN = Number(cond.photoMin) || 15
   const charN = Number(cond.minChars) || 1000
@@ -222,6 +279,8 @@ export default function Step1() {
             </span>
           </div>
         </section>
+
+        <BannerWarning campaign={campaign} />
 
         <section className="card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -398,6 +457,7 @@ export default function Step1() {
             <Tri label="동영상·GIF 필요" value={cond.needVideo} onChange={(v) => setCond('needVideo', v)} />
             <Tri label="네이버 지도 필요" value={cond.needMap} onChange={(v) => setCond('needMap', v)} />
             <Tri label="공정위 문구 필요" value={cond.needFairTrade} onChange={(v) => setCond('needFairTrade', v)} />
+            <Tri label="배너 삽입 필요" value={cond.needBanner} onChange={(v) => setCond('needBanner', v)} />
             <Tri label="영수증 리뷰 필요" value={cond.needReceipt} onChange={(v) => setCond('needReceipt', v)} />
             <Tri label="AI 리뷰 금지" value={cond.aiBanned} onChange={(v) => setCond('aiBanned', v)} />
           </div>
@@ -528,25 +588,123 @@ export default function Step1() {
           />
           <DictationStatus dictation={dictation} />
           <p className="hint mt-1.5">음성은 크롬에서 잘 돼요. 말한 내용은 앞에 쓴 메모를 지우지 않고 뒤에 이어 붙습니다.</p>
+
+          <div className="mt-3 rounded-2xl border border-[#cfe0fb] bg-[#f5f9ff] p-3">
+            <button
+              type="button"
+              onClick={() => runQuick()}
+              disabled={quickBusy || loading}
+              className="btn btn-primary h-[52px] w-full text-[17px] font-bold"
+            >
+              {quickBusy || loading ? '글이 나오는 중…' : '✨ 바로 글 뽑기'}
+            </button>
+            <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
+              {canGenerate
+                ? `${
+                    provider === 'anthropic' ? 'Claude' : 'GPT'
+                  }가 말한 메모로 매번 새롭게 써 줘요. 마이크를 끄면 자동으로 쓰기 시작해요.`
+                : '지금은 내장 생성기로 바로 써 드려요. API 키를 한 번 넣어 두면 매번 새롭게 GPT가 써 줘요.'}
+            </p>
+
+            {campaign.draft?.body && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-[#e5e8eb] bg-white">
+                <div className="flex items-center justify-between gap-2 border-b border-[#e5e8eb] px-3 py-2">
+                  <p className="text-[14px] font-bold text-[#191f28]">
+                    완성 글 <span className="font-medium text-[#8b95a1]">· 공백 제외 {draftChars.toLocaleString()}자</span>
+                  </p>
+                  <div className="flex flex-none items-center gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-xs"
+                      onClick={() => copy(campaign.draft.body, '본문을 복사했어요.')}
+                    >
+                      본문 복사
+                    </button>
+                    <button type="button" className="btn btn-line btn-xs" onClick={() => setQuickOpen((v) => !v)}>
+                      {quickOpen ? '접기' : '펼치기'}
+                    </button>
+                  </div>
+                </div>
+                {quickOpen && (
+                  <div className="px-3 py-3">
+                    <p className="text-[17px] font-bold leading-snug text-[#191f28]">
+                      {campaign.draft.title || '제목 없음'}
+                    </p>
+                    <div className="thin-scroll mt-2 max-h-[62vh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#fbfcfd] px-3 py-3 text-[15px] leading-[1.85] text-[#333d4b]">
+                      {campaign.draft.body}
+                    </div>
+                    {campaign.draft.hashtags && (
+                      <p className="mt-2 break-words text-[13.5px] leading-relaxed text-[#3182f6]">
+                        {campaign.draft.hashtags}
+                      </p>
+                    )}
+                    {campaign.extras?.tips && (
+                      <div className="mt-2 rounded-lg bg-[#f9fafb] px-2.5 py-2">
+                        <p className="text-[13px] font-semibold text-[#6b7684]">사진 배치 팁</p>
+                        <p className="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#4e5968]">
+                          {campaign.extras.tips}
+                        </p>
+                      </div>
+                    )}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <button type="button" className="btn btn-soft btn-sm" onClick={() => patch({ step: 2 })}>
+                        완성본에서 고치기
+                        <Icon name="chevron" className="h-4 w-4" />
+                      </button>
+                      <button type="button" className="btn btn-line btn-sm" onClick={() => copy(campaign.draft.title, '제목을 복사했어요.')}>
+                        제목 복사
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-line btn-sm"
+                        onClick={() => copy(campaign.draft.hashtags, '해시태그를 복사했어요.')}
+                      >
+                        해시태그 복사
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         <section className="card p-4">
           <h2 className="text-[16.5px] font-bold text-[#191f28]">글쓰기 스타일</h2>
-          <div className="mt-3">
-            <p className="label">레퍼런스 형식</p>
-            <Seg
-              options={REFERENCE_STYLES.map((r) => ({ value: r.id, label: r.label }))}
-              value={referenceStyle(campaign.tone?.referenceStyle).id}
-              onChange={(v) => patch((c) => ({ tone: { ...c.tone, referenceStyle: v } }))}
-            />
-            <p className="hint mt-1.5">{referenceStyle(campaign.tone?.referenceStyle).desc}</p>
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {referenceStyle(campaign.tone?.referenceStyle).points.map((t) => (
-                <span key={t} className="chip">
-                  {t}
-                </span>
-              ))}
-            </div>
+          <div className="mt-3 space-y-2">
+            {REFERENCE_STYLES.map((r) => {
+              const active = referenceStyle(campaign.tone?.referenceStyle).id === r.id
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => patch((c) => ({ tone: { ...c.tone, referenceStyle: r.id } }))}
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    active ? 'border-[#3182f6] bg-[#f5f9ff]' : 'border-[#e5e8eb] bg-white hover:bg-[#f9fafb]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border ${
+                        active ? 'border-[#3182f6] bg-[#3182f6] text-white' : 'border-[#d1d6db] text-transparent'
+                      }`}
+                    >
+                      <Icon name="check" className="h-2.5 w-2.5" strokeWidth={3} />
+                    </span>
+                    <span className="text-[15px] font-bold text-[#191f28]">{r.label}</span>
+                    {r.id === 'custom-gpt' && <Badge tone="brand">기본</Badge>}
+                  </span>
+                  <span className="mt-1 block pl-6 text-[13.5px] leading-relaxed text-[#6b7684]">{r.desc}</span>
+                  <span className="mt-1.5 flex flex-wrap gap-1 pl-6">
+                    {r.points.map((t) => (
+                      <span key={t} className="chip">
+                        {t}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              )
+            })}
           </div>
           <div className="mt-4 grid gap-4 border-t border-[#f2f4f6] pt-3 sm:grid-cols-2">
             <div>
@@ -595,9 +753,9 @@ export default function Step1() {
         <section className="card border-[#3182f6] p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-[16.5px] font-bold text-[#191f28]">바로 만들기</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">AI·프롬프트로 더 다듬기</h2>
               <p className="hint mt-0.5">
-                프롬프트를 복사해 Claude에 붙여넣거나, 아래 버튼으로 바로 초안을 받아요. 키가 없으면 무료 AI로 만들고, 결과는 2단계 완성본으로 넘어갑니다.
+                위에서 뽑은 글을 처음부터 다시 쓰거나, 프롬프트를 복사해 Claude·ChatGPT에서 쓸 수 있어요.
               </p>
             </div>
             <Badge tone={canGenerate ? 'ok' : 'gray'}>
@@ -608,12 +766,12 @@ export default function Step1() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="btn btn-primary"
-              onClick={() => generate()}
+              className="btn btn-line"
+              onClick={() => generate(undefined, { goComplete: false })}
               disabled={loading}
             >
               <Icon name="spark" className="h-4 w-4" />
-              {loading ? '초안 쓰는 중… (1~2분)' : campaign.draft?.body ? '초안 다시 만들기' : 'AI로 초안 만들기'}
+              {loading ? '초안 쓰는 중… (1~2분)' : 'AI로 처음부터 다시 쓰기'}
             </button>
             <button
               type="button"

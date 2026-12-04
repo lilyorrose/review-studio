@@ -50,6 +50,7 @@ export const CHECKLIST = [
   { id: 'photo_closeup', label: '음식·제품 근접 사진' },
   { id: 'video', label: '동영상 또는 GIF 첨부' },
   { id: 'map', label: '네이버 지도 첨부 · 위치 추가는 모바일 앱에서만' },
+  { id: 'banner', label: '배너 삽입 — 코드복사 주소를 링크로 (사진·글자 링크 X)' },
   { id: 'mosaic', label: '사람 얼굴 모자이크' },
   { id: 'hashtags', label: '필수 해시태그 삽입' },
   { id: 'public', label: '전체 공개 · 6개월 유지' },
@@ -91,6 +92,11 @@ export const charTier = (noSpace) => {
 
 // 키워드 과반복 — 5회를 넘으면 과최적화 위험
 const KEYWORD_REPEAT_LIMIT = 5
+const KEYWORD_MIN_HITS = 2
+
+// 제목 + 본문에서 2회 미만이면 한 번 더 넣기를 권한다.
+export const keywordWeak = (keywordHits) =>
+  (keywordHits || []).filter((k) => k.count > 0 && k.count < KEYWORD_MIN_HITS)
 
 export const keywordOveruse = (keywordHits) => {
   const over = (keywordHits || [])
@@ -212,6 +218,40 @@ export function findTimeIssues({ body, business, conditions }) {
   return issues
 }
 
+// 디너의여왕 배너 — 사진 업로드나 글자 링크로 넣으면 '배너 미등록'으로 등록이 막힌다.
+// 폰 네이버 블로그 앱에서 '코드복사' 주소를 '링크' 기능으로 붙여넣어야 자동 검수를 통과한다.
+export function findBannerIssues({ body, conditions }) {
+  const need = conditions?.needBanner === true || conditions?.platform === '디너의여왕'
+  if (!need) return []
+  if (!String(body || '').trim()) return [] // 원고가 비어 있을 땐 안내 카드만 보여 준다
+  const issues = []
+  const lines = String(body || '').split('\n')
+  const push = (issue) => {
+    if (!issues.some((i) => i.type === issue.type && i.line === issue.line)) issues.push(issue)
+  }
+
+  let hasSlot = false
+  lines.forEach((raw) => {
+    const line = raw.trim()
+    if (!line) return
+    if (/^\s*\[배너/.test(line)) hasSlot = true
+    if (/<a\s[^>]*href=/i.test(line)) {
+      push({ type: 'html-link', line, reason: '배너를 HTML 링크로 넣었어요. 코드복사 주소를 링크 기능으로 붙여넣어야 해요' })
+    } else if (/https?:\/\//i.test(line) && !/^\s*\[배너[^\]]*코드복사\s*\]?\s*$/.test(line)) {
+      push({ type: 'plain-link', line, reason: '글자로 된 주소(링크)가 들어 있어요. 자동 검수에서 배너 미등록으로 막힐 수 있어요' })
+    }
+    if (/^\s*\[사진[^\]]*\]/.test(line) && /배너/.test(line)) {
+      push({ type: 'photo-banner', line, reason: '배너를 사진으로 넣으라는 자리예요. 배너는 사진 업로드가 아니라 링크로 넣어야 해요' })
+    }
+  })
+
+  if (!hasSlot) {
+    push({ type: 'missing-slot', reason: '초안에 [배너] 자리가 없어요. 본문 아래에 배너 자리를 두고 앱에서 코드복사 링크로 넣어 주세요' })
+  }
+
+  return issues
+}
+
 export function analyze({ draft, conditions, checklist, settings, tone, business }) {
   const body = draft?.body || ''
   const title = draft?.title || ''
@@ -224,6 +264,8 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
 
   const keywordHits = (conditions?.keywords || []).map((kw) => ({
     kw,
+    titleCount: countOccurrences(title, kw),
+    bodyCount: countOccurrences(body, kw),
     count: countOccurrences(title, kw) + countOccurrences(body, kw),
   }))
 
@@ -238,6 +280,7 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   )
   const certaintyHits = tone?.soften ? findHits(fullText, CERTAIN_PHRASES) : []
   const timeIssues = findTimeIssues({ body: fullText, business, conditions })
+  const bannerIssues = findBannerIssues({ body, conditions })
 
   const auto = {
     title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
@@ -280,6 +323,8 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     forbiddenHits,
     certaintyHits,
     timeIssues,
+    bannerIssues,
+    keywordWeak: keywordWeak(keywordHits),
     photos,
     tags,
     counts: {

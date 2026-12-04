@@ -12,6 +12,8 @@ const FIELDS = [
   ['needMap', '네이버 지도'],
   ['needFairTrade', '공정위 문구'],
   ['needReceipt', '영수증 리뷰'],
+  ['needBanner', '배너 삽입'],
+  ['platform', '모집처'],
   ['aiBanned', 'AI 리뷰 금지'],
   ['place', '방문 주소'],
   ['visitWindow', '체험 기간'],
@@ -31,6 +33,19 @@ const tidy = (v) =>
     .replace(/^[\s:：\-–—•·*※★■□▶▷\[\]()~]+/, '')
     .replace(/\s+/g, ' ')
     .trim()
+
+// '동영상 or GIF', '[동영상/GIF]', '□ 영상', '· 동영상 또는 GIF 첨부' 처럼
+// 동영상만 단독으로 적힌 줄을 인식한다. (불릿·체크박스·대괄호·번호 붙은 줄 포함)
+const VIDEO_ONLY_RE =
+  /^(?:동영상|영상|움짤|GIF)\s*(?:[\/·,ㆍ]\s*(?:동영상|영상|움짤|GIF)|(?:또는|or|및)\s*(?:동영상|영상|움짤|GIF))?\s*(?:\(\s*(?:택\s*1|중\s*1)\s*\))?\s*(?:첨부|포함|필수|업로드|이상|1\s*개(?:\s*이상)?)?\s*[)\]}>】]*$/i
+
+function isVideoOnlyLine(line) {
+  const t = tidy(line)
+  if (!t) return false
+  if (/(있으면|선택|권장|가능하면|옵션)/.test(t)) return false
+  const candidates = [t, t.replace(/^[0-9①-⑳]+[.)]?\s*/, '')]
+  return candidates.some((c) => VIDEO_ONLY_RE.test(c.trim()))
+}
 
 function valueAfter(line, labelRe) {
   const m = line.match(labelRe)
@@ -546,8 +561,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   const photoMin = photoMatch ? Number(photoMatch[1]) : null
 
   const needVideo = /(동영상|영상|GIF|움짤)/i.test(raw)
-    ? /^\s*(동영상|영상)(\s*(or|또는|\/)\s*GIF)?\s*$/im.test(raw) ||
-      /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1개)/i.test(raw) ||
+    ? lines.some((line) => isVideoOnlyLine(line)) ||
+      /(동영상|영상|GIF|움짤)[^\n]{0,25}(첨부|포함|이상|필수|업로드|1\s*개)/i.test(raw) ||
       /(첨부|포함|이상|필수|업로드)[^\n]{0,15}(동영상|영상|GIF|움짤)/i.test(raw)
     : null
 
@@ -559,6 +574,11 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     raw
   )
   const needReceipt = /영수증\s*리뷰/.test(raw) ? true : null
+
+  // 모집처 — 디너의여왕은 배너를 '코드복사' 링크로 넣어야 자동 검수를 통과한다.
+  const platform = /디너의\s*여왕/.test(raw) ? '디너의여왕' : /리뷰노트/.test(raw) ? '리뷰노트' : ''
+  const needBanner =
+    platform === '디너의여왕' || /배너\s*(?:삽입|등록|첨부|이미지|필수)/.test(raw) ? true : null
   const aiBanned =
     /(AI|에이아이|챗\s*GPT|챗GPT|GPT|인공지능)[^\n]{0,25}(금지|불가|안\s*됨|하지\s*마|절대)/i.test(raw) ||
     /(금지|불가|하지\s*마)[^\n]{0,12}(AI|GPT)/i.test(raw)
@@ -590,6 +610,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     needMap: needMap === null ? null : Boolean(needMap),
     needFairTrade,
     needReceipt,
+    needBanner,
+    platform,
     aiBanned: aiBanned || null,
     deadline,
     provide,
@@ -611,6 +633,8 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     needMap,
     needFairTrade,
     needReceipt,
+    needBanner,
+    platform,
     aiBanned,
     place,
     visitWindow,

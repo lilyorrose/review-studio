@@ -21,7 +21,9 @@ export const emptyConditions = () => ({
   needMap: null,
   needFairTrade: null,
   needReceipt: null,
+  needBanner: null, // 디너의여왕 '배너 미등록'처럼 배너 삽입 조건이 있음
   aiBanned: null,
+  platform: '', // 리뷰노트 | 디너의여왕 (안내문에서 감지)
   deadline: '',
   provide: '',
   place: '',
@@ -47,13 +49,13 @@ export const emptyDraft = () => ({
   titleCandidates: [],
 })
 
-export const emptyExtras = () => ({ receipt: '', clip: '', caption: '', thread: '' })
+export const emptyExtras = () => ({ receipt: '', clip: '', caption: '', thread: '', tips: '' })
 
 export const emptyTone = () => ({
   lineMode: 'short', // short | sentence
   speech: 'polite', // polite | plain
   soften: true,
-  referenceStyle: 'pohang-food', // basic | pohang-food
+  referenceStyle: 'custom-gpt', // custom-gpt | pohang-food | basic
 })
 
 // 3단 썸네일 문구 — 사진은 브라우저 안에서만 쓰고 저장하지 않는다.
@@ -122,7 +124,7 @@ const sampleCampaign = () =>
     parsed: { recognized: 18, total: 21 },
     business: SAMPLE_BUSINESS,
     memo: SAMPLE_MEMO,
-    tone: { ...emptyTone(), referenceStyle: 'basic' },
+    tone: { ...emptyTone(), referenceStyle: 'custom-gpt' },
     draft: {
       title: SAMPLE_TITLE,
       body: SAMPLE_BODY,
@@ -132,10 +134,13 @@ const sampleCampaign = () =>
     step: 2,
   })
 
+// 금칙어 기본값 — '강추·대박'처럼 체험단 검수에서 자주 걸리는 과장 표현을 포함한다.
+export const DEFAULT_FORBIDDEN = ['최저가', '1위', '보장', '무조건', '완벽', '강추', '대박', '지금 구매', '꼭 주문']
+
 export const defaultState = () => {
   const sample = sampleCampaign()
   return {
-    version: 1,
+    version: 2,
     campaigns: [sample],
     activeId: sample.id,
     settings: {
@@ -144,7 +149,7 @@ export const defaultState = () => {
       anthropicModel: 'claude-sonnet-4-5',
       openaiKey: '',
       openaiModel: 'gpt-4.1',
-      forbidden: ['최저가', '1위', '보장', '무조건', '완벽'],
+      forbidden: [...DEFAULT_FORBIDDEN],
       customPhrases: [],
       workspaceName: '내 작업공간',
     },
@@ -182,6 +187,27 @@ export function normalizeState(parsed) {
   if (!state.campaigns.find((c) => c.id === state.activeId)) {
     state.activeId = state.campaigns[0].id
   }
+
+  // v2 마이그레이션 — 예전 기본값(포항 맛집 형식)으로 저장된 캠페인은 커스텀 GPT 스타일로 옮기고,
+  // 금칙어 기본값(강추·대박 등)을 보강한다. 스타일은 1단계에서 한 번 누르면 되돌릴 수 있다.
+  if (Number(parsed.version) < 2) {
+    state.campaigns = state.campaigns.map((c) => ({
+      ...c,
+      tone: {
+        ...c.tone,
+        referenceStyle:
+          c.tone?.referenceStyle === 'pohang-food' || !c.tone?.referenceStyle
+            ? 'custom-gpt'
+            : c.tone.referenceStyle,
+      },
+    }))
+    state.settings = {
+      ...state.settings,
+      forbidden: Array.from(new Set([...(state.settings.forbidden || []), ...DEFAULT_FORBIDDEN])),
+    }
+    state.version = 2
+  }
+
   return state
 }
 

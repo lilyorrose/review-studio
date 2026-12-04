@@ -103,7 +103,7 @@ export default function Archive() {
           {versions.length === 0 ? (
             <Empty
               title="아직 저장한 글이 없어요"
-              desc="글 스튜디오 3단계에서 '보관함에 저장'을 누르면 여기에 쌓입니다."
+              desc="글 스튜디오 2단계에서 '보관함에 저장'을 누르면 여기에 쌓입니다."
               action={
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => go('studio')}>
                   글 스튜디오로

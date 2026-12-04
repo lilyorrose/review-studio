@@ -299,22 +299,17 @@ export default function Dashboard() {
               <h2 className="text-[14px] font-bold text-[#191f28]">이렇게 써요</h2>
               <span className="hint">한 편에 30분이면 끝나요</span>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {[
                 {
                   n: 1,
-                  title: '안내문 붙여넣기',
-                  desc: '조건 자동 추출로 업체·키워드·미션·마감을 한 번에 채워요.',
+                  title: '안내문·플레이스 붙여넣기 → 만들기',
+                  desc: '조건 자동 추출과 플레이스 복붙으로 업체·키워드·미션·영업시간까지 채우고, 프롬프트 복사나 AI 생성으로 초안을 받아요.',
                 },
                 {
                   n: 2,
-                  title: '프롬프트 복사',
-                  desc: 'Claude에 붙여넣어 초안을 받아요. API를 넣으면 여기서 바로 생성됩니다.',
-                },
-                {
-                  n: 3,
-                  title: '검수 레일 확인',
-                  desc: '키워드·글자 수·금지어·14항목을 오른쪽에서 실시간으로 봐요.',
+                  title: '완성본에서 검수·썸네일',
+                  desc: '오른쪽 검수 레일(키워드·글자 수·금지어·14항목·시간 혼동 경고)을 보며 고치고, 3단 썸네일은 자동으로 채워진 값으로 저장해요.',
                 },
               ].map((s) => (
                 <div key={s.n} className="rounded-xl border border-[#e5e8eb] px-3 py-2.5">

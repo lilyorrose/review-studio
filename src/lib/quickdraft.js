@@ -86,7 +86,7 @@ function sectionsFor(industry) {
   if (industry === 'product') {
     return { story: '써 본 후기', space: '이런 점이 좋았어요', again: '다시 살 의향' }
   }
-  return { story: '에서 먹은 메뉴', space: '가게 분위기', again: '다시 찾고 싶은 맛집' }
+  return { story: '직접 먹어 본 메뉴', space: '가게 분위기', again: '다시 찾고 싶은 맛집' }
 }
 
 const PHOTO_BY_INDUSTRY = {
@@ -158,7 +158,7 @@ export function buildQuickDraft(campaign) {
     }지나치게 포장된 후기를 기대한 건 아니었거든요.`
   )
   lines.push('')
-  lines.push(`결론부터 말하면 ${byCat.downside.length ? '다시 가도 괜찮은' : '재방문 의사 100%인'} 곳이에요. 오늘은 ${name} 후기 자세히 남겨볼게요.`)
+  lines.push(`결론부터 말하면 ${byCat.downside.length ? '다시 가도 괜찮은' : '재방문 의사 100%인'} 곳이에요. 오늘은 후기 자세히 남겨볼게요.`)
   lines.push('')
   lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[1] || '가게 외관과 간판'}`)
   lines.push('')
@@ -184,7 +184,7 @@ export function buildQuickDraft(campaign) {
 
   // 메뉴·시술·공간 이야기
   const menuBlocks = byCat.menu.length ? byCat.menu : byCat.etc.length ? byCat.etc : []
-  lines.push(`## ${name}${industry === 'food' || industry === 'product' ? secs.story : ` ${secs.story}`}`)
+  lines.push(`## ${secs.story}`)
   lines.push('')
   if (menuBlocks.length) {
     menuBlocks.slice(0, 4).forEach((clause, i) => {

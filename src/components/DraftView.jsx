@@ -28,7 +28,7 @@ export default function DraftView({ body, media = [] }) {
   const mark = (text) =>
     text.split(/(\(확인\))/g).map((part, i) =>
       part === '(확인)' ? (
-        <mark key={i} className="rounded bg-[#fff3bf] px-1 text-[11px] font-bold text-[#8f6623]">
+        <mark key={i} className="rounded bg-[#fff3bf] px-1 text-[13px] font-bold text-[#8f6623]">
           확인
         </mark>
       ) : (
@@ -43,7 +43,7 @@ export default function DraftView({ body, media = [] }) {
     )
 
   return (
-    <div className="text-[13px] leading-relaxed text-[#333d4b]">
+    <div className="text-[15px] leading-relaxed text-[#333d4b]">
       {lines.map((l, i) => {
         const isSlot = photoIdx.includes(i) || videoIdx.includes(i)
         const vids = videoMap[i] || []
@@ -54,12 +54,12 @@ export default function DraftView({ body, media = [] }) {
               {vids.map(mediaEl)}
               {imgs.map(mediaEl)}
               {!vids.length && !imgs.length && (
-                <div className="mx-auto my-1 rounded-lg border border-dashed border-[#d1d6db] bg-white px-3 py-2 text-[11.5px] text-[#8b95a1]">
+                <div className="mx-auto my-1 rounded-lg border border-dashed border-[#d1d6db] bg-white px-3 py-2 text-[13.5px] text-[#8b95a1]">
                   {l}
                 </div>
               )}
               {(vids.length > 0 || imgs.length > 0) && (
-                <p className="text-[11px] text-[#8b95a1]">{l.replace(/^\s*\[(사진|동영상)\]\s*/, '')}</p>
+                <p className="text-[13px] text-[#8b95a1]">{l.replace(/^\s*\[(사진|동영상)\]\s*/, '')}</p>
               )}
             </div>
           )

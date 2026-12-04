@@ -76,6 +76,7 @@ export const newCampaign = (patch = {}) => ({
   memo: '',
   tone: emptyTone(),
   outputScope: 'blog', // blog | bundle
+  faq: false, // 질문형 소제목 + FAQ 3개 포함
   draft: emptyDraft(),
   extras: emptyExtras(),
   thumb: emptyThumb(),

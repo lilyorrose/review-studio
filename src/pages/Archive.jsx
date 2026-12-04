@@ -66,7 +66,7 @@ export default function Archive() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2 px-1">
         <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">보관함</h1>
+          <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">보관함</h1>
           <p className="hint mt-1">
             글을 저장해 두고 다시 꺼내 쓰거나, JSON으로 백업해 다른 기기로 옮길 수 있어요.
           </p>
@@ -92,7 +92,7 @@ export default function Archive() {
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#e5e8eb] px-4 py-3">
             <div>
-              <h2 className="text-[15px] font-bold text-[#191f28]">저장된 글</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">저장된 글</h2>
               <p className="hint mt-0.5">
                 {campaign?.name} · 저장할 때마다 한 벌씩 남아요. 최대 100개.
               </p>
@@ -116,14 +116,14 @@ export default function Archive() {
                 <li key={v.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold text-[#191f28]">
+                      <p className="truncate text-[15px] font-semibold text-[#191f28]">
                         {v.title || '제목 없음'}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#8b95a1]">
+                      <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                         {v.campaignName} · {fmt(v.savedAt)} ·{' '}
                         {(v.body || '').replace(/\s/g, '').length.toLocaleString()}자
                       </p>
-                      <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-[11.5px] leading-relaxed text-[#6b7684]">
+                      <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#6b7684]">
                         {(v.body || '').replace(/\s+/g, ' ').slice(0, 160)}
                       </p>
                     </div>
@@ -154,7 +154,7 @@ export default function Archive() {
         <aside className="space-y-3">
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#e5e8eb] px-4 py-3">
-              <h2 className="text-[14px] font-bold text-[#191f28]">캠페인 관리</h2>
+              <h2 className="text-[16px] font-bold text-[#191f28]">캠페인 관리</h2>
               <button type="button" className="btn btn-soft btn-xs" onClick={() => addCampaign()}>
                 <Icon name="plus" className="h-3.5 w-3.5" />
                 새 캠페인
@@ -171,10 +171,10 @@ export default function Archive() {
                       go('studio')
                     }}
                   >
-                    <span className="block truncate text-[12.5px] font-medium text-[#333d4b]">
+                    <span className="block truncate text-[14px] font-medium text-[#333d4b]">
                       {c.name}
                     </span>
-                    <span className="block text-[10.5px] text-[#8b95a1]">
+                    <span className="block text-[12.5px] text-[#8b95a1]">
                       {industryLabel(c.industry)} · {c.status}
                     </span>
                   </button>
@@ -192,15 +192,15 @@ export default function Archive() {
           </section>
 
           <section className="card bg-[#f9fafb] p-4">
-            <p className="text-[12.5px] font-bold text-[#191f28]">백업은 이렇게</p>
+            <p className="text-[14px] font-bold text-[#191f28]">백업은 이렇게</p>
             <ol className="mt-2 space-y-1.5">
               {[
                 'JSON 내보내기로 파일을 내려받아요.',
                 '다른 기기에서 이 사이트를 열고 불러오기를 눌러요.',
                 'API 키는 저장되지 않아 새 기기에서 다시 넣어요.',
               ].map((t, i) => (
-                <li key={t} className="flex gap-1.5 text-[11.5px] leading-relaxed text-[#6b7684]">
-                  <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-white text-[9.5px] font-bold text-[#6b7684]">
+                <li key={t} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[#6b7684]">
+                  <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-white text-[11.5px] font-bold text-[#6b7684]">
                     {i + 1}
                   </span>
                   {t}
@@ -234,7 +234,7 @@ export default function Archive() {
           </div>
         }
       >
-        <p className="text-[13px] leading-relaxed text-[#4e5968]">
+        <p className="text-[15px] leading-relaxed text-[#4e5968]">
           지운 캠페인은 되돌릴 수 없어요. 남기고 싶으면 먼저 보관함에 저장해 주세요.
         </p>
       </Modal>

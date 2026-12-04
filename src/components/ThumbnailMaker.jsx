@@ -183,7 +183,7 @@ function drawFrame(canvas, img, fields) {
 
 function AutoBadge() {
   return (
-    <span className="rounded bg-[#e8f3ff] px-1 py-[1px] text-[9.5px] font-bold text-[#1b64da]">자동</span>
+    <span className="rounded bg-[#e8f3ff] px-1 py-[1px] text-[11.5px] font-bold text-[#1b64da]">자동</span>
   )
 }
 
@@ -366,7 +366,7 @@ export default function ThumbnailMaker() {
 
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+              <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#6b7684]">
                 지역·업종 (주황 라벨)
                 {eff.filled.label && <AutoBadge />}
               </span>
@@ -385,14 +385,14 @@ export default function ThumbnailMaker() {
           </div>
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+              <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#6b7684]">
                 매장명 (큰 흰 글씨)
                 {eff.filled.store && <AutoBadge />}
               </span>
               <span className="hint flex-none">{(thumb.store || '').length}/16</span>
             </div>
             <input
-              className="input input-sm text-[15px] font-bold"
+              className="input input-sm text-[16.5px] font-bold"
               maxLength={16}
               placeholder={eff.auto.store || '퐝물회'}
               value={thumb.store || ''}
@@ -404,7 +404,7 @@ export default function ThumbnailMaker() {
           </div>
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#6b7684]">
+              <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#6b7684]">
                 한 줄 후킹 (작은 흰 글씨)
                 {eff.filled.hook && <AutoBadge />}
               </span>
@@ -423,7 +423,7 @@ export default function ThumbnailMaker() {
           </div>
           <div>
             <div className="mb-1 flex items-baseline justify-between">
-              <span className="text-[12px] font-semibold text-[#6b7684]">아래 어둡기</span>
+              <span className="text-[13.5px] font-semibold text-[#6b7684]">아래 어둡기</span>
               <span className="hint">{Math.round((Number(thumb.dark) || 1) * 100)}%</span>
             </div>
             <input

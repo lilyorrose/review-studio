@@ -349,7 +349,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="toast-in fixed bottom-24 left-1/2 z-[60] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[14px] bg-[#191f28] px-4 py-3 text-[13px] font-medium text-white shadow-lg lg:bottom-8"
+            className="toast-in fixed bottom-24 left-1/2 z-[60] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[14px] bg-[#191f28] px-4 py-3 text-[15px] font-medium text-white shadow-lg lg:bottom-8"
           >
             <div className="flex items-start gap-2">
               <Icon
@@ -388,14 +388,14 @@ function Sidebar({ page, go, open, onClose }) {
               onClick={() => go('dashboard')}
               className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3182f6] text-[15px] font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3182f6] text-[16.5px] font-bold text-white">
                 R
               </span>
               <span>
-                <span className="block text-[14px] font-bold leading-tight text-[#191f28]">
+                <span className="block text-[16px] font-bold leading-tight text-[#191f28]">
                   리뷰 스튜디오
                 </span>
-                <span className="block text-[11px] leading-tight text-[#8b95a1]">
+                <span className="block text-[13px] leading-tight text-[#8b95a1]">
                   체험단 글 작업실
                 </span>
               </span>
@@ -436,7 +436,7 @@ function Sidebar({ page, go, open, onClose }) {
                 <Icon name={item.icon} className="h-[17px] w-[17px]" />
                 <span className="flex-1">{item.label}</span>
                 {item.id === 'studio' && campaign && (
-                  <span className="text-[11px] font-semibold text-[#8b95a1]">
+                  <span className="text-[13px] font-semibold text-[#8b95a1]">
                     {analysis.done}/{analysis.total}
                   </span>
                 )}
@@ -445,7 +445,7 @@ function Sidebar({ page, go, open, onClose }) {
           </nav>
 
           <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] px-3 py-2.5">
-            <p className="text-[11.5px] font-semibold text-[#4e5968]">이 브라우저에만 저장돼요</p>
+            <p className="text-[13.5px] font-semibold text-[#4e5968]">이 브라우저에만 저장돼요</p>
             <p className="hint mt-1">
               API 키도 이 기기 밖으로 나가지 않아요. 보관함에서 JSON으로 백업할 수 있어요.
             </p>
@@ -453,17 +453,17 @@ function Sidebar({ page, go, open, onClose }) {
 
           <div className="mt-auto pt-4">
             <div className="flex items-center gap-2.5 rounded-xl px-1 py-1">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f3ff] text-[12px] font-bold text-[#1b64da]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f3ff] text-[13.5px] font-bold text-[#1b64da]">
                 {(state.settings.workspaceName || '내')[0]}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[12.5px] font-semibold text-[#333d4b]">
+                <p className="truncate text-[14px] font-semibold text-[#333d4b]">
                   {state.settings.workspaceName || '내 작업공간'}
                 </p>
                 <p className="hint">무료 · 로컬 저장</p>
               </div>
             </div>
-            <p className="mt-2 px-1 pb-1 text-[10.5px] leading-relaxed text-[#b0b8c1]">
+            <p className="mt-2 px-1 pb-1 text-[12.5px] leading-relaxed text-[#b0b8c1]">
               v1.0 · 글은 '초안'으로만 씁니다
             </p>
           </div>
@@ -491,7 +491,7 @@ function TopBar({ onMenu }) {
           <div className="flex items-center gap-2">
             <select
               aria-label="작업 중인 캠페인"
-              className="w-full max-w-[168px] cursor-pointer truncate bg-transparent text-[15px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              className="w-full max-w-[168px] cursor-pointer truncate bg-transparent text-[16.5px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
               value={campaign?.id || ''}
               onChange={(e) => setActive(e.target.value)}
             >
@@ -549,7 +549,7 @@ function MobileNav({ page, go }) {
             key={item.id}
             type="button"
             onClick={() => go(item.id)}
-            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium ${
+            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[12.5px] font-medium ${
               page === item.id ? 'text-[#1b64da]' : 'text-[#8b95a1]'
             }`}
           >
@@ -614,7 +614,7 @@ function CheckSheet({ open, onClose }) {
           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#f1f7f3] text-[#2f855a]">
             <Icon name="check" className="h-5 w-5" />
           </div>
-          <p className="text-[14px] font-semibold text-[#191f28]">걸리는 것이 없어요.</p>
+          <p className="text-[16px] font-semibold text-[#191f28]">걸리는 것이 없어요.</p>
           <p className="hint mx-auto mt-1 max-w-[320px]">
             필수 키워드·글자 수·금지어·체크리스트를 모두 통과했어요. 올리기 전에 직접 찍은 사진만
             확인해 주세요.
@@ -672,7 +672,7 @@ function CheckSheet({ open, onClose }) {
           {leftChecks.length > 0 && (
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[13px] font-semibold text-[#333d4b]">
+                <p className="text-[15px] font-semibold text-[#333d4b]">
                   남은 체크 {leftChecks.length}개
                 </p>
                 <Badge tone="warn">{analysis.pct}%</Badge>
@@ -688,8 +688,8 @@ function CheckSheet({ open, onClose }) {
                       }
                     >
                       <span className="checkbox" />
-                      <span className="flex-1 text-[12.5px] text-[#4e5968]">{item.label}</span>
-                      <span className="text-[11px] text-[#b0b8c1]">눌러서 체크</span>
+                      <span className="flex-1 text-[14px] text-[#4e5968]">{item.label}</span>
+                      <span className="text-[13px] text-[#b0b8c1]">눌러서 체크</span>
                     </button>
                   </li>
                 ))}
@@ -730,8 +730,8 @@ function CheckRow({ tone, title, desc, children }) {
           }`}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-[#333d4b]">{title}</p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-[#6b7684]">{desc}</p>
+          <p className="text-[15px] font-semibold text-[#333d4b]">{title}</p>
+          <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#6b7684]">{desc}</p>
           {children && <div className="mt-2">{children}</div>}
         </div>
       </div>

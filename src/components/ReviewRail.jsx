@@ -6,7 +6,7 @@ function RailCard({ title, right, children, className = '' }) {
   return (
     <section className={`card overflow-hidden ${className}`}>
       <div className="flex items-center justify-between gap-2 border-b border-[#e5e8eb] px-3.5 py-2.5">
-        <h3 className="text-[13px] font-bold text-[#191f28]">{title}</h3>
+        <h3 className="text-[15px] font-bold text-[#191f28]">{title}</h3>
         {right}
       </div>
       <div className="px-3.5 py-3">{children}</div>
@@ -46,19 +46,19 @@ export default function ReviewRail({ campaign, analysis }) {
       {timeIssues.length > 0 && (
         <section className="card overflow-hidden border-[#f0c9c4]">
           <div className="flex items-center justify-between gap-2 border-b border-[#f7e2df] bg-[#fdf1ef] px-3.5 py-2.5">
-            <h3 className="text-[12.5px] font-bold text-[#b9473f]">⚠️ 체험단 방문시간·영업시간 혼동주의</h3>
+            <h3 className="text-[14px] font-bold text-[#b9473f]">⚠️ 체험단 방문시간·영업시간 혼동주의</h3>
             <Badge tone="danger">{timeIssues.length}</Badge>
           </div>
           <div className="px-3.5 py-3">
             <ul className="space-y-2">
               {timeIssues.map((issue, i) => (
-                <li key={`${issue.type}-${i}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#8a3c34]">
+                <li key={`${issue.type}-${i}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#8a3c34]">
                   <b className="font-semibold">{issue.reason}</b>
-                  {issue.line ? <span className="mt-0.5 block break-words text-[11px] opacity-80">“{issue.line}”</span> : null}
+                  {issue.line ? <span className="mt-0.5 block break-words text-[13px] opacity-80">“{issue.line}”</span> : null}
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11px] leading-relaxed text-[#8a3c34]/80">
+            <p className="mt-2 text-[13px] leading-relaxed text-[#8a3c34]/80">
               ⏰ 영업시간에는 고객용 실제 영업시간만 넣고, 확인 안 된 값은 [확인 필요]로 두세요.
               체험단 방문 가능 시간은 1단계에만 남깁니다.
             </p>
@@ -69,14 +69,14 @@ export default function ReviewRail({ campaign, analysis }) {
       <RailCard title="시간 정보 확인">
         <div className="space-y-2">
           <div className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
-            <p className="text-[10.5px] font-semibold text-[#8b95a1]">고객용 실제 영업시간 (⏰에 쓰는 값)</p>
-            <p className={`mt-0.5 text-[12px] font-medium ${biz.hours ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+            <p className="text-[12.5px] font-semibold text-[#8b95a1]">고객용 실제 영업시간 (⏰에 쓰는 값)</p>
+            <p className={`mt-0.5 text-[13.5px] font-medium ${biz.hours ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
               {biz.hours || '확인 필요'}
             </p>
           </div>
           <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2">
-            <p className="text-[10.5px] font-semibold text-[#8f6623]">체험단 방문 가능 시간 (원고에 쓰지 않음)</p>
-            <p className={`mt-0.5 text-[12px] font-medium ${cond.visitTime ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
+            <p className="text-[12.5px] font-semibold text-[#8f6623]">체험단 방문 가능 시간 (원고에 쓰지 않음)</p>
+            <p className={`mt-0.5 text-[13.5px] font-medium ${cond.visitTime ? 'text-[#333d4b]' : 'text-[#b0b8c1]'}`}>
               {cond.visitTime || '안내문에 없음'}
             </p>
           </div>
@@ -88,11 +88,11 @@ export default function ReviewRail({ campaign, analysis }) {
         title="글자 수"
         right={cond.minChars ? <Badge tone={analysis.charPct >= 100 ? 'ok' : 'warn'}>{analysis.charPct}%</Badge> : null}
       >
-        <div className="flex items-baseline gap-1">
-          <span className="text-[26px] font-bold leading-none tabular-nums text-[#191f28]">
+        <div className="flex items-end gap-1.5">
+          <span className="text-[28px] font-bold leading-none tabular-nums text-[#191f28]">
             {chars.noSpace.toLocaleString()}
           </span>
-          <span className="text-[12px] font-medium text-[#6b7684]">자 (공백 제외)</span>
+          <span className="pb-[2px] text-[13.5px] font-medium text-[#6b7684]">자 (공백 제외)</span>
         </div>
         <p className="hint mt-1">공백 포함 {chars.withSpace.toLocaleString()}자</p>
         {cond.minChars ? (
@@ -112,6 +112,39 @@ export default function ReviewRail({ campaign, analysis }) {
         ) : (
           <p className="hint mt-2">1단계에서 최소 글자 수를 넣으면 진행률을 보여 드려요.</p>
         )}
+
+        <div className="mt-3 space-y-1.5 border-t border-[#f2f4f6] pt-2.5">
+          <p className="text-[13px] font-semibold text-[#6b7684]">3단 눈금</p>
+          {(analysis.tiers || []).map((t) => {
+            const reached = chars.noSpace >= t.chars
+            return (
+              <div key={t.chars} className="flex items-center gap-2">
+                <span
+                  className={`flex h-4 w-4 flex-none items-center justify-center rounded-full ${
+                    reached ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#f2f4f6] text-[#b0b8c1]'
+                  }`}
+                >
+                  <Icon
+                    name={reached ? 'check' : 'clock'}
+                    className="h-2.5 w-2.5"
+                    strokeWidth={2.6}
+                  />
+                </span>
+                <span
+                  className={`text-[13.5px] font-semibold tabular-nums ${
+                    reached ? 'text-[#2f855a]' : 'text-[#4e5968]'
+                  }`}
+                >
+                  {t.chars.toLocaleString()}자
+                </span>
+                <span className="text-[13px] text-[#8b95a1]">{t.label}</span>
+                <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-[#8b95a1]">
+                  {reached ? '통과' : `${(t.chars - chars.noSpace).toLocaleString()}자 남음`}
+                </span>
+              </div>
+            )
+          })}
+        </div>
       </RailCard>
 
       <RailCard
@@ -131,9 +164,9 @@ export default function ReviewRail({ campaign, analysis }) {
                 >
                   <Icon name={k.count > 0 ? 'check' : 'x'} className="h-2.5 w-2.5" strokeWidth={2.6} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-[#333d4b]">{k.kw}</span>
+                <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#333d4b]">{k.kw}</span>
                 <span
-                  className={`text-[11.5px] font-semibold tabular-nums ${
+                  className={`text-[13.5px] font-semibold tabular-nums ${
                     k.count > 0 ? 'text-[#2f855a]' : 'text-[#b9473f]'
                   }`}
                 >
@@ -144,6 +177,16 @@ export default function ReviewRail({ campaign, analysis }) {
           </ul>
         )}
         <p className="hint mt-2">제목 + 본문에서 센 횟수예요. 0회면 빨갛게 표시돼요.</p>
+        {analysis.keywordOveruse && (
+          <div className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
+            <b className="font-semibold">
+              “{analysis.keywordOveruse.top.kw}” {analysis.keywordOveruse.top.count}회
+            </b>
+            <span className="mt-0.5 block">
+              5회를 넘으면 과최적화로 보일 수 있어요. 제목 1회 + 본문 2~3회가 자연스러워요.
+            </span>
+          </div>
+        )}
       </RailCard>
 
       <RailCard
@@ -160,9 +203,9 @@ export default function ReviewRail({ campaign, analysis }) {
       >
         {analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length ===
         0 ? (
-          <p className="text-[12px] leading-relaxed text-[#2f855a]">
+          <p className="text-[13.5px] leading-relaxed text-[#2f855a]">
             걸리는 것이 없어요.
-            <span className="mt-1 block text-[11px] text-[#8b95a1]">
+            <span className="mt-1 block text-[13px] text-[#8b95a1]">
               AI 상투구·금지어·단정 표현을 찾지 못했어요.
             </span>
           </p>
@@ -171,7 +214,7 @@ export default function ReviewRail({ campaign, analysis }) {
             {[...analysis.aiHits, ...analysis.certaintyHits].map((hit) => (
               <li key={`ai-${hit.find}`} className="rounded-lg bg-[#fbf3f2] px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-[12px] font-semibold text-[#b9473f]">
+                  <span className="min-w-0 truncate text-[13.5px] font-semibold text-[#b9473f]">
                     “{hit.find}” <span className="font-normal">{hit.total}회</span>
                   </span>
                   <button
@@ -187,7 +230,7 @@ export default function ReviewRail({ campaign, analysis }) {
             {analysis.forbiddenHits.map((hit) => (
               <li key={`fb-${hit.find}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-[12px] font-semibold text-[#b9473f]">
+                  <span className="min-w-0 truncate text-[13.5px] font-semibold text-[#b9473f]">
                     금지어 “{hit.find}” <span className="font-normal">{hit.total}회</span>
                   </span>
                   <button
@@ -228,14 +271,14 @@ export default function ReviewRail({ campaign, analysis }) {
                   {item.checked && <Icon name="check" className="h-2.5 w-2.5" strokeWidth={3} />}
                 </span>
                 <span
-                  className={`flex-1 text-[11.5px] leading-snug ${
+                  className={`flex-1 text-[13.5px] leading-[1.55] ${
                     item.checked ? 'text-[#8b95a1]' : 'text-[#333d4b]'
                   }`}
                 >
                   {item.label}
                 </span>
                 {item.auto !== null && !item.manual && (
-                  <span className="mt-[1px] flex-none rounded bg-[#f2f4f6] px-1 py-[1px] text-[9.5px] font-semibold text-[#8b95a1]">
+                  <span className="mt-[1px] flex-none rounded bg-[#f2f4f6] px-1 py-[1px] text-[11.5px] font-semibold text-[#8b95a1]">
                     자동
                   </span>
                 )}
@@ -257,8 +300,8 @@ export default function ReviewRail({ campaign, analysis }) {
             { label: '해시태그', value: analysis.counts.hashtags },
           ].map((item) => (
             <div key={item.label} className="rounded-lg bg-[#f9fafb] px-2.5 py-2">
-              <p className="text-[10.5px] text-[#8b95a1]">{item.label}</p>
-              <p className="mt-0.5 text-[16px] font-bold tabular-nums text-[#191f28]">{item.value}</p>
+              <p className="text-[12.5px] text-[#8b95a1]">{item.label}</p>
+              <p className="mt-0.5 text-[17px] font-bold tabular-nums text-[#191f28]">{item.value}</p>
             </div>
           ))}
         </div>

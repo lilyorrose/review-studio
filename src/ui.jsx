@@ -183,7 +183,7 @@ const TONES = {
 export function Badge({ tone = 'gray', children, dot = false, className = '' }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md px-2 py-[3px] text-[11.5px] font-semibold ${TONES[tone]} ${className}`}
+      className={`inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-md px-2 py-[3px] text-[13.5px] font-semibold ${TONES[tone]} ${className}`}
     >
       {dot && <span className="h-[5px] w-[5px] rounded-full bg-current opacity-80" />}
       {children}
@@ -212,7 +212,7 @@ export function Field({ label, hint, children, right, className = '' }) {
   return (
     <div className={className}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="text-[12px] font-semibold text-[#6b7684]">{label}</span>
+        <span className="text-[13.5px] font-semibold text-[#6b7684]">{label}</span>
         {right}
       </div>
       {children}
@@ -231,7 +231,7 @@ export function Seg({ options, value, onChange, className = '', size = 'md' }) {
           role="tab"
           aria-selected={value === opt.value}
           className={`seg-item ${value === opt.value ? 'active' : ''} ${
-            size === 'sm' ? 'h-[28px] px-2.5 text-[12px]' : ''
+            size === 'sm' ? 'h-[28px] px-2.5 text-[13.5px]' : ''
           }`}
           onClick={() => onChange(opt.value)}
         >
@@ -262,7 +262,7 @@ export function Toggle({ checked, onChange, label, hint }) {
         />
       </button>
       <div>
-        <p className="text-[13px] font-medium text-[#333d4b]">{label}</p>
+        <p className="text-[15px] font-medium text-[#333d4b]">{label}</p>
         {hint && <p className="hint mt-0.5">{hint}</p>}
       </div>
     </div>
@@ -288,7 +288,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
       >
         <div className="flex items-start justify-between gap-3 border-b border-[#e5e8eb] px-5 py-4">
           <div>
-            <h2 className="text-[16px] font-bold text-[#191f28]">{title}</h2>
+            <h2 className="text-[17px] font-bold text-[#191f28]">{title}</h2>
             {subtitle && <p className="hint mt-1">{subtitle}</p>}
           </div>
           <button
@@ -315,7 +315,7 @@ export function Empty({ title, desc, action }) {
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f4f6] text-[#8b95a1]">
         <Icon name="clipboard" className="h-5 w-5" />
       </div>
-      <p className="text-[13.5px] font-semibold text-[#4e5968]">{title}</p>
+      <p className="text-[15.5px] font-semibold text-[#4e5968]">{title}</p>
       {desc && <p className="hint mt-1 max-w-[320px]">{desc}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -327,8 +327,8 @@ export function Stat({ label, value, caption, tone = 'ink' }) {
     tone === 'danger' ? 'text-[#b9473f]' : tone === 'ok' ? 'text-[#2f855a]' : 'text-[#191f28]'
   return (
     <div className="card px-4 py-3.5">
-      <p className="text-[12px] font-medium text-[#6b7684]">{label}</p>
-      <p className={`mt-1 text-[26px] font-bold leading-none tracking-tight ${color}`}>{value}</p>
+      <p className="text-[13.5px] font-medium text-[#6b7684]">{label}</p>
+      <p className={`mt-1 text-[28px] font-bold leading-none tracking-tight ${color}`}>{value}</p>
       {caption && <p className="hint mt-1.5">{caption}</p>}
     </div>
   )

@@ -120,19 +120,19 @@ export default function Step2() {
       <div className="space-y-3">
         {timeIssues.length > 0 && (
           <section className="rounded-2xl border border-[#f0c9c4] bg-[#fdf1ef] px-4 py-3">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-[#b9473f]">
+            <p className="flex items-center gap-1.5 text-[15px] font-bold text-[#b9473f]">
               <Icon name="alert" className="h-4 w-4" />
               ⚠️ 체험단 방문시간과 실제 영업시간 혼동 주의
             </p>
             <ul className="mt-1.5 space-y-1">
               {timeIssues.map((issue, i) => (
-                <li key={`${issue.type}-${i}`} className="text-[12px] leading-relaxed text-[#8a3c34]">
+                <li key={`${issue.type}-${i}`} className="text-[13.5px] leading-relaxed text-[#8a3c34]">
                   · {issue.reason}
                   {issue.line ? ` — “${issue.line}”` : ''}
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#8a3c34]/80">
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#8a3c34]/80">
               ⏰ 영업시간에는 고객용 실제 영업시간만 넣어 주세요. 체험단 방문 가능 시간은 1단계에만 두고,
               확인되지 않은 영업시간은 [확인 필요]로 남깁니다.
             </p>
@@ -142,7 +142,7 @@ export default function Step2() {
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
             <div>
-              <h2 className="text-[15px] font-bold text-[#191f28]">완성본</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">완성본</h2>
               <p className="hint mt-0.5">초안을 고치면서 오른쪽 자동 검수로 바로 확인하세요.</p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -222,7 +222,7 @@ export default function Step2() {
               <Icon name={campaign.status === '게시 완료' ? 'refresh' : 'check'} className="h-3.5 w-3.5" />
               {campaign.status === '게시 완료' ? '게시 완료 취소' : '게시 완료로 표시'}
             </button>
-            <span className="ml-auto flex items-center gap-1.5 text-[11px] text-[#8b95a1]">
+            <span className="ml-auto flex items-center gap-1.5 text-[13px] text-[#8b95a1]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#2f855a]" />
               자동 저장됨
             </span>
@@ -233,7 +233,7 @@ export default function Step2() {
               <div className="border-b border-[#e5e8eb] px-4 py-3">
                 <textarea
                   rows={2}
-                  className="w-full resize-none bg-transparent text-[17px] font-bold leading-snug text-[#191f28] outline-none placeholder:text-[#b0b8c1] sm:text-[18px]"
+                  className="w-full resize-none bg-transparent text-[18px] font-bold leading-[1.55] text-[#191f28] outline-none placeholder:text-[#b0b8c1] sm:text-[19px]"
                   value={draft.title}
                   placeholder="제목을 입력하세요"
                   onChange={(e) => patch((c) => ({ draft: { ...c.draft, title: e.target.value } }))}
@@ -259,14 +259,14 @@ export default function Step2() {
               </div>
 
               <textarea
-                className="input thin-scroll min-h-[460px] resize-y rounded-none border-0 px-4 py-4 text-[14px] leading-[1.9] focus:shadow-none"
+                className="input thin-scroll min-h-[460px] resize-y rounded-none border-0 px-4 py-4 text-[16px] leading-[1.9] focus:shadow-none"
                 value={draft.body}
                 placeholder={'## 소제목 (필수 키워드)\n본문…\n[사진] 사진 설명\n[지도] 네이버 지도'}
                 onChange={(e) => patch((c) => ({ draft: { ...c.draft, body: e.target.value } }))}
               />
 
               <div className="border-t border-[#e5e8eb] px-4 py-3">
-                <label className="mb-1 block text-[11.5px] font-semibold text-[#6b7684]">해시태그</label>
+                <label className="mb-1 block text-[13.5px] font-semibold text-[#6b7684]">해시태그</label>
                 <input
                   className="input input-sm"
                   value={draft.hashtags}
@@ -299,7 +299,7 @@ export default function Step2() {
           >
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[15px] font-bold text-[#191f28]">포항 맛집 3단 썸네일</span>
+                <span className="text-[16.5px] font-bold text-[#191f28]">포항 맛집 3단 썸네일</span>
                 <Badge tone="brand">자동 채움</Badge>
               </span>
               <span className="hint mt-0.5 block">
@@ -307,7 +307,7 @@ export default function Step2() {
               </span>
             </span>
             <span className="flex flex-none items-center gap-1.5">
-              <span className="hidden text-[11.5px] font-semibold text-[#3182f6] sm:inline">
+              <span className="hidden text-[13.5px] font-semibold text-[#3182f6] sm:inline">
                 {thumbOpen ? '접기' : '썸네일 만들기'}
               </span>
               <Icon
@@ -325,14 +325,14 @@ export default function Step2() {
 
         <section className="card p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[#191f28]">원고 붙여넣기</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">원고 붙여넣기</h2>
             <Badge tone="gray">제목 / 본문 / 해시태그 자동 분리</Badge>
           </div>
           <p className="hint mt-0.5">
             Claude·ChatGPT가 만든 결과를 그대로 붙여넣으면 제목·본문·해시태그로 나눠 담아요.
           </p>
           <textarea
-            className="input mt-2.5 min-h-[140px] resize-y text-[12.5px] leading-relaxed"
+            className="input mt-2.5 min-h-[140px] resize-y text-[14px] leading-relaxed"
             placeholder={'[제목]\n...\n\n[본문]\n...\n\n[해시태그]\n...'}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
@@ -360,7 +360,7 @@ export default function Step2() {
 
           {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread) && (
             <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] p-3">
-              <p className="text-[12.5px] font-semibold text-[#4e5968]">부가 산출물</p>
+              <p className="text-[14px] font-semibold text-[#4e5968]">부가 산출물</p>
               <div className="mt-2 space-y-2">
                 {[
                   ['영수증 리뷰', extras.receipt, 'receipt'],
@@ -372,12 +372,12 @@ export default function Step2() {
                   .map(([label, value, key]) => (
                     <div key={key} className="rounded-lg border border-[#e5e8eb] bg-white p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11.5px] font-semibold text-[#6b7684]">{label}</span>
+                        <span className="text-[13.5px] font-semibold text-[#6b7684]">{label}</span>
                         <button type="button" className="btn btn-soft btn-xs" onClick={() => copy(value, `${label}를 복사했어요.`)}>
                           복사
                         </button>
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#333d4b]">{value}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#333d4b]">{value}</p>
                     </div>
                   ))}
               </div>
@@ -389,7 +389,7 @@ export default function Step2() {
           <section className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-[15px] font-bold text-[#191f28]">사진 자리 미리보기</h2>
+                <h2 className="text-[16.5px] font-bold text-[#191f28]">사진 자리 미리보기</h2>
                 <p className="hint mt-0.5">
                   찍은 사진·영상을 올리면 글의 [사진]·[동영상] 자리에 순서대로 나눠 넣어 보여 드려요. 파일은 이 브라우저 안에서만 써요.
                 </p>
@@ -414,7 +414,7 @@ export default function Step2() {
               type="file"
               multiple
               accept="image/*,video/*"
-              className="mt-2 text-[12px]"
+              className="mt-2 text-[13.5px]"
               onChange={(e) => addFiles(e.target.files)}
             />
             {mediaOpen && media.length > 0 && (
@@ -429,7 +429,7 @@ export default function Step2() {
           <section className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-[15px] font-bold text-[#191f28]">어땠어요? 몇 가지만 물어볼게요</h2>
+                <h2 className="text-[16.5px] font-bold text-[#191f28]">어땠어요? 몇 가지만 물어볼게요</h2>
                 <p className="hint mt-0.5">
                   편하게 한두 줄씩만 적어 주세요. 적은 내용만 사실로 반영해서 다시 써 드려요.
                 </p>
@@ -439,11 +439,11 @@ export default function Step2() {
             <div className="mt-3 space-y-2.5">
               {questions.map((q, i) => (
                 <div key={q}>
-                  <p className="text-[12.5px] font-semibold text-[#333d4b]">
+                  <p className="text-[14px] font-semibold text-[#333d4b]">
                     {i + 1}. {q}
                   </p>
                   <textarea
-                    className="input mt-1 min-h-[52px] resize-y text-[13px]"
+                    className="input mt-1 min-h-[52px] resize-y text-[15px]"
                     value={answers[i] || ''}
                     onChange={(e) => setAnswers((a) => ({ ...a, [i]: e.target.value }))}
                   />
@@ -457,7 +457,7 @@ export default function Step2() {
               <span className="hint">답은 내 방문 메모 끝에 붙어서 프롬프트에 들어가요.</span>
             </div>
             {error && (
-              <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">{error}</p>
+              <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#b9473f]">{error}</p>
             )}
             <DictationStatus dictation={dictation} />
           </section>

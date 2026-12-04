@@ -161,11 +161,11 @@ export function DictationStatus({ dictation, className = '' }) {
     <>
       {listening && (
         <div className={`mt-2 rounded-xl border border-[#f6e3e1] bg-[#fdf6f5] px-3 py-2 ${className}`}>
-          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#b9473f]">
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#b9473f]">
             <span className="h-[6px] w-[6px] animate-pulse rounded-full bg-[#e5484d]" />
             듣고 있어요 · 말이 끝나면 메모에 차곡차곡 붙여요
           </p>
-          <p className="mt-1 min-h-[16px] text-[12px] leading-relaxed text-[#6b7684]">
+          <p className="mt-1 min-h-[16px] text-[13.5px] leading-relaxed text-[#6b7684]">
             {interim ? (
               <span className="text-[#4e5968]">{interim}</span>
             ) : (
@@ -184,7 +184,7 @@ export function DictationStatus({ dictation, className = '' }) {
         >
           <div className="flex items-start gap-2">
             <p
-              className={`flex-1 text-[11.5px] leading-relaxed ${
+              className={`flex-1 text-[13.5px] leading-relaxed ${
                 notice.tone === 'danger' ? 'text-[#b9473f]' : 'text-[#8f6623]'
               }`}
             >
@@ -193,7 +193,7 @@ export function DictationStatus({ dictation, className = '' }) {
             <button
               type="button"
               onClick={dismissNotice}
-              className={`flex-none rounded-md px-1 text-[11px] font-semibold ${
+              className={`flex-none rounded-md px-1 text-[13px] font-semibold ${
                 notice.tone === 'danger'
                   ? 'text-[#b9473f]/70 hover:bg-[#f6e3e1]'
                   : 'text-[#8f6623]/70 hover:bg-[#f3ead5]'

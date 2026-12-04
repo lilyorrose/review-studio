@@ -106,7 +106,7 @@ export default function Dashboard() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">대시보드</h1>
+          <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">대시보드</h1>
           <p className="hint mt-1">오늘 손댈 캠페인과 마감을 한눈에 봐요.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => addCampaign()}>
@@ -136,7 +136,7 @@ export default function Dashboard() {
           <section className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
               <div>
-                <h2 className="text-[15px] font-bold text-[#191f28]">캠페인 진행 현황</h2>
+                <h2 className="text-[16.5px] font-bold text-[#191f28]">캠페인 진행 현황</h2>
                 <p className="hint mt-0.5">단계를 누르면 그 캠페인의 글 스튜디오로 이동해요.</p>
               </div>
               <button type="button" className="btn btn-line btn-sm" onClick={() => go('studio')}>
@@ -148,12 +148,12 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 gap-2 border-b border-[#e5e8eb] p-3 sm:grid-cols-4">
               {funnel.map((step, i) => (
                 <div key={step.label} className="rounded-xl border border-[#e5e8eb] px-3 py-2.5">
-                  <p className="text-[11px] font-medium text-[#8b95a1]">
+                  <p className="text-[13px] font-medium text-[#8b95a1]">
                     {i + 1}. {step.label}
                   </p>
-                  <p className="mt-1 text-[17px] font-bold text-[#191f28]">
+                  <p className="mt-1 text-[18px] font-bold text-[#191f28]">
                     {step.count}
-                    <span className="ml-0.5 text-[11px] font-medium text-[#8b95a1]">곳</span>
+                    <span className="ml-0.5 text-[13px] font-medium text-[#8b95a1]">곳</span>
                   </p>
                 </div>
               ))}
@@ -162,7 +162,7 @@ export default function Dashboard() {
             <div className="hidden md:block">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="text-[11.5px] font-semibold text-[#6b7684]">
+                  <tr className="text-[13.5px] font-semibold text-[#6b7684]">
                     <th className="px-4 py-2 font-semibold">캠페인</th>
                     <th className="px-2 py-2 font-semibold">진행</th>
                     <th className="px-2 py-2 font-semibold">상태</th>
@@ -177,12 +177,12 @@ export default function Dashboard() {
                   {rows.map(({ campaign: c, a }) => (
                     <tr
                       key={c.id}
-                      className="cursor-pointer border-t border-[#f2f4f6] text-[12.5px] text-[#4e5968] hover:bg-[#fbfcfd]"
+                      className="cursor-pointer border-t border-[#f2f4f6] text-[14px] text-[#4e5968] hover:bg-[#fbfcfd]"
                       onClick={() => openCampaign(c.id)}
                     >
                       <td className="px-4 py-2.5">
                         <p className="font-semibold text-[#191f28]">{c.name}</p>
-                        <p className="mt-0.5 text-[11px] text-[#8b95a1]">
+                        <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                           {industryLabel(c.industry)}
                           {c.sample ? ' · 예시' : ''}
                         </p>
@@ -194,7 +194,7 @@ export default function Dashboard() {
                             tone={a.pct === 100 ? 'ok' : a.pct >= 60 ? 'brand' : 'warn'}
                             className="!w-14"
                           />
-                          <span className="tabular-nums text-[11.5px]">
+                          <span className="tabular-nums text-[13.5px]">
                             {a.done}/{a.total}
                           </span>
                         </div>
@@ -216,7 +216,7 @@ export default function Dashboard() {
                       <td className="px-2 py-2.5 tabular-nums">
                         {a.chars.noSpace.toLocaleString()}
                         {c.conditions?.minChars ? (
-                          <span className="text-[11px] text-[#b0b8c1]">
+                          <span className="text-[13px] text-[#b0b8c1]">
                             /{c.conditions.minChars.toLocaleString()}
                           </span>
                         ) : null}
@@ -224,10 +224,10 @@ export default function Dashboard() {
                       <td className="px-2 py-2.5 tabular-nums">
                         {a.counts.photos}
                         {c.conditions?.photoMin ? (
-                          <span className="text-[11px] text-[#b0b8c1]">/{c.conditions.photoMin}</span>
+                          <span className="text-[13px] text-[#b0b8c1]">/{c.conditions.photoMin}</span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2.5 text-[11.5px] text-[#8b95a1]">
+                      <td className="px-3 py-2.5 text-[13.5px] text-[#8b95a1]">
                         {timeAgo(c.savedAt)}
                       </td>
                       <td className="px-3 py-2.5 text-right">
@@ -248,13 +248,13 @@ export default function Dashboard() {
                   onClick={() => openCampaign(c.id)}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-[#191f28]">{c.name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#8b95a1]">
+                    <p className="truncate text-[15px] font-semibold text-[#191f28]">{c.name}</p>
+                    <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                       {industryLabel(c.industry)} · {deadlineLabel(c.conditions?.deadline)}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <Bar value={a.pct} tone={a.pct === 100 ? 'ok' : 'brand'} className="!w-24" />
-                      <span className="text-[11px] tabular-nums text-[#6b7684]">
+                      <span className="text-[13px] tabular-nums text-[#6b7684]">
                         {a.done}/{a.total}
                       </span>
                     </div>
@@ -268,7 +268,7 @@ export default function Dashboard() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="card flex flex-col justify-between gap-3 bg-gradient-to-br from-[#eef5ff] to-white p-4">
               <div>
-                <p className="text-[13px] font-bold text-[#191f28]">0원으로 바로 쓰는 방법</p>
+                <p className="text-[15px] font-bold text-[#191f28]">0원으로 바로 쓰는 방법</p>
                 <p className="hint mt-1">
                   조건을 채우면 맞춤 프롬프트가 만들어져요. 복사해서 Claude에 붙여넣으면 초안이
                   나옵니다.
@@ -281,7 +281,7 @@ export default function Dashboard() {
             </div>
             <div className="card flex flex-col justify-between gap-3 p-4">
               <div>
-                <p className="text-[13px] font-bold text-[#191f28]">API를 연결하면 한 번에 생성</p>
+                <p className="text-[15px] font-bold text-[#191f28]">API를 연결하면 한 번에 생성</p>
                 <p className="hint mt-1">
                   Claude나 OpenAI 키를 넣어 두면 사이트 안에서 초안을 바로 만들 수 있어요. 키는 이
                   브라우저에만 저장됩니다.
@@ -296,7 +296,7 @@ export default function Dashboard() {
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-bold text-[#191f28]">이렇게 써요</h2>
+              <h2 className="text-[16px] font-bold text-[#191f28]">이렇게 써요</h2>
               <span className="hint">한 편에 30분이면 끝나요</span>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -313,8 +313,8 @@ export default function Dashboard() {
                 },
               ].map((s) => (
                 <div key={s.n} className="rounded-xl border border-[#e5e8eb] px-3 py-2.5">
-                  <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#333d4b]">
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#e8f3ff] text-[10px] font-bold text-[#1b64da]">
+                  <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#333d4b]">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#e8f3ff] text-[12px] font-bold text-[#1b64da]">
                       {s.n}
                     </span>
                     {s.title}
@@ -329,7 +329,7 @@ export default function Dashboard() {
         <aside className="space-y-3">
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#e5e8eb] px-4 py-3">
-              <h2 className="text-[14px] font-bold text-[#191f28]">확인할 일</h2>
+              <h2 className="text-[16px] font-bold text-[#191f28]">확인할 일</h2>
               <Badge tone={todos.length ? 'warn' : 'gray'}>{todos.length}</Badge>
             </div>
             {todos.length === 0 ? (
@@ -352,10 +352,10 @@ export default function Dashboard() {
                         }`}
                       />
                       <span className="min-w-0">
-                        <span className="block text-[12.5px] font-semibold text-[#333d4b]">
+                        <span className="block text-[14px] font-semibold text-[#333d4b]">
                           {t.title}
                         </span>
-                        <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[#8b95a1]">
+                        <span className="mt-0.5 block text-[13.5px] leading-relaxed text-[#8b95a1]">
                           {t.desc}
                         </span>
                       </span>
@@ -367,14 +367,14 @@ export default function Dashboard() {
           </section>
 
           <section className="card p-4">
-            <p className="text-[13px] font-bold text-[#191f28]">이번 주 체크</p>
+            <p className="text-[15px] font-bold text-[#191f28]">이번 주 체크</p>
             <div className="mt-3 space-y-2.5">
               {[
                 { label: '조건 자동 추출', value: rows.filter((r) => r.campaign.parsed).length },
                 { label: '프롬프트 만들기', value: rows.filter((r) => r.campaign.noticeText).length },
                 { label: '검수 통과', value: passed },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between text-[12.5px]">
+                <div key={item.label} className="flex items-center justify-between text-[14px]">
                   <span className="text-[#4e5968]">{item.label}</span>
                   <span className="font-semibold tabular-nums text-[#191f28]">{item.value}</span>
                 </div>

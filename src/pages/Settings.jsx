@@ -24,7 +24,7 @@ export default function Settings() {
   return (
     <div className="space-y-3">
       <div className="px-1">
-        <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">설정</h1>
+        <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">설정</h1>
         <p className="hint mt-1">
           API 키와 백업, 앞으로 열릴 기능을 여기서 관리해요. 키는 이 브라우저에만 저장됩니다.
         </p>
@@ -34,7 +34,7 @@ export default function Settings() {
         <div className="space-y-3">
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold text-[#191f28]">AI 연결</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">AI 연결</h2>
               <Badge tone={provider === 'none' ? 'gray' : 'ok'}>
                 {provider === 'none' ? '프롬프트 복사 모드' : '연결됨'}
               </Badge>
@@ -59,7 +59,7 @@ export default function Settings() {
                     }`}
                   >
                     <span className="flex items-center justify-between">
-                      <span className="text-[13px] font-semibold text-[#191f28]">{p.label}</span>
+                      <span className="text-[15px] font-semibold text-[#191f28]">{p.label}</span>
                       <span
                         className={`h-[14px] w-[14px] rounded-full border ${
                           active ? 'border-[#3182f6] bg-[#3182f6]' : 'border-[#d1d6db]'
@@ -81,7 +81,7 @@ export default function Settings() {
                   right={
                     <button
                       type="button"
-                      className="text-[11px] font-semibold text-[#3182f6]"
+                      className="text-[13px] font-semibold text-[#3182f6]"
                       onClick={() => setShowKey((v) => !v)}
                     >
                       {showKey ? '숨기기' : '보기'}
@@ -89,7 +89,7 @@ export default function Settings() {
                   }
                 >
                   <input
-                    className="input font-mono text-[12.5px]"
+                    className="input font-mono text-[14px]"
                     type={showKey ? 'text' : 'password'}
                     autoComplete="off"
                     spellCheck={false}
@@ -109,14 +109,14 @@ export default function Settings() {
                   className="sm:col-span-2"
                 >
                   <input
-                    className="input font-mono text-[12.5px]"
+                    className="input font-mono text-[14px]"
                     value={modelValue}
                     onChange={(e) => setSetting(modelField, e.target.value.trim())}
                   />
                 </Field>
 
                 <div className="sm:col-span-2 rounded-xl bg-[#f9fafb] px-3 py-2.5">
-                  <p className="text-[11.5px] leading-relaxed text-[#6b7684]">
+                  <p className="text-[13.5px] leading-relaxed text-[#6b7684]">
                     키는 이 기기에 저장돼요. 공용 컴퓨터에서는 쓰지 말고, 다 쓰면 키를 지워 주세요.
                     요금은 각 서비스 계정에 청구됩니다.
                   </p>
@@ -126,7 +126,7 @@ export default function Settings() {
           </section>
 
           <section className="card p-4">
-            <h2 className="text-[15px] font-bold text-[#191f28]">작업공간</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">작업공간</h2>
             <Field label="이름" hint="왼쪽 아래에 표시되는 이름이에요." className="mt-2.5">
               <input
                 className="input"
@@ -138,7 +138,7 @@ export default function Settings() {
           </section>
 
           <section className="card p-4">
-            <h2 className="text-[15px] font-bold text-[#191f28]">데이터</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">데이터</h2>
             <p className="hint mt-1">
               모든 글·조건·금지어는 이 브라우저에만 저장돼요. 기기를 바꾸려면 JSON으로 백업하세요.
             </p>
@@ -156,7 +156,7 @@ export default function Settings() {
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold text-[#191f28]">고객 공유 미리보기</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">고객 공유 미리보기</h2>
               <Badge tone="warn">준비 중</Badge>
             </div>
             <p className="hint mt-1">
@@ -166,10 +166,10 @@ export default function Settings() {
             <div className="mt-3 rounded-xl border border-dashed border-[#d1d6db] bg-[#fbfcfd] px-3 py-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[12px] font-semibold text-[#4e5968]">고객용 진행 링크</p>
+                  <p className="text-[13.5px] font-semibold text-[#4e5968]">고객용 진행 링크</p>
                   <p className="hint mt-0.5">이름 없이 열리고, 상담 칸·광고 추적이 없어요.</p>
                 </div>
-                <span className="rounded-lg bg-[#f2f4f6] px-2 py-1 text-[11px] font-semibold text-[#b0b8c1]">
+                <span className="rounded-lg bg-[#f2f4f6] px-2 py-1 text-[13px] font-semibold text-[#b0b8c1]">
                   곧 열려요
                 </span>
               </div>
@@ -183,7 +183,7 @@ export default function Settings() {
 
         <aside className="space-y-3">
           <section className="card p-4">
-            <h2 className="text-[14px] font-bold text-[#191f28]">앱 정보</h2>
+            <h2 className="text-[16px] font-bold text-[#191f28]">앱 정보</h2>
             <ul className="mt-2.5 space-y-2">
               {[
                 ['버전', '1.0.0'],
@@ -191,7 +191,7 @@ export default function Settings() {
                 ['만든 목적', '체험단 글 작성·검수'],
                 ['배포', 'GitHub Pages'],
               ].map(([k, v]) => (
-                <li key={k} className="flex items-start justify-between gap-2 text-[12px]">
+                <li key={k} className="flex items-start justify-between gap-2 text-[13.5px]">
                   <span className="text-[#8b95a1]">{k}</span>
                   <span className="text-right font-medium text-[#333d4b]">{v}</span>
                 </li>
@@ -210,7 +210,7 @@ export default function Settings() {
           </section>
 
           <section className="card bg-[#f9fafb] p-4">
-            <p className="text-[12.5px] font-bold text-[#191f28]">이 앱을 쓰는 규칙</p>
+            <p className="text-[14px] font-bold text-[#191f28]">이 앱을 쓰는 규칙</p>
             <ul className="mt-2 space-y-1.5">
               {[
                 '결과물은 초안이에요. 본인 말투로 다듬어 올려요.',
@@ -218,7 +218,7 @@ export default function Settings() {
                 '확인 안 된 가격·영업시간·주차는 [확인 필요]로 남겨요.',
                 '사진은 직접 찍은 것만 써요.',
               ].map((t) => (
-                <li key={t} className="flex gap-1.5 text-[11.5px] leading-relaxed text-[#6b7684]">
+                <li key={t} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[#6b7684]">
                   <span className="mt-[6px] h-1 w-1 flex-none rounded-full bg-[#b0b8c1]" />
                   {t}
                 </li>
@@ -251,7 +251,7 @@ export default function Settings() {
           </div>
         }
       >
-        <p className="text-[13px] leading-relaxed text-[#4e5968]">
+        <p className="text-[15px] leading-relaxed text-[#4e5968]">
           되돌릴 수 없어요. 남길 글이 있으면 먼저 보관함에서 JSON으로 내보내 주세요.
         </p>
       </Modal>

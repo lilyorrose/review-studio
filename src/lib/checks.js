@@ -49,7 +49,7 @@ export const CHECKLIST = [
   { id: 'photo_menu', label: '메뉴판·가격 사진' },
   { id: 'photo_closeup', label: '음식·제품 근접 사진' },
   { id: 'video', label: '동영상 또는 GIF 첨부' },
-  { id: 'map', label: '네이버 지도 첨부' },
+  { id: 'map', label: '네이버 지도 첨부 · 위치 추가는 모바일 앱에서만' },
   { id: 'mosaic', label: '사람 얼굴 모자이크' },
   { id: 'hashtags', label: '필수 해시태그 삽입' },
   { id: 'public', label: '전체 공개 · 6개월 유지' },
@@ -73,6 +73,31 @@ export const countChars = (body) => {
   const noSpace = text.replace(/\s/g, '').length
   const withSpace = text.replace(/\n/g, '').length
   return { noSpace, withSpace }
+}
+
+// 글자 수 3단 눈금 — 체험단 최소 / 안정권 / 지선 님 기준
+export const CHAR_TIERS = [
+  { chars: 1000, label: '체험단 최소' },
+  { chars: 1300, label: '안정권' },
+  { chars: 1800, label: '지선 님 기준' },
+]
+
+export const charTier = (noSpace) => {
+  if (noSpace >= 1800) return { level: 'great', label: '1,800자 우수' }
+  if (noSpace >= 1300) return { level: 'good', label: '1,300자 안정권' }
+  if (noSpace >= 1000) return { level: 'min', label: '1,000자 최소 통과' }
+  return { level: 'under', label: '1,000자 미만' }
+}
+
+// 키워드 과반복 — 5회를 넘으면 과최적화 위험
+const KEYWORD_REPEAT_LIMIT = 5
+
+export const keywordOveruse = (keywordHits) => {
+  const over = (keywordHits || [])
+    .filter((k) => k.count > KEYWORD_REPEAT_LIMIT)
+    .sort((a, b) => b.count - a.count)
+  if (!over.length) return null
+  return { limit: KEYWORD_REPEAT_LIMIT, top: over[0], all: over }
 }
 
 export const countOccurrences = (text, needle) => {
@@ -244,10 +269,13 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
 
   return {
     chars,
+    tier: charTier(chars.noSpace),
+    tiers: CHAR_TIERS,
     charPct: conditions?.minChars
       ? Math.min(100, Math.round((chars.noSpace / conditions.minChars) * 100))
       : null,
     keywordHits,
+    keywordOveruse: keywordOveruse(keywordHits),
     aiHits,
     forbiddenHits,
     certaintyHits,

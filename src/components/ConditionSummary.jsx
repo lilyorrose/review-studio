@@ -6,9 +6,9 @@ const DASH = '—'
 export function ConditionRow({ label, value, missing }) {
   return (
     <div className="flex items-start justify-between gap-3 py-[7px]">
-      <span className="flex-none text-[11.5px] text-[#8b95a1]">{label}</span>
+      <span className="flex-none text-[13.5px] text-[#8b95a1]">{label}</span>
       <span
-        className={`text-right text-[12px] font-medium leading-snug ${
+        className={`text-right text-[13.5px] font-medium leading-[1.55] ${
           missing ? 'text-[#b0b8c1]' : 'text-[#333d4b]'
         }`}
       >
@@ -25,7 +25,7 @@ export default function ConditionSummary({ campaign, compact = false }) {
   return (
     <section className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-[#e5e8eb] px-4 py-3">
-        <h2 className="text-[14px] font-bold text-[#191f28]">조건 요약</h2>
+        <h2 className="text-[16px] font-bold text-[#191f28]">조건 요약</h2>
         {campaign.parsed ? (
           <Badge tone={campaign.parsed.recognized >= 10 ? 'brand' : 'warn'}>
             자동 {campaign.parsed.recognized}/{campaign.parsed.total}
@@ -37,7 +37,7 @@ export default function ConditionSummary({ campaign, compact = false }) {
 
       <div className="space-y-3 px-4 py-3">
         <div>
-          <p className="text-[11.5px] font-semibold text-[#6b7684]">필수 키워드</p>
+          <p className="text-[13.5px] font-semibold text-[#6b7684]">필수 키워드</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {c.keywords?.length ? (
               c.keywords.map((k) => (
@@ -52,8 +52,8 @@ export default function ConditionSummary({ campaign, compact = false }) {
         </div>
 
         <div>
-          <p className="text-[11.5px] font-semibold text-[#6b7684]">필수 해시태그</p>
-          <p className="mt-1 break-words text-[12px] leading-relaxed text-[#4e5968]">
+          <p className="text-[13.5px] font-semibold text-[#6b7684]">필수 해시태그</p>
+          <p className="mt-1 break-words text-[13.5px] leading-relaxed text-[#4e5968]">
             {c.hashtags?.length ? c.hashtags.join(' ') : <span className="hint">확인 필요</span>}
           </p>
         </div>
@@ -82,12 +82,12 @@ export default function ConditionSummary({ campaign, compact = false }) {
 
       {campaign.parsed?.fields && (
         <div className="border-t border-[#f2f4f6] px-4 py-3">
-          <p className="text-[11px] font-semibold text-[#8b95a1]">자동 인식 결과</p>
+          <p className="text-[13px] font-semibold text-[#8b95a1]">자동 인식 결과</p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {campaign.parsed.fields.map((f) => (
               <span
                 key={f.key}
-                className={`rounded-md px-1.5 py-[2px] text-[10.5px] ${
+                className={`rounded-md px-1.5 py-[2px] text-[12.5px] ${
                   f.ok ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#f2f4f6] text-[#b0b8c1]'
                 }`}
               >

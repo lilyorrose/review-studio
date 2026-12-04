@@ -17,14 +17,14 @@ function Tri({ label, value, onChange }) {
   ]
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border border-[#e5e8eb] px-2.5 py-[7px]">
-      <span className="truncate text-[12px] font-medium text-[#4e5968]">{label}</span>
+      <span className="truncate text-[13.5px] font-medium text-[#4e5968]">{label}</span>
       <div className="flex flex-none gap-0.5">
         {options.map((o) => (
           <button
             key={String(o.v)}
             type="button"
             onClick={() => onChange(o.v)}
-            className={`rounded-md px-1.5 py-[3px] text-[11px] font-semibold transition-colors ${
+            className={`rounded-md px-1.5 py-[3px] text-[13px] font-semibold transition-colors ${
               value === o.v
                 ? o.v === null
                   ? 'bg-[#f2f4f6] text-[#4e5968]'
@@ -159,14 +159,19 @@ export default function Step1() {
 
   const bizCount = BIZ_FIELDS.filter(([k]) => String(biz[k] || '').trim()).length
 
+  // 체험단 신청 코멘트 2줄 — 캠페인 조건에서 숫자를 가져온다
+  const photoN = Number(cond.photoMin) || 15
+  const charN = Number(cond.minChars) || 1000
+  const applyComment = `사진 ${photoN}컷·후기 ${charN.toLocaleString()}자 이상 꼼꼼히 작성하겠습니다!\n대표 포스팅: [링크]`
+
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
         <section className="card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#191f28]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e8f3ff] text-[11px] font-bold text-[#1b64da]">
+              <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#191f28]">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e8f3ff] text-[13px] font-bold text-[#1b64da]">
                   1
                 </span>
                 캠페인 안내문
@@ -183,7 +188,7 @@ export default function Step1() {
           </div>
 
           <textarea
-            className="input mt-3 min-h-[180px] resize-y text-[13px] leading-relaxed"
+            className="input mt-3 min-h-[180px] resize-y text-[15px] leading-relaxed"
             placeholder={`[리뷰노트] ○○ 맛집 체험단 모집\n\n■ 제공 내역 : ...\n■ 영업시간 : 매일 11:00~21:00\n■ 정기휴무 : 매주 월요일\n■ 체험 가능 요일 : 수~일 17:00~21:00\n■ 필수 키워드 : ...\n■ 미션 : 사진 15장, 1,000자, 지도, 동영상, 공정위 문구`}
             value={campaign.noticeText}
             onChange={(e) => patch({ noticeText: e.target.value })}
@@ -221,8 +226,8 @@ export default function Step1() {
         <section className="card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#191f28]">
-                <span className="flex h-5 items-center gap-1 rounded-md bg-[#e8f3ff] px-1.5 text-[10.5px] font-bold text-[#1b64da]">
+              <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#191f28]">
+                <span className="flex h-5 items-center gap-1 rounded-md bg-[#e8f3ff] px-1.5 text-[12.5px] font-bold text-[#1b64da]">
                   플레이스
                 </span>
                 복붙 자동 채움
@@ -244,7 +249,7 @@ export default function Step1() {
           </div>
 
           <textarea
-            className="input mt-3 min-h-[110px] resize-y text-[12.5px] leading-relaxed"
+            className="input mt-3 min-h-[110px] resize-y text-[14px] leading-relaxed"
             placeholder={'예)\n포항 오션뷰 파티룸\n포항시 북구 해안로 12 2층\n영업시간\n매일 10:00 - 22:00\n휴무일\n매주 화요일\n전화번호\n054-242-7777\n주차\n건물 뒤 2시간 무료\n메뉴\n기본 3시간 60,000원'}
             value={placeText}
             onChange={(e) => setPlaceText(e.target.value)}
@@ -291,7 +296,7 @@ export default function Step1() {
 
         <section className="card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[#191f28]">추출된 조건</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">추출된 조건</h2>
             <Badge tone="gray">직접 고칠 수 있어요</Badge>
           </div>
 
@@ -343,7 +348,7 @@ export default function Step1() {
                   placeholder="1000"
                   onChange={(e) => setCond('minChars', e.target.value === '' ? null : Number(e.target.value))}
                 />
-                <span className="flex-none text-[12.5px] text-[#6b7684]">자</span>
+                <span className="flex-none text-[14px] text-[#6b7684]">자</span>
               </div>
             </Field>
 
@@ -357,7 +362,7 @@ export default function Step1() {
                   placeholder="15"
                   onChange={(e) => setCond('photoMin', e.target.value === '' ? null : Number(e.target.value))}
                 />
-                <span className="flex-none text-[12.5px] text-[#6b7684]">장</span>
+                <span className="flex-none text-[14px] text-[#6b7684]">장</span>
               </div>
             </Field>
 
@@ -410,7 +415,7 @@ export default function Step1() {
         <section className="card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-[15px] font-bold text-[#191f28]">업체 기본 정보</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">업체 기본 정보</h2>
               <p className="hint mt-1">
                 안내문·플레이스에서 찾은 값이 자동으로 들어와요. 확인되지 않은 값은 글에{' '}
                 <b className="font-semibold">[확인 필요]</b>로 나가고, 지어내지 않아요.
@@ -479,7 +484,7 @@ export default function Step1() {
 
           <div className="mt-3 rounded-xl border border-[#f3ead5] bg-[#fdf9ef] px-3 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#8f6623]">
+              <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[#8f6623]">
                 <Icon name="clock" className="h-4 w-4" />
                 체험단 방문 가능 시간
               </span>
@@ -491,7 +496,7 @@ export default function Step1() {
               placeholder="예: 수~일 17:00~21:00 (토요일 제외)"
               onChange={(e) => setCond('visitTime', e.target.value)}
             />
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#8f6623]/85">
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#8f6623]/85">
               이 시간은 내가 체험단으로 방문할 수 있는 시간이에요. 고객용 영업시간 칸과 섞이지 않게 따로 보관하고, 원고의 ⏰ 영업시간 줄에는 쓰지 않아요.
             </p>
           </div>
@@ -499,7 +504,7 @@ export default function Step1() {
 
         <section className="card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[#191f28]">내 방문 메모</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">내 방문 메모</h2>
             <div className="flex flex-wrap items-center gap-2">
               <span className="hint hidden sm:inline">말하듯 편하게</span>
               <MicButton dictation={dictation} />
@@ -510,13 +515,13 @@ export default function Step1() {
           </p>
 
           <div className="mt-3">
-            <p className="mb-1.5 text-[12px] font-semibold text-[#6b7684]">업종 프리셋</p>
+            <p className="mb-1.5 text-[13.5px] font-semibold text-[#6b7684]">업종 프리셋</p>
             <Seg options={industryOptions} value={campaign.industry} onChange={(v) => patch({ industry: v })} />
             <p className="hint mt-1.5">업종마다 사진 15컷 구성표가 달라져요. 프롬프트에 함께 들어갑니다.</p>
           </div>
 
           <textarea
-            className="input mt-3 min-h-[150px] resize-y text-[13px] leading-relaxed"
+            className="input mt-3 min-h-[150px] resize-y text-[15px] leading-relaxed"
             placeholder={`예)\n- 4명이서 방문, 룸 넓고 조용했음\n- 생일 데코 미리 해 주심\n- 주차는 건물 뒤 (요금은 확인 필요)`}
             value={campaign.memo}
             onChange={(e) => patch({ memo: e.target.value })}
@@ -526,7 +531,7 @@ export default function Step1() {
         </section>
 
         <section className="card p-4">
-          <h2 className="text-[15px] font-bold text-[#191f28]">글쓰기 스타일</h2>
+          <h2 className="text-[16.5px] font-bold text-[#191f28]">글쓰기 스타일</h2>
           <div className="mt-3">
             <p className="label">레퍼런스 형식</p>
             <Seg
@@ -577,12 +582,20 @@ export default function Step1() {
               hint="'확실히' 대신 '~인 것 같아요'. 검수에서 단정 표현도 함께 찾아 드려요."
             />
           </div>
+          <div className="mt-3 border-t border-[#f2f4f6] pt-3">
+            <Toggle
+              checked={Boolean(campaign.faq)}
+              onChange={(v) => patch({ faq: v })}
+              label="질문형 소제목 + FAQ 3개 넣기"
+              hint="사람들이 실제로 검색하는 질문을 소제목 1~2곳에 넣고, 글 끝에 자주 묻는 질문 3개를 붙여요."
+            />
+          </div>
         </section>
 
         <section className="card border-[#3182f6] p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-[15px] font-bold text-[#191f28]">바로 만들기</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">바로 만들기</h2>
               <p className="hint mt-0.5">
                 프롬프트를 복사해 Claude에 붙여넣거나, 아래 버튼으로 바로 초안을 받아요. 키가 없으면 무료 AI로 만들고, 결과는 2단계 완성본으로 넘어갑니다.
               </p>
@@ -625,7 +638,7 @@ export default function Step1() {
           </div>
 
           {error && (
-            <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[11.5px] leading-relaxed text-[#b9473f]">{error}</p>
+            <p className="mt-2 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#b9473f]">{error}</p>
           )}
 
           <div className="mt-4 border-t border-[#f2f4f6] pt-3">
@@ -644,24 +657,52 @@ export default function Step1() {
           </div>
 
           <details className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#fbfcfd] px-3 py-2.5">
-            <summary className="cursor-pointer text-[12.5px] font-semibold text-[#4e5968]">
+            <summary className="cursor-pointer text-[14px] font-semibold text-[#4e5968]">
               레퍼런스·내 글 넣기 (선택)
             </summary>
-            <label className="mt-2 block text-[12px] font-semibold text-[#4e5968]">다른 블로그 상위 노출 글</label>
+            <label className="mt-2 block text-[13.5px] font-semibold text-[#4e5968]">다른 블로그 상위 노출 글</label>
             <textarea
-              className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+              className="input mt-1 min-h-[90px] resize-y text-[14px] leading-relaxed"
               placeholder="같은 키워드로 상위에 노출되는 다른 블로그 글의 제목·소제목·본문 일부를 붙여넣으면, 구성과 다루는 정보만 참고해요. 문장은 따라 쓰지 않아요."
               value={campaign.references || ''}
               onChange={(e) => patch({ references: e.target.value })}
             />
-            <label className="mt-3 block text-[12px] font-semibold text-[#4e5968]">내 최근 체험단 글 2개</label>
+            <label className="mt-3 block text-[13.5px] font-semibold text-[#4e5968]">내 최근 체험단 글 2개</label>
             <textarea
-              className="input mt-1 min-h-[90px] resize-y text-[12.5px] leading-relaxed"
+              className="input mt-1 min-h-[90px] resize-y text-[14px] leading-relaxed"
               placeholder="내가 쓴 최근 체험단 글 본문을 붙여넣으면 그 말투·소제목 형식·구성을 따라 써요. 업체·메뉴·가격 같은 사실은 가져오지 않아요."
               value={campaign.myRefs || ''}
               onChange={(e) => patch({ myRefs: e.target.value })}
             />
           </details>
+        </section>
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">체험단 신청 코멘트 2줄</h2>
+              <p className="hint mt-1">
+                신청할 때 붙여넣는 문장이에요. 위 조건의 사진 장수·글자 수가 그대로 들어갑니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => copy(applyComment, '신청 코멘트를 복사했어요. [링크]만 대표 포스팅 주소로 바꿔 주세요.')}
+            >
+              <Icon name="copy" className="h-3.5 w-3.5" />
+              2줄 복사
+            </button>
+          </div>
+
+          <div className="mt-3 rounded-xl border border-[#e5e8eb] bg-[#fbfcfd] px-3 py-2.5">
+            <p className="text-[15.5px] leading-[1.6] text-[#333d4b]">{applyComment.split('\n')[0]}</p>
+            <p className="mt-1 text-[15.5px] leading-[1.6] text-[#333d4b]">{applyComment.split('\n')[1]}</p>
+          </div>
+
+          <p className="hint mt-2">
+            [링크]는 그동안 쓴 글 중 가장 잘 나온 글로 바꿔 주세요. 담당자는 링크를 5초만 보고 판단해요.
+          </p>
         </section>
       </div>
 
@@ -669,7 +710,7 @@ export default function Step1() {
         <ConditionSummary campaign={campaign} />
 
         <section className="card p-4">
-          <p className="text-[13px] font-bold text-[#191f28]">다음은 완성본</p>
+          <p className="text-[15px] font-bold text-[#191f28]">다음은 완성본</p>
           <p className="hint mt-1">
             초안을 붙여넣으면 자동 검수와 3단 썸네일(자동 채움)까지 2단계 한 화면에서 끝나요.
           </p>
@@ -683,7 +724,7 @@ export default function Step1() {
         </section>
 
         <section className="card bg-[#f9fafb] p-4">
-          <p className="text-[12.5px] font-semibold text-[#4e5968]">안내문이 길어도 괜찮아요</p>
+          <p className="text-[14px] font-semibold text-[#4e5968]">안내문이 길어도 괜찮아요</p>
           <p className="hint mt-1">모집 공고·유의사항·해시태그까지 전부 붙여넣으세요. 필요한 줄만 골라 읽습니다.</p>
         </section>
       </aside>

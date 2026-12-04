@@ -45,7 +45,7 @@ export default function Voice() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2 px-1">
         <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-[#191f28]">내 말투·템플릿</h1>
+          <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">내 말투·템플릿</h1>
           <p className="hint mt-1">
             한 번 정해 두면 모든 프롬프트와 검수에 그대로 들어가요. 글마다 다시 말하지 않아도 됩니다.
           </p>
@@ -59,7 +59,7 @@ export default function Voice() {
         <div className="space-y-3">
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold text-[#191f28]">내 말투 참고 글</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">내 말투 참고 글</h2>
               <span className="hint">{(state.voice.samples || '').length.toLocaleString()}자</span>
             </div>
             <p className="hint mt-1">
@@ -67,7 +67,7 @@ export default function Voice() {
               들어갑니다. 길면 앞 4,000자만 써요.
             </p>
             <textarea
-              className="input mt-3 min-h-[200px] resize-y text-[13px] leading-relaxed"
+              className="input mt-3 min-h-[200px] resize-y text-[15px] leading-relaxed"
               placeholder="예전에 쓴 체험단 글을 그대로 붙여넣기"
               value={state.voice.samples}
               onChange={(e) => setVoice('samples', e.target.value)}
@@ -79,7 +79,7 @@ export default function Voice() {
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold text-[#191f28]">금지어</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">금지어</h2>
               <Badge tone="gray">{settings.forbidden.length}개</Badge>
             </div>
             <p className="hint mt-1">
@@ -117,7 +117,7 @@ export default function Voice() {
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold text-[#191f28]">AI 상투구 대체어</h2>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">AI 상투구 대체어</h2>
               <Badge tone="gray">기본 {(AI_PHRASES.length + (settings.customPhrases?.length || 0))}쌍</Badge>
             </div>
             <p className="hint mt-1">
@@ -173,7 +173,7 @@ export default function Voice() {
           </section>
 
           <section className="card p-4">
-            <h2 className="text-[15px] font-bold text-[#191f28]">업종별 사진 15컷 템플릿</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">업종별 사진 15컷 템플릿</h2>
             <p className="hint mt-1">
               프롬프트에 이 순서가 들어가고, 본문의 [사진] 자리도 이 순서로 잡아 줍니다.
             </p>
@@ -187,10 +187,10 @@ export default function Voice() {
             <ol className="mt-3 grid gap-1.5 sm:grid-cols-2">
               {template.map((shot, i) => (
                 <li key={shot} className="flex items-center gap-2 rounded-lg bg-[#f9fafb] px-2.5 py-1.5">
-                  <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-white text-[10.5px] font-bold text-[#6b7684]">
+                  <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-white text-[12.5px] font-bold text-[#6b7684]">
                     {i + 1}
                   </span>
-                  <span className="text-[12px] text-[#333d4b]">{shot}</span>
+                  <span className="text-[13.5px] text-[#333d4b]">{shot}</span>
                 </li>
               ))}
             </ol>
@@ -199,7 +199,7 @@ export default function Voice() {
 
         <aside className="space-y-3 lg:sticky lg:top-[92px] lg:self-start">
           <section className="card p-4">
-            <h2 className="text-[14px] font-bold text-[#191f28]">지금 캠페인 문체</h2>
+            <h2 className="text-[16px] font-bold text-[#191f28]">지금 캠페인 문체</h2>
             <p className="hint mt-1">
               {campaign?.name}에만 적용돼요. 새 캠페인은 짧은 줄형 · 존댓말로 시작합니다.
             </p>
@@ -238,14 +238,14 @@ export default function Voice() {
           </section>
 
           <section className="card bg-[#f9fafb] p-4">
-            <p className="text-[12.5px] font-bold text-[#191f28]">기억해 두면 좋아요</p>
+            <p className="text-[14px] font-bold text-[#191f28]">기억해 두면 좋아요</p>
             <ul className="mt-2 space-y-1.5">
               {[
                 '금지어는 캠페인마다 따로 두지 않고 한 번만 관리해요.',
                 'AI 리뷰 금지 캠페인은 결과를 그대로 쓰지 말고 본인 말투로 다듬어요.',
                 '해시태그는 한 글자도 바꾸지 않아요.',
               ].map((t) => (
-                <li key={t} className="flex gap-1.5 text-[11.5px] leading-relaxed text-[#6b7684]">
+                <li key={t} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[#6b7684]">
                   <span className="mt-[6px] h-1 w-1 flex-none rounded-full bg-[#b0b8c1]" />
                   {t}
                 </li>

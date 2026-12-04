@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../context.js'
-import { Badge, Icon } from '../ui.jsx'
+import { Icon } from '../ui.jsx'
 
 const SIZE = 1080
 const PAD = 72
@@ -278,16 +278,10 @@ export default function ThumbnailMaker() {
   return (
     <div className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#191f28]">
-            포항 맛집 3단 썸네일
-            <Badge tone="brand">ph_theflower 형식</Badge>
-          </h2>
-          <p className="hint mt-1">
-            사진 1장 위에 주황 라벨·매장명·한 줄 후킹을 얹어 1080×1080 JPG로 저장해요. 사진은 이
-            브라우저 안에서만 쓰고 어디로도 보내지 않아요.
-          </p>
-        </div>
+        <p className="hint max-w-[54ch]">
+          사진 1장 위에 주황 라벨·매장명·한 줄 후킹을 얹어 1080×1080 JPG로 저장해요. 사진은 이
+          브라우저 안에서만 쓰고 어디로도 보내지 않아요.
+        </p>
         <button type="button" className="btn btn-line btn-xs" onClick={fillFromCampaign}>
           <Icon name="refresh" className="h-3.5 w-3.5" />
           캠페인 정보로 채우기

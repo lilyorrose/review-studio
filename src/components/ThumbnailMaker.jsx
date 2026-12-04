@@ -289,7 +289,7 @@ export default function ThumbnailMaker() {
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-2.5">
+        <div className="order-2 space-y-2.5 sm:order-1">
           <div
             onDragOver={(e) => {
               e.preventDefault()
@@ -408,7 +408,7 @@ export default function ThumbnailMaker() {
           </div>
         </div>
 
-        <div className="sm:sticky sm:top-[92px] sm:self-start">
+        <div className="order-1 sm:order-2 sm:sticky sm:top-[92px] sm:self-start">
           <div className="overflow-hidden rounded-xl border border-[#e5e8eb] bg-[#f2f4f6]">
             <canvas
               ref={canvasRef}

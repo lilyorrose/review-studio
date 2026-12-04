@@ -18,6 +18,11 @@ const SCHOOL_NAME_RE = /(교습소|학원|교실|교육원|러닝센터|스터�
 export const isEduCampaign = (c = {}) =>
   EDU(c.industry) || SCHOOL_NAME_RE.test(String(c.business?.name || ''))
 
+// 글에 쓰는 말(사진 순서·손님 호칭)도 학원인지에 맞춘다.
+const photosFor = (c) => promoPhotoTemplate(isEduCampaign(c) ? 'edu' : c.industry)
+const customerFor = (c) =>
+  isEduCampaign(c) ? '학생·학부모' : promoCustomer(c.industry)
+
 /* ------------------------------------------------------------------ */
 /* 자동 채움 — 사람이 적는 칸을 줄인다                                  */
 /* ------------------------------------------------------------------ */
@@ -102,7 +107,7 @@ export function buildPromoDraft(campaign) {
   const promo = c.promo || {}
   const kind = promoKind(promo.kind)
   const edu = isEduCampaign(c)
-  const customer = promoCustomer(c.industry)
+  const customer = customerFor(c)
   const name = pick(biz.name || c.name, edu ? '우리 학원' : '우리 가게')
   const keywords = (cond.keywords || []).filter(Boolean)
   const { city, district } = addressParts(biz.address || cond.place)
@@ -114,7 +119,7 @@ export function buildPromoDraft(campaign) {
   const clauses = splitClauses(c.memo)
   const first = clauses[0] || ''
   const detail = clauses.slice(1)
-  const photos = promoPhotoTemplate(c.industry)
+  const photos = photosFor(c)
 
   const hookFromMemo = (() => {
     const src = clauses.find((x) => /좋았|신기|처음|요즘|바뀌|새로|늘|많이/.test(x)) || first
@@ -289,13 +294,13 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
   const promo = c.promo || {}
   const kind = promoKind(promo.kind)
   const edu = isEduCampaign(c)
-  const customer = promoCustomer(c.industry)
+  const customer = customerFor(c)
   const name = pick(biz.name || c.name, edu ? '우리 학원' : '우리 가게')
   const owner = suggestOwner(c)
   const keywords = (cond.keywords || []).filter(Boolean)
   const mainKeyword = keywords[0] || '[확인 필요]'
   const targetChars = Math.max(Number(cond.minChars) || 0, 1200)
-  const photos = promoPhotoTemplate(c.industry)
+  const photos = photosFor(c)
   const noMemo = !(c.memo && String(c.memo).trim())
 
   const parts = []

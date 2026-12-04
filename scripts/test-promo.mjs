@@ -188,6 +188,14 @@ check('내장 생성기: 글 성격을 바꾸면 소제목이 바뀐다', () => 
   assert.match(recruit.body, /새로 시작하는 안내가 있어서/)
 })
 
+check('내장 생성기: 업종이 가게여도 상호가 교습소면 학원 사진·호칭', () => {
+  const c = promoCampaign({ industry: 'shop', promo: { owner: '', kind: 'story' } })
+  const q = buildPromoDraft(c)
+  assert.match(q.body, /\[사진\] 학원 외관·간판/)
+  assert.doesNotMatch(q.body, /\[사진\] 가게 외관·간판/)
+  assert.match(q.body, /학생·학부모분들을 기다리고 있겠습니다/)
+})
+
 check('내장 생성기: 바로 글 뽑기가 홍보 모드를 알아본다', () => {
   const q = buildQuickDraft(promoCampaign())
   assert.equal(q.title, draft.title)

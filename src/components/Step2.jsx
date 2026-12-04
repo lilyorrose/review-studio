@@ -2,8 +2,15 @@ import React, { useState } from 'react'
 import { useApp } from '../context.js'
 import { generateDraft, generateFree } from '../lib/api.js'
 import { buildPrompt, splitDraft } from '../lib/prompt.js'
-import { industryLabel, industryPhotoTemplate } from '../lib/templates.js'
-import { Badge, Icon } from '../ui.jsx'
+import {
+  INDUSTRIES,
+  industryLabel,
+  industryPhotoTemplate,
+  REFERENCE_STYLES,
+  referenceStyle,
+  isPohangStyle,
+} from '../lib/templates.js'
+import { Badge, Icon, Seg } from '../ui.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 const INTERVIEW = {
@@ -166,6 +173,8 @@ export default function Step2() {
     showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
   }
   const questions = INTERVIEW[campaign.industry] || INTERVIEW.product
+  const style = referenceStyle(campaign.tone?.referenceStyle)
+  const ph = isPohangStyle(style.id)
   const draftChars = (campaign.draft?.body || '').replace(/\s/g, '').length
 
   const applyText = (text, silent = false, goPreview = true) => {
@@ -237,6 +246,7 @@ export default function Step2() {
     { label: '업체 기본 정보', ok: Boolean(campaign.business.name) },
     { label: '내 방문 메모', ok: Boolean(campaign.memo) },
     { label: '필수 해시태그', ok: Boolean(campaign.conditions.hashtags?.length) },
+    { label: `${style.label} 글쓰기 규칙`, ok: true },
     { label: `사진 ${industryPhotoTemplate(campaign.industry).length}컷 템플릿`, ok: true },
     { label: '내 말투 참고 글', ok: Boolean(state.voice.samples) },
     { label: '[확인 필요] 규칙', ok: true },
@@ -259,6 +269,31 @@ export default function Step2() {
               {loading ? '초안 쓰는 중… (1~2분 걸려요, 창을 닫지 마세요)' : campaign.draft?.body ? '초안 다시 만들기' : '초안 바로 만들기'}
             </button>
           </div>
+          <div className="mt-3 rounded-xl border border-[#e5e8eb] bg-[#fbfcfd] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#4e5968]">글쓰기 스타일</p>
+              <Badge tone={ph ? 'brand' : 'gray'}>
+                {ph ? 'ph_theflower 형식으로 써요' : '기본 형식으로 써요'}
+              </Badge>
+            </div>
+            <div className="mt-2">
+              <Seg
+                options={REFERENCE_STYLES.map((r) => ({ value: r.id, label: r.label }))}
+                value={style.id}
+                onChange={(v) => patch((c) => ({ tone: { ...c.tone, referenceStyle: v } }))}
+                size="sm"
+              />
+            </div>
+            <p className="hint mt-1.5">{style.desc}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {style.points.map((t) => (
+                <span key={t} className="chip">
+                  {t}
+                </span>
+              ))}
+            </div>
+          </div>
+
           <label className="mt-3 block text-[12.5px] font-semibold text-[#4e5968]">
             다른 블로그 상위 노출 글 (선택)
           </label>

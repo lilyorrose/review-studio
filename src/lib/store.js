@@ -50,6 +50,15 @@ export const emptyTone = () => ({
   lineMode: 'short', // short | sentence
   speech: 'polite', // polite | plain
   soften: true,
+  referenceStyle: 'pohang-food', // basic | pohang-food
+})
+
+// 3단 썸네일 문구 — 사진은 브라우저 안에서만 쓰고 저장하지 않는다.
+export const emptyThumb = () => ({
+  label: '', // 지역·업종 (예: 포항 물회 맛집)
+  store: '', // 매장명 (예: 퐝물회)
+  hook: '', // 한 줄 후킹 (예: 물회에 오징어통숙회까지!)
+  dark: 1, // 하단 그라데이션 세기 0.6 ~ 1
 })
 
 export const newCampaign = (patch = {}) => ({
@@ -66,6 +75,7 @@ export const newCampaign = (patch = {}) => ({
   outputScope: 'blog', // blog | bundle
   draft: emptyDraft(),
   extras: emptyExtras(),
+  thumb: emptyThumb(),
   checklist: {},
   step: 1,
   savedAt: new Date().toISOString(),
@@ -157,6 +167,7 @@ export function normalizeState(parsed) {
       tone: { ...emptyTone(), ...(c.tone || {}) },
       draft: { ...emptyDraft(), ...(c.draft || {}) },
       extras: { ...emptyExtras(), ...(c.extras || {}) },
+      thumb: { ...emptyThumb(), ...(c.thumb || {}) },
       checklist: c.checklist || {},
     })),
   }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useApp } from '../context.js'
 import { parseNotice } from '../lib/parse.js'
-import { INDUSTRIES } from '../lib/templates.js'
+import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
 import { isMissing } from '../lib/store.js'
 import { SAMPLE_NOTICE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
@@ -402,7 +402,25 @@ export default function Step1() {
 
         <section className="card p-4">
           <h2 className="text-[15px] font-bold text-[#191f28]">문체·줄바꿈</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div className="mt-3">
+            <p className="label">글쓰기 스타일</p>
+            <Seg
+              options={REFERENCE_STYLES.map((r) => ({ value: r.id, label: r.label }))}
+              value={referenceStyle(campaign.tone?.referenceStyle).id}
+              onChange={(v) => patch((c) => ({ tone: { ...c.tone, referenceStyle: v } }))}
+            />
+            <p className="hint mt-1.5">
+              {referenceStyle(campaign.tone?.referenceStyle).desc}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {referenceStyle(campaign.tone?.referenceStyle).points.map((t) => (
+                <span key={t} className="chip">
+                  {t}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 border-t border-[#f2f4f6] pt-3 sm:grid-cols-2">
             <div>
               <p className="label">줄바꿈</p>
               <Seg

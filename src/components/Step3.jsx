@@ -5,6 +5,7 @@ import { toSentenceLines, toShortLines } from '../lib/shortline.js'
 import { Badge, Icon, Seg } from '../ui.jsx'
 import BlogPreview from './BlogPreview.jsx'
 import ReviewRail from './ReviewRail.jsx'
+import ThumbnailMaker from './ThumbnailMaker.jsx'
 
 const VIEWS = [
   { value: 'editor', label: '원고' },
@@ -16,6 +17,7 @@ export default function Step3() {
   const { campaign, analysis, patch, copy, showToast, saveVersion } = useApp()
   const [view, setView] = useState('editor')
   const [undoBody, setUndoBody] = useState(null)
+  const [thumbOpen, setThumbOpen] = useState(false)
   const draft = campaign.draft
 
   const convert = (fn, message) => {
@@ -34,6 +36,39 @@ export default function Step3() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
+        <section className="card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setThumbOpen((v) => !v)}
+            aria-expanded={thumbOpen}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
+          >
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[15px] font-bold text-[#191f28]">포항 맛집 3단 썸네일</span>
+                <Badge tone="brand">ph_theflower 형식</Badge>
+              </span>
+              <span className="hint mt-0.5 block">
+                사진 1장 + 주황 라벨·매장명·한 줄 후킹 → 1080×1080 JPG
+              </span>
+            </span>
+            <span className="flex flex-none items-center gap-1.5">
+              <span className="hidden text-[11.5px] font-semibold text-[#3182f6] sm:inline">
+                {thumbOpen ? '접기' : '썸네일 만들기'}
+              </span>
+              <Icon
+                name="chevronDown"
+                className={`h-4 w-4 text-[#8b95a1] transition-transform ${thumbOpen ? 'rotate-180' : ''}`}
+              />
+            </span>
+          </button>
+          {thumbOpen && (
+            <div className="border-t border-[#e5e8eb]">
+              <ThumbnailMaker />
+            </div>
+          )}
+        </section>
+
         <section className="card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Seg options={VIEWS} value={view} onChange={setView} />

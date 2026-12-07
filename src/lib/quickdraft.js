@@ -152,7 +152,7 @@ function addInfoSections(lines, target, ctx) {
     infoParas.push([
       place?.hours ? `영업시간은 ${place.hours}이고, 방문 전에 한 번 확인하시면 좋아요.` : '영업시간은 방문 전에 확인해 주세요.',
       place?.holiday ? `휴무는 ${place.holiday}입니다.` : '휴무일은 방문 전에 한 번 확인하시면 좋아요.',
-      '늦은 시간에 방문할 때는 전화로 확인하는 편이 안전해요.',
+      '예약이 필요하면 전화로 미리 확인해 두시면 좋아요.',
     ])
   }
   if (place?.parking) {
@@ -355,7 +355,7 @@ export function buildQuickDraft(campaign) {
         firstLine
           ? polite(firstLine)
           : `사진과 함께 ${mainKeyword} 다녀온 이야기를 남겨 볼게요.`,
-        '방문한 날 떠오르는 장면부터 적어 볼게요.',
+        '오늘은 사진과 함께 천천히 보여 드릴게요.',
       ],
       []
     )
@@ -582,6 +582,16 @@ export function buildQuickDraft(campaign) {
             `#${shortLabel.replace(/\s+/g, '')}`,
           ])
         )
+          // 서로 겹치는 태그(짧은 태그가 긴 태그에 포함)는 짧은 것만 남긴다.
+          .filter((tag, i, arr) => {
+            const body = tag.slice(1)
+            return !arr.some(
+              (other, j) =>
+                j !== i &&
+                other.length > tag.length &&
+                other.slice(1).includes(body)
+            )
+          })
           .slice(0, 10)
           .join(' ')
 

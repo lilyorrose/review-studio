@@ -61,7 +61,7 @@ export function titleInfo(title) {
 // 문단 리듬 — 한 문단 3~10줄. 제목·목록·사진 자리·공정위 문구는 문단 줄 수에서 뺀다.
 const isSkippableLine = (line) =>
   /^\s*(#{2,3}\s|■\s|[-•*]\s|\[사진|\[지도|\[배너|\[동영상)/.test(line) ||
-  /(제공받아\s*작성|경제적\s*이해관계)/.test(line)
+  /(제공받|경제적\s*이해관계).{0,30}작성/.test(line)
 
 export function paragraphStats(body) {
   const blocks = String(body || '')

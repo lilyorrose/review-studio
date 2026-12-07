@@ -40,7 +40,7 @@ export default function QuickStart() {
   const [busy, setBusy] = useState(false)
   const [resultOpen, setResultOpen] = useState(true)
   const [aiBusy, setAiBusy] = useState(false)
-  const lastFetched = useRef('')
+  const lastFetched = useRef(campaign.placeInfo?.link || '')
 
   const blog = campaign.blog || {}
   const preset = blogPreset(blog.presetId)
@@ -86,7 +86,7 @@ export default function QuickStart() {
           business: next.business,
           conditions: next.conditions,
           industry: next.industry,
-          placeInfo: next.placeInfo,
+          placeInfo: { ...next.placeInfo, link },
           name: next.name,
           placeLink: link,
         }
@@ -122,7 +122,9 @@ export default function QuickStart() {
     try {
       // 1) 업체 링크가 있고 아직 안 읽었으면 먼저 읽는다.
       const link = String(campaign.placeLink || '').trim()
-      if (link && isPlaceLink(link) && lastFetched.current !== link) {
+      const alreadyFetched =
+        campaign.placeInfo && campaign.placeInfo.link && campaign.placeInfo.link === link
+      if (link && isPlaceLink(link) && !alreadyFetched && lastFetched.current !== link) {
         const place = await loadPlace(link)
         if (place) working = applyPlace(working, place)
       } else if (campaign.placeInfo && !String(campaign.business?.name || '').trim()) {

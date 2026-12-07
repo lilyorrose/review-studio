@@ -16,7 +16,7 @@ const clean = (v) => String(v || '').trim()
 const has = (v) => Boolean(clean(v))
 
 /** 서버가 준 응답을 그대로 돌려주고, 실패는 한국어 오류로 바꾼다. */
-export async function fetchCampaignInfo(link, { timeoutMs = 25000 } = {}) {
+export async function fetchCampaignInfo(link, { timeoutMs = 28000 } = {}) {
   const value = clean(link)
   if (!value) throw new Error('체험단 링크를 먼저 넣어 주세요.')
   const controller = new AbortController()

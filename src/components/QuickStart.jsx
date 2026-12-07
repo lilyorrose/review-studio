@@ -120,6 +120,8 @@ export default function QuickStart() {
   const [aiBusy, setAiBusy] = useState(false)
   const lastFetched = useRef(campaign.placeInfo?.link || '')
   const lastCampaignFetched = useRef(campaign.campaignInfo?.sourceUrl || '')
+  // 같은 링크를 두 번 부르지 않는다. (붙여넣기·블러·한 번에 글쓰기가 겹칠 때)
+  const campaignInflight = useRef(new Map())
 
   const blog = campaign.blog || {}
   const preset = blogPreset(blog.presetId)
@@ -200,6 +202,19 @@ export default function QuickStart() {
       showToast('체험단 링크를 먼저 넣어 주세요.')
       return null
     }
+    // 이미 같은 링크를 읽는 중이면 그 결과를 함께 기다린다.
+    const running = campaignInflight.current.get(link)
+    if (running) return running
+    const task = readCampaign(link)
+    campaignInflight.current.set(link, task)
+    try {
+      return await task
+    } finally {
+      campaignInflight.current.delete(link)
+    }
+  }
+
+  const readCampaign = async (link) => {
     setCampaignBusy(true)
     setCampaignError('')
     try {

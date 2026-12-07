@@ -12,9 +12,11 @@ import { copyPost } from '../lib/richcopy.js'
 export default function WriteBar({ campaign, compact = false }) {
   const { copy, showToast } = useApp()
   const [busy, setBusy] = useState(false)
+  const [blocked, setBlocked] = useState(false)
   const draft = campaign?.draft || {}
   const preset = blogPreset(campaign?.blog?.presetId)
   const mobile = isMobileDevice()
+  const url = blogWriteUrl(campaign?.blog, { mobile })
   const hasDraft = Boolean(String(draft.body || '').trim())
 
   const copyAndOpen = async () => {
@@ -22,7 +24,7 @@ export default function WriteBar({ campaign, compact = false }) {
       showToast('먼저 글을 만들어 주세요.')
       return
     }
-    const url = blogWriteUrl(campaign?.blog, { mobile })
+    const target = blogWriteUrl(campaign?.blog, { mobile })
     // PC는 팝업 차단을 피하려고 빈 탭을 먼저 열고, 복사가 끝난 뒤 이동시킨다.
     const preOpened = mobile ? null : window.open('', '_blank')
     setBusy(true)
@@ -44,15 +46,15 @@ export default function WriteBar({ campaign, compact = false }) {
         // 무시
       }
       preOpened.location.href = url
-    } else if (mobile) {
-      window.open(url, '_blank')
     } else {
-      window.open(url, '_blank', 'noopener')
+      const win = window.open(target, '_blank', 'noopener')
+      if (!win) setBlocked(true)
     }
   }
 
   const openOnly = () => {
-    window.open(blogWriteUrl(campaign?.blog, { mobile }), '_blank', 'noopener')
+    const win = window.open(url, '_blank', 'noopener')
+    if (!win) setBlocked(true)
   }
 
   return (
@@ -96,6 +98,19 @@ export default function WriteBar({ campaign, compact = false }) {
           {preset.label} · {mobile ? '모바일' : 'PC'} 글쓰기
         </span>
       </div>
+      {blocked && (
+        <p className="mt-1 text-[12.5px] leading-relaxed text-[#8f6623]">
+          브라우저가 새 창을 막았어요.{' '}
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline"
+          >
+            여기를 눌러 글쓰기 창을 열어 주세요.
+          </a>
+        </p>
+      )}
       <p className="mt-1 text-[12.5px] leading-relaxed text-[#5b7fae]/90">
         사진은 글쓰기 창에서 직접 골라 넣으면 돼요. 붙여넣은 뒤 임시저장해 두면 폰에서 이어 쓸 수 있어요.
       </p>

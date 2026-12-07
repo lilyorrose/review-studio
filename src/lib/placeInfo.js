@@ -65,6 +65,31 @@ export function placeToCampaign(place) {
   }
 }
 
+/**
+ * 플레이스에서 읽은 값으로 빈 칸만 채운다. 내가 적은 값은 그대로 둔다.
+ * 0단계 업체 링크·리뷰노트 확장 가져오기가 같은 규칙을 쓴다.
+ */
+export function applyPlace(campaign, place) {
+  const mapped = placeToCampaign(place)
+  if (!mapped) return campaign
+  const business = { ...campaign.business }
+  Object.entries(mapped.business).forEach(([key, value]) => {
+    if (value && !String(business[key] || '').trim()) business[key] = value
+  })
+  const conditions = { ...campaign.conditions }
+  if (!(conditions.keywords || []).length && mapped.keywords.length) {
+    conditions.keywords = mapped.keywords
+  }
+  return {
+    ...campaign,
+    business,
+    conditions,
+    industry: mapped.industry || campaign.industry,
+    placeInfo: mapped.placeInfo,
+    name: campaign.name === '새 캠페인' || !campaign.name ? mapped.name : campaign.name,
+  }
+}
+
 /** 링크 하나로 정보를 가져온다. 실패하면 이해할 수 있는 한국어 오류를 던진다. */
 export async function fetchPlaceInfo(link, { timeoutMs = 20000 } = {}) {
   const value = clean(link)

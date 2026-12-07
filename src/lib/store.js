@@ -98,6 +98,7 @@ export const newCampaign = (patch = {}) => ({
   placeInfo: null, // 플레이스에서 읽은 가게 정보 요약(메뉴·특징 등)
   campaignLink: '', // 체험단 캠페인 링크(리뷰노트·디너의여왕)
   campaignInfo: null, // 체험단 링크에서 읽은 조건 요약
+  importMeta: null, // 리뷰노트 확장으로 가져온 기록(언제·어느 캠페인)
   memo: '',
   tone: emptyTone(),
   outputScope: 'blog', // blog | bundle
@@ -208,6 +209,7 @@ export function normalizeState(parsed) {
       placeInfo: c.placeInfo || null,
       campaignLink: typeof c.campaignLink === 'string' ? c.campaignLink : '',
       campaignInfo: c.campaignInfo || null,
+      importMeta: c.importMeta || null,
       draft: { ...emptyDraft(), ...(c.draft || {}) },
       extras: { ...emptyExtras(), ...(c.extras || {}) },
       thumb: { ...emptyThumb(), ...(c.thumb || {}) },

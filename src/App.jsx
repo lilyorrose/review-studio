@@ -18,6 +18,8 @@ import {
 } from './lib/store.js'
 import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
+import { readImportToken, decodeImportToken, importPayloadToPatch, importSummaryText, readImportMessage } from './lib/importBridge.js'
+import { fetchPlaceInfo, isPlaceLink, applyPlace } from './lib/placeInfo.js'
 import { analyze, stripMarkers } from './lib/checks.js'
 import { copyText } from './lib/clipboard.js'
 import { industryLabel } from './lib/templates.js'
@@ -110,6 +112,91 @@ export default function App() {
       activeId: id,
     }))
   }, [])
+
+  /* ------------------------------------------------------------------ */
+  /* 리뷰노트 확장 → 0단계로 바로 가져오기                                */
+  /* ------------------------------------------------------------------ */
+  const hashHandled = useRef(false)
+
+  // 확장이 알려 준 플레이스 링크로 가게 정보까지 채운다. (실패해도 조건은 그대로)
+  const fillPlaceFor = useCallback(
+    async (campaignId, link) => {
+      try {
+        const place = await fetchPlaceInfo(link)
+        setState((prev) => ({
+          ...prev,
+          campaigns: prev.campaigns.map((c) => {
+            if (c.id !== campaignId) return c
+            const next = applyPlace(c, place)
+            return {
+              ...c,
+              business: next.business,
+              conditions: next.conditions,
+              industry: next.industry,
+              placeInfo: { ...next.placeInfo, link },
+              name: next.name,
+              placeLink: link,
+              savedAt: new Date().toISOString(),
+            }
+          }),
+        }))
+        showToast(`${place.name} 정보까지 채웠어요.`)
+      } catch (err) {
+        // 플레이스가 막혀도 나머지 조건은 그대로 쓴다. (조용히 넘어간다)
+      }
+    },
+    [showToast]
+  )
+
+  const runImport = useCallback(
+    (rawPayload) => {
+      const fresh = newCampaign({ mode: 'review' })
+      const patchObj = importPayloadToPatch(fresh, rawPayload)
+      if (!patchObj) {
+        showToast('가져온 내용을 읽지 못했어요. 리뷰노트에서 다시 눌러 주세요.', 'danger')
+        return
+      }
+      const created = {
+        ...fresh,
+        ...patchObj,
+        id: uid(),
+        mode: 'review',
+        createdAt: new Date().toISOString(),
+        savedAt: new Date().toISOString(),
+      }
+      setState((prev) => ({ ...prev, campaigns: [created, ...prev.campaigns], activeId: created.id }))
+      go('studio')
+      window.scrollTo({ top: 0 })
+      showToast(importSummaryText(patchObj))
+      // 주소에 남은 가져오기 토큰을 지운다. (새로고침해도 또 만들지 않게)
+      try {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/studio`)
+      } catch (err) {
+        /* 주소를 못 바꿔도 가져오기는 끝났다 */
+      }
+      const link = String(patchObj.placeLink || '').trim()
+      if (link && isPlaceLink(link)) fillPlaceFor(created.id, link)
+    },
+    [fillPlaceFor, go, showToast]
+  )
+
+  useEffect(() => {
+    if (!hashHandled.current) {
+      hashHandled.current = true
+      const token = readImportToken(window.location.hash)
+      if (token) {
+        const payload = decodeImportToken(token)
+        if (payload) runImport(payload)
+        else showToast('가져온 주소가 깨졌어요. 리뷰노트에서 다시 눌러 주세요.', 'danger')
+      }
+    }
+    const onMessage = (event) => {
+      const payload = readImportMessage(event)
+      if (payload) runImport(payload)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [runImport, showToast])
 
   const addCampaign = useCallback(
     (patchObj = {}) => {

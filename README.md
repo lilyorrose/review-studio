@@ -21,6 +21,7 @@
 ## 3박자 흐름 (가장 빠른 길)
 
 1. **안내문 붙여넣기** — 리뷰노트·디너의여왕 안내문을 통째로 붙이면 조건·매장 정보가 자동으로 채워집니다.
+   리뷰노트는 **크롬 확장**으로 캠페인 화면에서 버튼 한 번이면 0단계가 채워진 채로 열립니다. (아래 ‘리뷰노트 크롬 확장’)
 2. **🎤 마이크로 소감 말하기** — 오늘 어땠는지 말하듯 이야기합니다.
 3. **바로 밑에 완성 글 쫙!** — 마이크를 끄면 그 자리에서 글을 뽑아 아래에 펼쳐 보여 줍니다.
    `✨ 바로 글 뽑기` 버튼을 눌러도 됩니다. 화면 이동 없이 제목·본문·해시태그·사진 배치 팁까지 한 번에 나옵니다.
@@ -117,6 +118,20 @@
 검수 항목만 홍보용(공정위 항목 없음, 얼굴 모자이크·지도·해시태그 중심)으로 바뀌고,
 3단 썸네일은 지역 키워드(라벨)·상호(큰 글씨)·한 줄 후킹으로 자동 채워집니다.
 
+## 리뷰노트 크롬 확장 (1초 가져오기)
+
+리뷰노트 캠페인 화면 오른쪽 아래 **‘리뷰 스튜디오로 보내기 1초’** 버튼을 누르면
+키워드·제공 내역·미션·사진 장수·글자 수·마감일·플레이스 링크를 모아
+`#import=<base64url JSON>` 주소로 이 앱을 새 탭에 엽니다. 0단계는 안내문 파서를 자동으로 돌리고,
+플레이스 링크가 있으면 `/api/place-info` 까지 자동으로 부릅니다.
+
+- 받기: `/review-studio/downloads/reviewnote-helper-extension.zip` (압축 풀기 → `chrome://extensions` → 개발자 모드 → 압축해제된 확장 프로그램 로드)
+- 설치 안내: `public/downloads/reviewnote-helper-README.md`
+- 북마클릿(보조): `public/downloads/reviewnote-bookmarklet.html`
+- 확장 소스: `work/reviewnote-extension/` (`extract.js` 가 API·DOM·페이지 글 순서로 읽고, `content.js` 가 버튼을 띄웁니다)
+- 받는 쪽 코드: `src/lib/importBridge.js` (해시 디코딩·정리·안내문 조립·조건 병합), `src/App.jsx` 의 `runImport`
+- postMessage(`{type:'REVIEWSTUDIO_IMPORT', payload}`)도 받습니다. 리뷰노트·확장 출처만 허용합니다.
+
 ## 개인정보·저작권
 
 - 예시 캠페인은 기능 체험용 **가상의 업체**입니다. 실제 업체 정보가 아닙니다.
@@ -130,7 +145,7 @@
 npm install
 npm run dev     # http://localhost:5173/review-studio/
 npm run build   # dist/ 생성
-npm test        # 파서 + 프롬프트·내장 생성기·배너 검수 + 홍보 모드 자체 검사
+npm test        # 파서 + 프롬프트·내장 생성기·배너 검수 + 확장 가져오기 자체 검사
 
 # 하나만 돌릴 때
 node scripts/test-parse.mjs

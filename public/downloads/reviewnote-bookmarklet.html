@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리뷰노트 → 리뷰 스튜디오 북마클릿</title>
+<style>
+  body { font-family: Pretendard, -apple-system, system-ui, "Malgun Gothic", sans-serif; background:#f7f8fa; color:#191f28; margin:0; padding:28px 18px; line-height:1.65; }
+  .box { max-width: 620px; margin: 0 auto; background:#fff; border-radius:16px; padding:22px; box-shadow:0 6px 24px rgba(0,0,0,.06); }
+  h1 { font-size:19px; margin:0 0 6px; }
+  p { font-size:14.5px; color:#4e5968; margin:8px 0; }
+  ol { font-size:14.5px; color:#333d4b; padding-left:20px; }
+  .drag { display:inline-block; margin:14px 0; padding:12px 18px; border-radius:999px; background:#3182f6; color:#fff;
+    font-weight:700; text-decoration:none; box-shadow:0 6px 18px rgba(49,130,246,.3); }
+  code { background:#f2f4f6; padding:1px 5px; border-radius:5px; font-size:13px; }
+  .hint { font-size:13px; color:#8b95a1; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>리뷰노트 → 리뷰 스튜디오 (북마클릿)</h1>
+  <p>확장 프로그램을 설치하기 어려울 때 쓰는 보조 방법이에요. 아래 파란 버튼을 <b>북마크 바(즐겨찾기 줄)</b>로 끌어다 놓으면 끝나요.</p>
+  <a class="drag" href="javascript:(async () =&gt; { try { const id = (location.pathname.match(/\/campaigns\/(\d{2,})/) || [])[1] || &#x27;&#x27;; let c = null; if (id) { try { const r = await fetch(&#x27;/api/campaign?id=&#x27; + id, { credentials: &#x27;include&#x27;, headers: { accept: &#x27;application/json&#x27; } }); if (r.ok) c = await r.json(); } catch (e) {} } const clean = (v) =&gt; String(v == null ? &#x27;&#x27; : v).replace(/\r\n?/g, &#x27;\n&#x27;).trim(); const oneLine = (v) =&gt; clean(v).split(&#x27;\n&#x27;).map((s) =&gt; s.trim()).filter(Boolean).join(&#x27; / &#x27;); const kw = [c &amp;&amp; c.keyword1, c &amp;&amp; c.keyword2, c &amp;&amp; c.keyword3].map(clean).filter(Boolean); const place = clean(c &amp;&amp; c.storeInformation &amp;&amp; c.storeInformation.naverPlaceUrl); const product = clean(c &amp;&amp; c.url); const pageText = clean((document.querySelector(&#x27;main&#x27;) || document.body).innerText).slice(0, 2500); const payload = { v: 1, source: &#x27;reviewnote&#x27;, sourceLabel: &#x27;리뷰노트&#x27;, sourceUrl: location.href.split(&#x27;#&#x27;)[0], campaignId: id, title: clean(c &amp;&amp; c.title), businessName: clean(c &amp;&amp; c.user &amp;&amp; (c.user.companyName || c.user.name || c.user.nickname)), offer: oneLine(c &amp;&amp; c.offer), keywords: kw, hashtags: [], placeLink: place || (c &amp;&amp; c.paybackPlatform === &#x27;NAVER_PLACE&#x27; ? product : &#x27;&#x27;), productLink: product, address: [c &amp;&amp; c.address1, c &amp;&amp; c.address2].map(clean).filter(Boolean).join(&#x27; &#x27;), region: clean(c &amp;&amp; c.city), applyEnd: clean(c &amp;&amp; c.applyEndAt), deadline: clean(c &amp;&amp; c.reviewEndAt), missionText: clean(c &amp;&amp; c.information).slice(0, 4000), pageText: pageText, capturedAt: new Date().toISOString() }; const bytes = new TextEncoder().encode(JSON.stringify(payload)); let bin = &#x27;&#x27;; for (let i = 0; i &lt; bytes.length; i++) bin += String.fromCharCode(bytes[i]); const token = btoa(bin).replace(/\+/g, &#x27;-&#x27;).replace(/\//g, &#x27;_&#x27;).replace(/=+$/, &#x27;&#x27;); window.open(&#x27;https://lilyorrose.github.io/review-studio/#import=&#x27; + token, &#x27;_blank&#x27;); } catch (e) { alert(&#x27;리뷰노트 캠페인 상세 화면에서 다시 눌러 주세요.\n&#x27; + (e &amp;&amp; e.message ? e.message : e)); } })()">🧩 리뷰노트 → 스튜디오</a>
+  <ol>
+    <li>크롬에서 <code>Ctrl + Shift + B</code> 를 눌러 북마크 바를 보이게 합니다.</li>
+    <li>위 파란 버튼을 북마크 바에 끌어다 놓습니다.</li>
+    <li>리뷰노트 캠페인 상세 화면에서 북마크 바의 그 버튼을 누릅니다.</li>
+  </ol>
+  <p class="hint">북마클릿은 리뷰노트 화면 안에서 실행되므로, 리뷰노트가 스크립트를 막는 정책을 켜면 동작하지 않을 수 있어요. 그때는 확장 프로그램을 쓰시면 됩니다.</p>
+</div>
+</body>
+</html>

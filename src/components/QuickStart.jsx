@@ -4,7 +4,7 @@ import { useGeneration } from '../lib/generation.js'
 import { Icon } from '../ui.jsx'
 import { BLOG_PRESETS, blogPreset } from '../lib/blogTone.js'
 import { LENGTH_PRESETS } from '../lib/length.js'
-import { fetchPlaceInfo, isPlaceLink, placeToCampaign, placeSummaryLines } from '../lib/placeInfo.js'
+import { fetchPlaceInfo, isPlaceLink, placeToCampaign, placeSummaryLines, applyPlace } from '../lib/placeInfo.js'
 import {
   fetchCampaignInfo,
   isCampaignLink,
@@ -13,37 +13,76 @@ import {
   markNoticeParsed,
 } from '../lib/campaignInfo.js'
 import { parseNotice } from '../lib/parse.js'
+import { EXTENSION_ZIP_URL, EXTENSION_ZIP_NAME } from '../lib/importBridge.js'
 import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { buildQuickDraft } from '../lib/quickdraft.js'
 import { countChars, titleInfo, countHeadings, paragraphStats } from '../lib/checks.js'
 import WriteBar from './WriteBar.jsx'
 
 // 플레이스에서 읽은 값으로 빈 칸만 채운다. 내가 적은 값은 그대로 둔다.
-export function applyPlace(campaign, place) {
-  const mapped = placeToCampaign(place)
-  if (!mapped) return campaign
-  const business = { ...campaign.business }
-  Object.entries(mapped.business).forEach(([key, value]) => {
-    if (value && !String(business[key] || '').trim()) business[key] = value
-  })
-  const conditions = { ...campaign.conditions }
-  if (!(conditions.keywords || []).length && mapped.keywords.length) {
-    conditions.keywords = mapped.keywords
-  }
-  return {
-    ...campaign,
-    business,
-    conditions,
-    industry: mapped.industry || campaign.industry,
-    placeInfo: mapped.placeInfo,
-    name: campaign.name === '새 캠페인' || !campaign.name ? mapped.name : campaign.name,
-  }
+export { applyPlace }
+
+/** 리뷰노트 크롬 확장 안내 — ZIP 받기 + 설치 3단계 */
+function ReviewNoteHelper() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2 rounded-xl border border-[#e3e8ef] bg-[#fbfcfd] px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="chip bg-[#e8f3ff] text-[#1b64da]">크롬 확장</span>
+        <p className="text-[14.5px] font-bold text-[#333d4b]">리뷰노트에서 한 번에 가져오기</p>
+      </div>
+      <p className="mt-1 text-[13.5px] leading-relaxed text-[#4e5968]">
+        PC 크롬에 한 번만 붙여 두면, 리뷰노트 캠페인 화면 오른쪽 아래{' '}
+        <b className="text-[#1f6b45]">‘리뷰 스튜디오로 보내기’</b> 버튼 하나로 이 화면이 열리면서 키워드·제공
+        내역·사진 장수·글자 수·마감일·플레이스 링크가 채워져 있어요.
+      </p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <a
+          className="btn btn-soft btn-sm"
+          href={EXTENSION_ZIP_URL}
+          download={EXTENSION_ZIP_NAME}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="download" className="h-3.5 w-3.5" />
+          확장 프로그램 받기 (ZIP)
+        </a>
+        <button
+          type="button"
+          className="btn btn-line btn-xs"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
+          설치 3단계 {open ? '접기' : '보기'}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-1.5 rounded-lg bg-white px-2.5 py-2">
+          <ol className="list-decimal space-y-0.5 pl-4 text-[13.5px] leading-relaxed text-[#4e5968]">
+            <li>내려받은 ZIP 파일의 압축을 먼저 풀어 둡니다.</li>
+            <li>
+              크롬 주소창에 <code className="rounded bg-[#f2f4f6] px-1">chrome://extensions</code> 를 치고,
+              오른쪽 위 <b>개발자 모드</b>를 켭니다.
+            </li>
+            <li>
+              <b>압축해제된 확장 프로그램을 로드합니다</b>를 누르고 방금 풀어 둔 폴더를 고릅니다.
+            </li>
+          </ol>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[#6b7684]">
+            리뷰노트 캠페인 화면을 새로고침하면 오른쪽 아래에 초록 버튼이 생겨요. 버튼을 누르면 이 화면이
+            새 탭으로 열립니다. (PC 크롬 전용)
+          </p>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** 체험단 링크에서 읽은 조건 카드 — 초록(다 읽음) / 파랑(안내문 필요) */
 function CampaignSummary({ info }) {
   const rows = campaignSummaryRows(info)
   const ok = !info.needsPaste
+  const [missionOpen, setMissionOpen] = useState(false)
   return (
     <div
       className={`mt-2 rounded-xl border px-3 py-2.5 ${
@@ -69,6 +108,9 @@ function CampaignSummary({ info }) {
         </span>
         {info.fromNotice && (
           <span className="chip bg-[#eaf5ee] text-[#1f6b45]">안내문에서 읽음</span>
+        )}
+        {info.imported && (
+          <span className="chip bg-[#eaf5ee] text-[#1f6b45]">리뷰노트에서 가져옴</span>
         )}
         {info.title && info.title !== info.businessName && (
           <span className="text-[12.5px] text-[#6b7684]">{info.title}</span>
@@ -99,6 +141,34 @@ function CampaignSummary({ info }) {
               {k}
             </span>
           ))}
+        </div>
+      )}
+
+      {(info.missionText || info.sourceUrl) && (
+        <div className="mt-1">
+          {info.missionText && (
+            <button
+              type="button"
+              className="text-[13px] font-semibold text-[#2b6fd6]"
+              onClick={() => setMissionOpen((v) => !v)}
+              aria-expanded={missionOpen}
+            >
+              {missionOpen ? '미션 접기' : '리뷰노트 미션 보기'}
+            </button>
+          )}
+          <a
+            className="ml-2 text-[13px] font-semibold text-[#2b6fd6] underline"
+            href={info.sourceUrl || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            캠페인 열기
+          </a>
+          {missionOpen && (
+            <p className="mt-1 max-h-[180px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-white px-2.5 py-2 text-[13px] leading-relaxed text-[#4e5968]">
+              {info.missionText}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -641,9 +711,11 @@ export default function QuickStart() {
           {!info && !campaignError && !pasteOpen && (
             <p className="hint mt-1.5">
               디너의여왕은 링크만으로 키워드·사진 장수·글자 수까지 채워지고, 리뷰노트는 상세가 로그인해야
-              열려서 안내문을 붙여넣으면 채워져요.
+              열려서 안내문을 붙여넣거나 아래 크롬 확장으로 한 번에 가져오면 채워져요.
             </p>
           )}
+
+          <ReviewNoteHelper />
         </div>
 
         {/* 4. 키워드 + 먹은 메뉴 */}

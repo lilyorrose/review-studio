@@ -448,6 +448,19 @@ export default function Step1() {
               onChange={(e) => setCond('cautions', e.target.value)}
             />
           </Field>
+
+          <Field
+            label="사장님 요청 사항"
+            hint="강조해 달라는 점·꼭 언급할 내용. 글에 따로 적지 않고 본문 흐름에 자연스럽게 녹여요."
+            className="mt-3"
+          >
+            <input
+              className="input"
+              value={cond.ownerRequests || ''}
+              placeholder="예: 국내산 재료 사용 강조 · 단체석 있다는 점 언급"
+              onChange={(e) => setCond('ownerRequests', e.target.value)}
+            />
+          </Field>
         </section>
 
         <section className="card p-4">

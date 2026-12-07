@@ -36,6 +36,7 @@ export const emptyConditions = () => ({
   place: '',
   visitWindow: '',
   visitTime: '', // 체험단 방문 가능 요일·시간 (고객용 영업시간과 별개)
+  ownerRequests: '', // 사장님·업체 요청 사항 (본문에 자연스럽게 녹일 것)
   cautions: '',
 })
 

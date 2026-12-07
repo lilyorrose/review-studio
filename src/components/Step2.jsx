@@ -373,13 +373,14 @@ export default function Step2() {
             <span className="hint">표시가 없으면 전체를 본문으로 담아요.</span>
           </div>
 
-          {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread || extras.tips || extras.postCheck) && (
+          {Boolean(extras.receipt || extras.clip || extras.caption || extras.thread || extras.tips || extras.postCheck || extras.checkList) && (
             <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] p-3">
               <p className="text-[14px] font-semibold text-[#4e5968]">부가 산출물</p>
               <div className="mt-2 space-y-2">
                 {[
                   ['사진 배치 팁', extras.tips, 'tips'],
                   ['게시 전 확인', extras.postCheck, 'postCheck'],
+                  ['확인 필요 목록', extras.checkList, 'checkList'],
                   ['영수증 리뷰', extras.receipt, 'receipt'],
                   ['클립 자막', extras.clip, 'clip'],
                   ['인스타 캡션', extras.caption, 'caption'],

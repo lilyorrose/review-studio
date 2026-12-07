@@ -236,6 +236,20 @@ export default function ReviewRail({ campaign, analysis }) {
             <span className="mt-0.5 block">한 번 더 자연스럽게 넣으면 검색에 유리해요.</span>
           </div>
         )}
+        {(analysis.keywordSpread || []).some((k) => k.clustered || (k.total > 0 && !k.intro)) && (
+          <div className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
+            <b className="font-semibold">키워드 분산</b>
+            {(analysis.keywordSpread || [])
+              .filter((k) => k.clustered || (k.total > 0 && !k.intro))
+              .map((k) => (
+                <span key={k.kw} className="mt-0.5 block">
+                  “{k.kw}” {k.clustered ? '한 구간에 몰려 있어요' : '도입부에 없어요'} · 도입 {k.intro ? 'O' : 'X'} / 중간{' '}
+                  {k.middle ? 'O' : 'X'} / 마무리 {k.end ? 'O' : 'X'}
+                </span>
+              ))}
+            <span className="mt-0.5 block">도입·소제목·마무리에 한 번씩 나눠 넣으면 자연스러워요.</span>
+          </div>
+        )}
         {analysis.keywordOveruse && (
           <div className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
             <b className="font-semibold">
@@ -247,6 +261,97 @@ export default function ReviewRail({ campaign, analysis }) {
           </div>
         )}
       </RailCard>
+
+      {!promo && (
+        <RailCard title="미션 자리표시">
+          <ul className="space-y-1.5">
+            {[
+              {
+                label: '사진 자리',
+                ok: cond.photoMin ? analysis.counts.photos >= cond.photoMin : analysis.counts.photos > 0,
+                value: cond.photoMin ? `${analysis.counts.photos} / ${cond.photoMin}장` : `${analysis.counts.photos}곳`,
+              },
+              cond.needMap !== false && { label: '[지도] 자리', ok: analysis.checklist.find((i) => i.id === 'map')?.auto === true, value: '' },
+              cond.needVideo !== false && { label: '[동영상] 자리', ok: Boolean(analysis.hasVideo), value: '' },
+              cond.needFairTrade !== false && {
+                label: '공정위 문구',
+                ok: analysis.checklist.find((i) => i.id === 'fair_trade')?.auto === true,
+                value: '',
+              },
+            ]
+              .filter(Boolean)
+              .map((row) => (
+                <li key={row.label} className="flex items-center gap-2">
+                  <span
+                    className={`flex h-4 w-4 flex-none items-center justify-center rounded-full ${
+                      row.ok ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'
+                    }`}
+                  >
+                    <Icon name={row.ok ? 'check' : 'x'} className="h-2.5 w-2.5" strokeWidth={2.6} />
+                  </span>
+                  <span className="flex-1 text-[13.5px] text-[#333d4b]">{row.label}</span>
+                  <span className={`text-[13.5px] font-semibold tabular-nums ${row.ok ? 'text-[#2f855a]' : 'text-[#b9473f]'}`}>
+                    {row.value || (row.ok ? '있음' : '없음')}
+                  </span>
+                </li>
+              ))}
+          </ul>
+          <p className="hint mt-2">조건이 '필요 없음'으로 정해진 항목은 빼고 보여 드려요.</p>
+        </RailCard>
+      )}
+
+      {!promo && (analysis.ownerRequestHits || []).length > 0 && (
+        <RailCard
+          title="사장님 요청 반영"
+          right={
+            <Badge tone={analysis.ownerRequestHits.every((h) => h.ok) ? 'ok' : 'warn'}>
+              {analysis.ownerRequestHits.filter((h) => h.ok).length}/{analysis.ownerRequestHits.length}
+            </Badge>
+          }
+        >
+          <ul className="space-y-1.5">
+            {analysis.ownerRequestHits.map((h) => (
+              <li key={h.text} className={`rounded-lg px-2.5 py-2 text-[13.5px] leading-relaxed ${h.ok ? 'bg-[#f1f7f3] text-[#2f6b47]' : 'bg-[#fdf9ef] text-[#8f6623]'}`}>
+                <b className="font-semibold">{h.ok ? '반영됨' : '아직 안 보여요'}</b> · {h.text}
+                {!h.ok && h.missing.length > 0 && (
+                  <span className="mt-0.5 block text-[13px] opacity-80">본문에 없는 말: {h.missing.join(', ')}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="hint mt-2">따로 나열하기보다 본문 흐름 속에 자연스럽게 녹이는 게 좋아요.</p>
+        </RailCard>
+      )}
+
+      {!promo && (analysis.experienceFlags || []).length > 0 && (
+        <RailCard title="허위 경험 가능성" right={<Badge tone="warn">{analysis.experienceFlags.length}문장</Badge>}>
+          <ul className="space-y-1.5">
+            {analysis.experienceFlags.map((f, i) => (
+              <li key={`${f.line}-${i}`} className="rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-relaxed text-[#8f6623]">
+                <span className="block break-words">“{f.line}”</span>
+                <span className="mt-0.5 block opacity-80">메모에 없는 표현: {f.terms.join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint mt-2">
+            맛·향·식감·직원 응대·대기·만족도는 방문 메모에 있을 때만 써요. 실제로 겪은 일이면 메모에 한 줄 더하고, 아니면 지우거나 확인된 정보로 바꿔 주세요.
+          </p>
+        </RailCard>
+      )}
+
+      {(analysis.volatileInfo || []).length > 0 && (
+        <RailCard title="발행 직전 다시 볼 정보" right={<Badge tone="gray">{analysis.volatileInfo.length}줄</Badge>}>
+          <ul className="space-y-1">
+            {analysis.volatileInfo.map((v, i) => (
+              <li key={`${v.line}-${i}`} className="text-[13px] leading-relaxed text-[#4e5968]">
+                <span className="mr-1.5 rounded bg-[#f2f4f6] px-1.5 py-0.5 text-[12px] font-semibold text-[#6b7684]">{v.kind}</span>
+                {v.line}
+              </li>
+            ))}
+          </ul>
+          <p className="hint mt-2">영업시간·휴무·가격은 시간이 지나면 바뀔 수 있어요. 플레이스에서 한 번 더 확인하고 발행하세요.</p>
+        </RailCard>
+      )}
 
       <RailCard
         title="금지어 · AI 표현"

@@ -408,6 +408,7 @@ export default function App() {
         tone: campaign?.tone,
         business: campaign?.business,
         mode: campaignMode(campaign),
+        memo: campaign?.memo,
       }),
     [campaign, state.settings]
   )

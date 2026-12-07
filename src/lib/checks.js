@@ -118,8 +118,11 @@ export const CHECKLIST = [
   { id: 'video', label: '동영상 또는 GIF 첨부' },
   { id: 'map', label: '네이버 지도 첨부 · 위치 추가는 모바일 앱에서만' },
   { id: 'banner', label: '배너 삽입 — 코드복사 주소를 링크로 (사진·글자 링크 X)' },
-  { id: 'mosaic', label: '사람 얼굴 모자이크' },
+  { id: 'mosaic', label: '손님 얼굴이 나온 사진은 모자이크' },
   { id: 'hashtags', label: '필수 해시태그 삽입' },
+  { id: 'owner_req', label: '사장님 요청 사항 본문에 반영' },
+  { id: 'tip_amount', label: '주차비 등 방문 팁은 실제 금액으로' },
+  { id: 'confirm_left', label: '[확인 필요]·(확인) 표시 모두 정리' },
   { id: 'public', label: '전체 공개 · 6개월 유지' },
 ]
 
@@ -337,7 +340,110 @@ export function findBannerIssues({ body, conditions }) {
   return issues
 }
 
-export function analyze({ draft, conditions, checklist, settings, tone, business, mode }) {
+/* ------------------------------------------------------------------
+ * 체험단 노하우 검수 — 키워드 분산 · 사장님 요청 · 허위 경험 · 바뀔 수 있는 정보
+ * ------------------------------------------------------------------ */
+
+const isBodyTextLine = (line) =>
+  line.trim() && !/^\s*(\[(사진|지도|배너|동영상|영상|GIF)|#[^#\s])/i.test(line)
+
+// 필수 키워드가 본문 앞·중간·뒤 중 어디에 나오는지 — 한 구간에만 몰려 있으면 분산을 권한다.
+export function keywordSpread(body, keywords) {
+  const lines = String(body || '').split('\n')
+  const n = lines.length
+  if (!n || !(keywords || []).length) return []
+  const thirds = [lines.slice(0, Math.ceil(n / 3)), lines.slice(Math.ceil(n / 3), Math.ceil((2 * n) / 3)), lines.slice(Math.ceil((2 * n) / 3))]
+  const headings = lines.filter((l) => /^\s*(#{2,3}\s+|■\s+)/.test(l)).join('\n')
+  return keywords.map((kw) => {
+    const parts = thirds.map((t) => countOccurrences(t.join('\n'), kw) > 0)
+    const total = countOccurrences(body, kw)
+    return {
+      kw,
+      total,
+      intro: parts[0],
+      middle: parts[1],
+      end: parts[2],
+      inHeading: countOccurrences(headings, kw) > 0,
+      clustered: total >= 2 && parts.filter(Boolean).length < 2,
+    }
+  })
+}
+
+const REQUEST_STOP = /^(강조|언급|부탁|요청|사항|내용|포인트|해주세요|해\s*주세요|주세요|꼭|필수|본문|블로그|포스팅|리뷰|작성|해주시면|부분|관련)$/
+const stripJosa = (w) => w.replace(/(으로|에서|에게|까지|부터|이라는|라는|이랑|하고|이고|이며|입니다|해요|이에요|예요|은|는|이|가|을|를|와|과|도|의|에|로|만)$/, '')
+
+// 사장님 요청 사항이 본문에 녹아 있는지 — 요청 문장의 핵심 단어가 절반 이상 나오면 반영으로 본다.
+export function ownerRequestHits(body, ownerRequests) {
+  const text = String(body || '')
+  return String(ownerRequests || '')
+    .split(/\s*(?:\/|\n|·|;)\s*/)
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((req) => {
+      const words = Array.from(
+        new Set(
+          req
+            .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+            .split(/\s+/)
+            .map(stripJosa)
+            .filter((w) => w.length >= 2 && !REQUEST_STOP.test(w))
+        )
+      )
+      const found = words.filter((w) => text.includes(w))
+      const missing = words.filter((w) => !text.includes(w))
+      const ok = words.length === 0 ? true : found.length >= Math.ceil(words.length / 2)
+      return { text: req, ok, found, missing }
+    })
+}
+
+// 메모에 없는데 직접 겪은 것처럼 쓴 문장 (맛·향·식감·직원 응대·대기·만족도)
+const EXPERIENCE_TERMS = [
+  '맛있', '맛이', '달콤', '달달', '고소', '쫄깃', '바삭', '촉촉', '부드럽', '부드러', '담백', '짭짤', '매콤', '얼큰',
+  '감칠맛', '식감', '향이', '향긋', '진하', '시원', '친절', '응대', '설명해 주', '설명해주', '챙겨 주', '챙겨주',
+  '웨이팅', '기다렸', '대기', '만족스러', '만족했', '재방문', '또 오고', '또 가고', '단골',
+]
+
+export function experienceFlags(body, memo) {
+  const memoText = String(memo || '')
+  const out = []
+  String(body || '')
+    .split('\n')
+    .filter(isBodyTextLine)
+    .forEach((raw) => {
+      const line = raw.trim()
+      if (/\(확인\)|\[확인 필요\]/.test(line)) return // 이미 표시된 문장은 사용자가 확인할 것
+      if (/(후기에서는|소개돼|소개되어|알려져|라고 해요|다고 해요|안내돼|안내되어)/.test(line)) return // 출처를 밝힌 문장
+      const terms = EXPERIENCE_TERMS.filter((t) => line.includes(t) && !memoText.includes(t))
+      if (terms.length) out.push({ line: line.slice(0, 90), terms })
+    })
+  return out.slice(0, 8)
+}
+
+// 시간이 지나면 바뀔 수 있는 정보 — 영업시간·휴무·가격. 발행 직전 한 번 더 확인하도록 모아 보여 준다.
+const VOLATILE_RE = /(영업\s*시간|운영\s*시간|브레이크\s*타임|라스트\s*오더|휴무|쉬는\s*날|⏰|📅|가격|요금|[0-9][0-9,]*\s*원)/
+export function volatileInfo(body) {
+  return String(body || '')
+    .split('\n')
+    .filter(isBodyTextLine)
+    .map((l) => l.trim())
+    .filter((l) => VOLATILE_RE.test(l))
+    .map((l) => ({
+      line: l.slice(0, 90),
+      kind: /(가격|요금|[0-9]\s*원)/.test(l) ? '가격' : /(휴무|쉬는|📅)/.test(l) ? '휴무' : '영업시간',
+    }))
+    .slice(0, 10)
+}
+
+// 주차비 같은 방문 팁이 '유료예요'처럼 금액 없이 쓰였는지 — 금액(원)·무료가 같이 있으면 통과
+export function tipAmountCheck(body) {
+  const lines = String(body || '')
+    .split('\n')
+    .filter((l) => /(주차\s*(비|요금|료)|유료\s*주차|주차.*유료|입장료|이용료|콜키지)/.test(l))
+  if (!lines.length) return null
+  return lines.every((l) => /([0-9][0-9,]*\s*원|무료|\[확인 필요\])/.test(l))
+}
+
+export function analyze({ draft, conditions, checklist, settings, tone, business, mode, memo }) {
   const promo = mode === 'promo'
   const body = draft?.body || ''
   const title = draft?.title || ''
@@ -347,6 +453,9 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const tags = countHashtags(body, hashtags)
   const hasMap = /^\s*\[지도/m.test(body) || /(네이버\s*지도)/.test(body)
   const hasFairTrade = /(제공받아\s*작성|제공\s*받아\s*작성|경제적\s*이해관계|공정위)/.test(body)
+  const hasVideo = /^\s*\[(동영상|영상|GIF|움짤)/im.test(body)
+  const confirmLeft = (body.match(/\[확인 필요\]|\(확인\)/g) || []).length
+  const ownerHits = promo ? [] : ownerRequestHits(body, conditions?.ownerRequests)
   const titleCheck = titleInfo(title)
   const paragraphs = paragraphStats(body)
   const rhythm = photoRhythm(body)
@@ -389,6 +498,10 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
       /근접|클로즈업|음식|음료|디저트|케이크|제품|교재|학습지|작업|시술/.test(p.desc)
     ),
     map: hasMap,
+    video: conditions?.needVideo === false ? null : hasVideo,
+    owner_req: ownerHits.length ? ownerHits.every((h) => h.ok) : null,
+    tip_amount: tipAmountCheck(body),
+    confirm_left: body.trim() ? confirmLeft === 0 : null,
     // 홍보 모드는 필수 해시태그가 없어도 글에 태그가 있으면 통과로 본다.
     hashtags: promo
       ? tags.length > 0
@@ -424,12 +537,19 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     timeIssues,
     bannerIssues,
     keywordWeak: keywordWeak(keywordHits),
+    keywordSpread: keywordSpread(body, conditions?.keywords || []),
+    ownerRequestHits: ownerHits,
+    experienceFlags: promo ? [] : experienceFlags(body, memo),
+    volatileInfo: volatileInfo(body),
+    confirmLeft,
+    hasVideo,
     photos,
     tags,
     counts: {
       headings: countHeadings(body),
       paragraphs: countParagraphs(body),
       photos: photos.length,
+      photoMin: conditions?.photoMin || null,
       hashtags: tags.length,
     },
     checklist: items,

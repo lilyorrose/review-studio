@@ -18,6 +18,7 @@ const FIELDS = [
   ['place', '방문 주소'],
   ['visitWindow', '체험 기간'],
   ['visitTime', '체험 가능 시간'],
+  ['ownerRequests', '사장님 요청 사항'],
   ['address', '주소'],
   ['phone', '전화번호'],
   ['hours', '영업시간'],
@@ -147,6 +148,32 @@ function splitList(value) {
     .split(/[,，、·\/|\n]/)
     .map((s) => tidy(s).replace(/^["'“”‘’]|["'“”‘’]$/g, ''))
     .filter((s) => s && s.length <= 30 && !/^#/.test(s))
+}
+
+// 사장님·업체 요청 사항 — 본문에 자연스럽게 녹여야 하는 문장들(강조 포인트·꼭 언급할 것).
+const OWNER_REQ_LABEL =
+  /(사장님\s*(?:요청|당부|부탁)(?:\s*사항)?|업체\s*(?:요청|당부)(?:\s*사항)?|요청\s*사항|요청사항|강조\s*(?:사항|포인트|해\s*주세요|부탁)|어필\s*포인트|홍보\s*포인트|꼭\s*(?:언급|넣어|포함)[^\s:：]*|필수\s*(?:언급|포함\s*내용|내용))\s*[:：]?/
+const OWNER_REQ_STOP =
+  /^(■|□|▶|▷|★|담당자|문의|해시태그|필수\s*키워드|키워드|제공|체험\s*(?:기간|가능)|리뷰\s*마감|마감|주의|유의|사진\s*\d|공정위|지도|동영상)/
+
+function extractOwnerRequests(lines) {
+  const out = []
+  lines.forEach((line, i) => {
+    const m = line.match(OWNER_REQ_LABEL)
+    if (!m) return
+    const inline = tidy(line.slice(m.index + m[0].length))
+    if (inline && inline.length > 1) {
+      out.push(inline)
+      return
+    }
+    for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
+      const next = lines[j]
+      if (OWNER_REQ_STOP.test(next) || /[:：]$/.test(next) || OWNER_REQ_LABEL.test(next)) break
+      const cleaned = tidy(next.replace(/^[0-9①-⑳]+[.)]?\s*/, ''))
+      if (cleaned) out.push(cleaned)
+    }
+  })
+  return dedupe(out.map((s) => s.slice(0, 120))).slice(0, 6)
 }
 
 /* ------------------------------------------------------------------
@@ -600,6 +627,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
   const parking = extractParking(lines)
   const visitTime = extractVisitTime(lines)
   const menus = extractMenus(lines).join(' · ')
+  const ownerRequests = extractOwnerRequests(lines).join(' / ')
 
   Object.assign(conditions, {
     keywords,
@@ -618,6 +646,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     place,
     visitWindow,
     visitTime,
+    ownerRequests,
     cautions: dedupe(cautionLines).slice(0, 6).join(' / '),
   })
 
@@ -639,6 +668,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
     place,
     visitWindow,
     visitTime,
+    ownerRequests,
     address,
     phone,
     hours,

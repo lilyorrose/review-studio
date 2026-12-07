@@ -269,6 +269,38 @@ check('나누기: 부가 산출물', () => {
   assert.equal(r.clip, '1. 자막')
 })
 
+check('사장님 요청 사항을 따로 뽑는다 (줄 안 / 다음 줄)', () => {
+  const inline = parseNotice(
+    ['[리뷰노트] 바다칼국수 체험단', '필수 키워드: 포항 칼국수', '사장님 요청사항: 국내산 바지락만 쓴다는 점 강조해 주세요', '사진 15장 이상'].join('\n'),
+    2026
+  )
+  assert.equal(inline.conditions.ownerRequests, '국내산 바지락만 쓴다는 점 강조해 주세요')
+  assert.ok(inline.fields.find((f) => f.key === 'ownerRequests').ok)
+
+  const nextLines = parseNotice(
+    ['[디너의여왕] 바다칼국수', '업체 요청 사항', '1. 단체석 있다는 점 언급', '2. 아이 의자 구비', '■ 제공 내역', '칼국수 2인'].join('\n'),
+    2026
+  )
+  assert.equal(nextLines.conditions.ownerRequests, '단체석 있다는 점 언급 / 아이 의자 구비')
+
+  const none = parseNotice('[리뷰노트] 바다칼국수 체험단\n필수 키워드: 포항 칼국수', 2026)
+  assert.equal(none.conditions.ownerRequests, '')
+})
+
+check('splitDraft: [제목 후보] · [확인 필요 목록] 칸을 나눈다', () => {
+  const r = splitDraft(
+    '[제목 후보]\n1. 포항 칼국수 바다칼국수 후기\n2. 포항 칼국수 맛집 바다칼국수\n3. 바다칼국수 포항 점심\n\n[제목]\n포항 칼국수 맛집 바다칼국수\n\n[본문]\n본문입니다\n주차 : [확인 필요]\n\n[확인 필요 목록]\n- 주차 가능 여부'
+  )
+  assert.equal(r.title, '포항 칼국수 맛집 바다칼국수')
+  assert.equal(r.titleCandidates.length, 3)
+  assert.equal(r.titleCandidates[0], '포항 칼국수 맛집 바다칼국수')
+  assert.match(r.body, /주차 : \[확인 필요\]/)
+  assert.equal(r.checkList, '- 주차 가능 여부')
+  // [제목]이 없으면 첫 후보를 제목으로
+  const r2 = splitDraft('[제목 후보]\n1. 첫 후보\n2. 둘째 후보\n[본문]\n본문')
+  assert.equal(r2.title, '첫 후보')
+})
+
 /* ------------------------------------------------------------------ */
 console.log(results.join('\n'))
 console.log(`\n${pass}개 통과${process.exitCode ? ' · 실패 있음' : ''}`)

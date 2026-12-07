@@ -69,7 +69,7 @@ export function buildPrompt({ campaign, settings, voice }) {
       `1. 근거 순서는 캠페인 안내문 → 내 방문 메모 → 내가 쓴 지난 글 → 일반 상식이다. 이 순서 밖의 내용은 사실처럼 쓰지 않는다.`,
       `2. 확인되지 않은 가격·영업시간·주차·주소·전화번호·메뉴 이름은 절대 지어내지 말고 [확인 필요]로 표시한다. 숫자를 그럴듯하게 채우지 않는다.`,
       noMemo
-        ? `3. 방문은 실제로 했지만 메모는 아직 없다. 구체적인 경험 문장은 아래 '후기 모드' 규칙대로 쓰고, 근거 없는 구체 사실에는 문장 끝에 ' (확인)'을 붙인다.`
+        ? `3. 방문은 실제로 했지만 메모는 아직 없다. 맛·향·식감·직원 응대·대기 시간·만족도 같은 경험은 지어내지 말고, 안내문·메뉴·가격·시설에서 확인된 사실로 글을 채운다. 경험이 꼭 필요한 핵심 문장인데 근거가 없을 때만 문장 끝에 ' (확인)'을 붙인다.`
         : `3. 내가 겪지 않은 일을 만들지 않는다. 메모에 없는 감동·에피소드는 쓰지 않는다.`,
       `4. 결과물은 '초안'이다. AI 리뷰 금지 캠페인이므로, 내가 말투를 다듬고 직접 찍은 사진으로 올린다는 전제로 쓴다.`,
       `5. 필수 해시태그는 한 글자도 바꾸지 않고 그대로 쓴다.`,
@@ -106,6 +106,9 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 공정위 제공 문구: ${yn(cond.needFairTrade)}`,
       `- 영수증 리뷰: ${yn(cond.needReceipt)}`,
       `- 필수 해시태그: ${hashtagLine}`,
+      `- 사장님 요청 사항(따로 나열하지 말고 본문 흐름에 자연스럽게 녹일 것): ${
+        cond.ownerRequests ? cond.ownerRequests : '안내문에 없음'
+      }`,
       `- 주의사항: ${
         cond.aiBanned && !/AI/i.test(String(cond.cautions || '')) ? 'AI 리뷰 금지(비용 청구) · ' : ''
       }${line(cond.cautions)}`,
@@ -128,6 +131,19 @@ export function buildPrompt({ campaign, settings, voice }) {
 
   if (bannerNeeded) parts.push(BANNER_RULE)
 
+  parts.push(
+    [
+      `## 자료가 적을 때 글쓰는 법 (메모가 짧거나 사진이 없어도)`,
+      `- 나에게 자료를 더 달라고 묻지 말고, 지금 있는 자료로 바로 완성본을 쓴다.`,
+      `- 분량은 안내문·제공 내역·메뉴·가격·시설·이용 방법·위치·주차·예약처럼 확인된 정보를 독자가 이해하기 쉽게 풀어서 채운다. 메뉴·가격은 나열하지 말고 구성과 고르는 팁으로 정리한다.`,
+      `- 업체 소개(방문 전 참고 정보)와 실제 방문 후기를 문단으로 구분한다. 소개문이 글 대부분을 차지하지 않게, 짧은 소감이라도 글의 중심 경험으로 삼는다.`,
+      `- 짧은 소감은 방문 상황·이용 편의·공간 특징 같은 확인 가능한 맥락으로 넓혀 쓰고, 맛·향·식감·직원 응대·대기 시간·만족도는 메모에 없으면 쓰지 않는다.`,
+      `- 사진이 없으면 사진을 찍은 것처럼 묘사하지 않는다. 사진 자리는 [사진] 설명으로만 남긴다.`,
+      `- 글자 수를 채우려고 같은 말을 반복하거나 사실을 바꾸지 않는다. 자료로 ${targetChars}자가 어렵다면 분량보다 정확성을 먼저 지킨다.`,
+      `- (확인) 표시는 경험이 꼭 필요한 핵심 문장인데 근거가 없을 때만 붙인다. 모든 문장에 붙이지 않는다.`,
+    ].join('\n')
+  )
+
   if (noMemo) {
     parts.push(
       `## 내 방문 메모\n(아직 없음) 아래 '후기 모드' 규칙대로 이 업체의 흐름을 뼈대로 체험담을 써 줘.`
@@ -136,7 +152,7 @@ export function buildPrompt({ campaign, settings, voice }) {
     parts.push(
       `## 내 방문 메모 (사실 근거)\n${line(
         c.memo
-      )}\n\n메모에 있는 경험만 살려서 구체적으로 써 줘. 메모에 없는 내용은 보태지 마. 말이 짧고 정리가 안 돼 있어도 그대로 사실로 보고, 내가 쓴 표현(예: "계피 향이 살짝 느껴졌다")을 살려 줘.`
+      )}\n\n메모에 있는 경험만 살려서 구체적으로 써 줘. 메모에 없는 내용은 보태지 마. 말이 짧고 정리가 안 돼 있어도 그대로 사실로 보고, 내가 쓴 표현(예: "계피 향이 살짝 느껴졌다")을 살려 줘.\n\n### 말하듯 적은 메모 처리\n- 메모는 내가 말하듯 적은(또는 음성으로 받아 적은) 글이다. 블로그 구어체 문장으로 다듬되, 사실(누구와·무엇을·어땠는지)은 그대로 둔다. "음", "그니까" 같은 군말과 오타는 정리한다.\n- 메모와 메뉴판·안내문·사진 설명이 서로 다르면(예: 메모에는 바지락과 새우, 메뉴판에는 아귀와 홍합) 어느 쪽도 단정하지 말고 "~이 들어간 것 같았어요"처럼 쓰고, 그 항목을 [확인 필요 목록]에 올린다.`
     )
   }
 
@@ -365,7 +381,7 @@ export function buildPrompt({ campaign, settings, voice }) {
       `## 후기 모드 (최우선 — 위 내용과 충돌하면 이 블록을 따라)`,
       `- 나는 이 곳을 실제로 방문했고, 이 글은 방문 후기다. 1인칭 체험담("저는 / 오빠랑 / 다녀왔어요")으로 써 줘. 동행은 남자친구(오빠)가 기본이다.`,
       `- 내 방문 메모가 없으면 레퍼런스와 내 최근 글의 흐름(도착 → 외관·위치 → 내부 → 이용 → 해 본 것 → 재방문 의사)을 뼈대로 체험담을 써 줘. 레퍼런스 문장은 베끼지 말고, 이 업체 것이 아닌 상호·메뉴·가격·숫자는 쓰지 마.`,
-      `- 안내문·내 메모에 없는 구체 경험(시설 상태, 소품 종류, 직원이 한 말, 맛·느낌, 이용한 활동)을 쓸 때는 그 줄 끝에 " (확인)"을 붙여 줘. 내가 맞는지 확인하고 지우거나 고칠 거야. 과장하지 말고 흔한 반응 정도로 써.`,
+      `- 안내문·내 메모에 없는 구체 경험(시설 상태, 소품 종류, 직원이 한 말, 맛·느낌, 이용한 활동)은 되도록 쓰지 말고 확인된 정보로 대신한다. 흐름상 꼭 필요한 핵심 문장일 때만 쓰고 그 줄 끝에 " (확인)"을 붙여 줘. 내가 맞는지 확인하고 지우거나 고칠 거야. 과장하지 말고 흔한 반응 정도로 써.`,
       custom
         ? `- 말투는 해요체 존댓말. 형식은 위 '글의 뼈대(커스텀 GPT 스타일)'를 따른다 — 인사로 시작하되 계기·반전이 있는 도입, "## " H2 + "### " H3, 메뉴 3단계 묘사, 추천 대상, 재방문 의사.`
         : ph
@@ -387,11 +403,16 @@ export function buildPrompt({ campaign, settings, voice }) {
       `## 출력 형식`,
       `아래 표시를 그대로 쓰고, 설명·인사말 없이 복사하기 쉬운 일반 텍스트로만 답해 줘.`,
       ``,
+      `[제목 후보]`,
+      `1. (후보 1)`,
+      `2. (후보 2)`,
+      `3. (후보 3)`,
+      ``,
       `[제목]`,
-      `(제목 한 줄 — 공백 포함 25자 이내, 특수문자 없이)`,
+      `(최종 제목 한 줄 — 후보 중 가장 좋은 것, 공백 포함 25자 이내, 특수문자 없이)`,
       ``,
       `[본문]`,
-      `(본문 전체)`,
+      `(공정위 문구 → 도입 → [동영상] 자리 → 소제목 5~7개와 본문 → [지도] 자리 → 마무리)`,
       ``,
       `[해시태그]`,
       `(한 줄)`,
@@ -402,7 +423,7 @@ export function buildPrompt({ campaign, settings, voice }) {
       `3. (썸네일로 쓸 사진, 모자이크 대상)`,
       ``,
       `[게시 전 확인]`,
-      `(마감일·제공 내역·공정위 문구·사진 장수·해시태그를 한두 문장으로 다시 짚어 주는 안내)`,
+      `(마감일·제공 내역·공정위 문구·사진 장수·해시태그를 한두 문장으로 다시 짚어 주는 안내. 손님 얼굴이 나온 사진은 모자이크하고, 주차비 같은 방문 팁은 실제 금액으로 적으라는 말도 함께)`,
     ].join('\n')
   )
 
@@ -428,7 +449,11 @@ export function buildPrompt({ campaign, settings, voice }) {
   }
 
   parts.push(
-    `마지막으로, 본문에서 [확인 필요]로 남긴 항목이 있으면 글 아래에 "확인 필요: …"로 한 줄 정리해 줘.`
+    [
+      ``,
+      `[확인 필요 목록]`,
+      `- (본문의 [확인 필요]·(확인) 항목, 메모와 메뉴판·사진이 서로 다른 내용, 발행 전 다시 볼 영업시간·휴무·가격을 한 줄씩. 없으면 "없음")`,
+    ].join('\n')
   )
 
   return parts.join('\n\n')
@@ -450,8 +475,15 @@ export function splitDraft(text) {
     thread: '',
     tips: '',
     postCheck: '',
+    checkList: '',
   }
   const markers = {
+    '제목 후보': 'titleCands',
+    제목후보: 'titleCands',
+    '최종 제목': 'title',
+    최종제목: 'title',
+    '확인 필요 목록': 'checkList',
+    확인필요목록: 'checkList',
     제목: 'title',
     본문: 'body',
     해시태그: 'hashtags',
@@ -479,12 +511,14 @@ export function splitDraft(text) {
     thread: [],
     tips: [],
     postCheck: [],
+    checkList: [],
+    titleCands: [],
   }
   let current = null
 
   // '[제목] 제목 내용' 처럼 한 줄에 붙여 쓴 경우와 '[제목]' 만 있는 줄을 모두 인식한다.
   const LABELS =
-    '제목|본문|해시태그|영수증\\s?리뷰|클립\\s?자막|인스타\\s?캡션|스레드\\s?캡션|사진\\s?배치\\s?팁|사진\\s?배치|게시\\s?전\\s?확인'
+    '제목\\s?후보|최종\\s?제목|확인\\s?필요\\s?목록|제목|본문|해시태그|영수증\\s?리뷰|클립\\s?자막|인스타\\s?캡션|스레드\\s?캡션|사진\\s?배치\\s?팁|사진\\s?배치|게시\\s?전\\s?확인'
   const parseMarker = (lineText) => {
     const t = String(lineText || '').trim()
     const patterns = [
@@ -517,6 +551,17 @@ export function splitDraft(text) {
     sections[k] = bucket[k].join('\n').trim()
   })
 
+  // [제목 후보] 칸이 따로 오면 후보 목록으로, [제목]·[최종 제목]이 비었으면 첫 후보를 제목으로
+  const cleanCand = (t) =>
+    t
+      .replace(/^제목\s*후보\s*[0-9①-⑳]*\s*[.):]?\s*/, '')
+      .replace(/^[0-9①-⑳]+[.)]\s*/, '')
+      .replace(/^["'“”]|["'“”]$/g, '')
+      .trim()
+  const candLines = sections.titleCands.split('\n').map(cleanCand).filter(Boolean)
+  delete sections.titleCands
+  if (!sections.title && candLines.length) sections.title = candLines[0]
+
   // 제목 칸에 후보를 여러 줄로 준 경우 첫 줄을 제목으로
   const titleLines = sections.title
     .split('\n')
@@ -529,7 +574,9 @@ export function splitDraft(text) {
     )
     .filter(Boolean)
   if (titleLines.length) sections.title = titleLines[0]
-  sections.titleCandidates = titleLines
+  sections.titleCandidates = candLines.length
+    ? Array.from(new Set([titleLines[0], ...candLines].filter(Boolean)))
+    : titleLines
 
   if (sections.hashtags && !sections.hashtags.startsWith('#')) {
     sections.hashtags = sections.hashtags

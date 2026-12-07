@@ -69,7 +69,7 @@ function ReviewNoteHelper() {
             </li>
           </ol>
           <p className="mt-1.5 text-[13px] leading-relaxed text-[#6b7684]">
-            리뷰노트 캠페인 화면을 새로고침하면 오른쪽 아래에 초록 버튼이 생겨요. 버튼을 누르면 이 화면이
+            리뷰노트 캠페인 화면을 새로고침하면 오른쪽 아래에 파란 버튼이 생겨요. 버튼을 누르면 이 화면이
             새 탭으로 열립니다. (PC 크롬 전용)
           </p>
         </div>

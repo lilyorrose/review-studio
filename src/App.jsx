@@ -202,21 +202,32 @@ export default function App() {
   )
 
   useEffect(() => {
+    const importFromHash = () => {
+      const token = readImportToken(window.location.hash)
+      if (!token) return false
+      const payload = decodeImportToken(token)
+      if (payload) runImport(payload)
+      else showToast('가져온 주소가 깨졌어요. 리뷰노트에서 다시 눌러 주세요.', 'danger')
+      return true
+    }
     if (!hashHandled.current) {
       hashHandled.current = true
-      const token = readImportToken(window.location.hash)
-      if (token) {
-        const payload = decodeImportToken(token)
-        if (payload) runImport(payload)
-        else showToast('가져온 주소가 깨졌어요. 리뷰노트에서 다시 눌러 주세요.', 'danger')
-      }
+      importFromHash()
+    }
+    // 이미 작업실 탭이 열려 있을 때 주소만 바뀌어도 가져온다.
+    const onHashChange = () => {
+      importFromHash()
     }
     const onMessage = (event) => {
       const payload = readImportMessage(event)
       if (payload) runImport(payload)
     }
+    window.addEventListener('hashchange', onHashChange)
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('hashchange', onHashChange)
+      window.removeEventListener('message', onMessage)
+    }
   }, [runImport, showToast])
 
   const addCampaign = useCallback(

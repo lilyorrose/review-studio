@@ -90,6 +90,13 @@ export default function WriteBar({ campaign, compact = false }) {
         <button
           type="button"
           className="text-[13px] font-semibold text-[#2b6fd6] underline-offset-2 hover:underline"
+          onClick={() => copy(draft.hashtags, '해시태그를 복사했어요. 글쓰기 창 아래 태그 칸에 붙여넣으세요.')}
+        >
+          해시태그 복사
+        </button>
+        <button
+          type="button"
+          className="text-[13px] font-semibold text-[#2b6fd6] underline-offset-2 hover:underline"
           onClick={openOnly}
         >
           글쓰기 창만 열기

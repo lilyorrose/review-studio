@@ -10,6 +10,7 @@ import {
   importPayloadToPatch,
   importSummaryText,
   readImportMessage,
+  findSameCampaign,
 } from '../src/lib/importBridge.js'
 import { newCampaign, normalizeState, defaultState } from '../src/lib/store.js'
 
@@ -149,6 +150,15 @@ check('이미 넣은 업체 링크는 그대로 두고 새 캠페인으로 만�
   const kept = importPayloadToPatch(mine, PAYLOAD)
   assert.equal(kept.placeLink, 'https://naver.me/mine')
   assert.equal(kept.campaignInfo.imported, true)
+})
+
+check('같은 캠페인을 다시 가져오면 그 카드를 갱신한다 (쓰던 글은 건드리지 않음)', () => {
+  const first = newCampaign({ ...importPayloadToPatch(newCampaign(), PAYLOAD), name: '바다원해' })
+  assert.equal(findSameCampaign([first], PAYLOAD.sourceUrl)?.id, first.id)
+  const written = { ...first, draft: { ...first.draft, body: '이미 쓴 글' } }
+  assert.equal(findSameCampaign([written], PAYLOAD.sourceUrl), null)
+  assert.equal(findSameCampaign([], PAYLOAD.sourceUrl), null)
+  assert.equal(findSameCampaign([first], ''), null)
 })
 
 check('구조화 값이 없으면 페이지 글에서 읽는다', () => {

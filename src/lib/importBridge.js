@@ -238,7 +238,7 @@ export function importPayloadToPatch(campaign, rawPayload) {
   conditions.platform = conditions.platform || payload.sourceLabel
 
   const placeLink = clean(campaign.placeLink) || payload.placeLink || ''
-  const name = payload.title || payload.businessName || campaign.name
+  const name = (payload.title || payload.businessName || campaign.name).slice(0, 40)
 
   const bizKeyword = [payload.businessName, payload.offer, payload.missionText, payload.title]
     .filter(Boolean)
@@ -329,6 +329,20 @@ export function importSummaryText(patch) {
   const total = patch?.campaignInfo?.total || 0
   if (!total) return '리뷰노트에서 가져왔어요.'
   return `리뷰노트에서 ${total}개 중 ${recognized}개 항목을 자동으로 채웠어요.`
+}
+
+/**
+ * 같은 캠페인을 다시 가져올 때 새로 만들지 않고 갱신할 대상.
+ * 글이 아직 없는(초안을 안 쓴) 같은 주소의 캠페인만 고른다 — 쓰던 글은 건드리지 않는다.
+ */
+export function findSameCampaign(campaigns, sourceUrl) {
+  const url = clean(sourceUrl)
+  if (!url) return null
+  return (
+    (campaigns || []).find(
+      (c) => clean(c?.campaignInfo?.sourceUrl) === url && !clean(c?.draft?.body)
+    ) || null
+  )
 }
 
 /** postMessage 수신 판정 — 신뢰한 곳에서 온 리뷰 스튜디오용 메시지만 받는다. */

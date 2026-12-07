@@ -18,7 +18,7 @@ import {
 } from './lib/store.js'
 import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
-import { readImportToken, decodeImportToken, importPayloadToPatch, importSummaryText, readImportMessage } from './lib/importBridge.js'
+import { readImportToken, decodeImportToken, importPayloadToPatch, importSummaryText, readImportMessage, findSameCampaign } from './lib/importBridge.js'
 import { fetchPlaceInfo, isPlaceLink, applyPlace } from './lib/placeInfo.js'
 import { analyze, stripMarkers } from './lib/checks.js'
 import { copyText } from './lib/clipboard.js'
@@ -117,6 +117,11 @@ export default function App() {
   /* 리뷰노트 확장 → 0단계로 바로 가져오기                                */
   /* ------------------------------------------------------------------ */
   const hashHandled = useRef(false)
+  // 가져오기 판단에 쓰는 최신 상태 (setState 안에서만 보지 않도록)
+  const stateRef = useRef(state)
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   // 확장이 알려 준 플레이스 링크로 가게 정보까지 채운다. (실패해도 조건은 그대로)
   const fillPlaceFor = useCallback(
@@ -164,10 +169,26 @@ export default function App() {
         createdAt: new Date().toISOString(),
         savedAt: new Date().toISOString(),
       }
-      setState((prev) => ({ ...prev, campaigns: [created, ...prev.campaigns], activeId: created.id }))
+      // 같은 캠페인을 다시 보냈으면 새로 만들지 않고 그 카드만 갱신한다.
+      const same = findSameCampaign(stateRef.current.campaigns, patchObj.campaignInfo?.sourceUrl)
+      const targetId = same ? same.id : created.id
+      setState((prev) => {
+        if (same && prev.campaigns.some((c) => c.id === same.id)) {
+          return {
+            ...prev,
+            activeId: same.id,
+            campaigns: prev.campaigns.map((c) =>
+              c.id === same.id
+                ? { ...c, ...patchObj, id: c.id, createdAt: c.createdAt, savedAt: new Date().toISOString() }
+                : c
+            ),
+          }
+        }
+        return { ...prev, campaigns: [created, ...prev.campaigns], activeId: created.id }
+      })
       go('studio')
       window.scrollTo({ top: 0 })
-      showToast(importSummaryText(patchObj))
+      showToast(same ? `같은 캠페인을 다시 불러왔어요. ${importSummaryText(patchObj)}` : importSummaryText(patchObj))
       // 주소에 남은 가져오기 토큰을 지운다. (새로고침해도 또 만들지 않게)
       try {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/studio`)
@@ -175,7 +196,7 @@ export default function App() {
         /* 주소를 못 바꿔도 가져오기는 끝났다 */
       }
       const link = String(patchObj.placeLink || '').trim()
-      if (link && isPlaceLink(link)) fillPlaceFor(created.id, link)
+      if (link && isPlaceLink(link)) fillPlaceFor(targetId, link)
     },
     [fillPlaceFor, go, showToast]
   )

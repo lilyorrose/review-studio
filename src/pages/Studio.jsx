@@ -5,9 +5,16 @@ import ModeSwitch from '../components/ModeSwitch.jsx'
 import Step1 from '../components/Step1.jsx'
 import PromoStep1 from '../components/PromoStep1.jsx'
 import Step2 from '../components/Step2.jsx'
+import QuickStart from '../components/QuickStart.jsx'
 
 const STEPS = {
   review: [
+    {
+      n: 0,
+      label: '한 번에 시작',
+      short: '0. 한 번에',
+      desc: '말투·링크·길이·생성',
+    },
     {
       n: 1,
       label: '안내문 · 메모 · 만들기',
@@ -41,7 +48,7 @@ export default function Studio() {
   const { campaign, patch, analysis, mode } = useApp()
   if (!campaign) return null
   const promo = mode === 'promo'
-  const step = Number(campaign.step) === 2 ? 2 : 1
+  const step = [0, 1, 2].includes(Number(campaign.step)) ? Number(campaign.step) : 1
   const steps = promo ? STEPS.promo : STEPS.review
 
   return (
@@ -71,7 +78,11 @@ export default function Studio() {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5 sm:gap-2">
+        <div
+          className={`mt-3 grid gap-1.5 sm:gap-2 ${
+            steps.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
           {steps.map((s) => {
             const active = step === s.n
             return (
@@ -106,7 +117,8 @@ export default function Studio() {
         </div>
       </section>
 
-      {step === 1 && (promo ? <PromoStep1 /> : <Step1 />)}
+      {!promo && step === 0 && <QuickStart />}
+      {(step === 1 || (promo && step === 0)) && (promo ? <PromoStep1 /> : <Step1 />)}
       {step === 2 && <Step2 />}
     </div>
   )

@@ -7,6 +7,8 @@ import {
   referenceStyleLabel,
 } from './templates.js'
 import { buildPromoPrompt } from './promo.js'
+import { lengthChars } from './length.js'
+import { tonePromptOf, blogPreset } from './blogTone.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -44,12 +46,21 @@ export function buildPrompt({ campaign, settings, voice }) {
 
   const parts = []
   const noMemo = !(c.memo && String(c.memo).trim())
-  const targetChars = Math.max(Number(cond.minChars) || 0, 1300)
+  const targetChars = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
+  const blogPresetInfo = blogPreset(c.blog?.presetId)
 
   parts.push(
     `너는 네이버 블로그 체험단 후기를 함께 쓰는 도우미다. 아래 캠페인 조건과 내가 실제로 겪은 일만 근거로, 바로 붙여넣을 수 있는 원고를 써 줘. 글쓰기 스타일은 '${referenceStyleLabel(
       style
     )}'이다.`
+  )
+
+  parts.push(
+    [
+      `## 내 블로그 말투 (${blogPresetInfo.label} · ${blogPresetInfo.tag})`,
+      tonePromptOf(c.blog),
+      `이 블로그 말투는 위 규칙과 함께 지킨다. 말투가 형식 규칙(소제목·문단)과 충돌하면 형식을 먼저 지킨다.`,
+    ].join('\n')
   )
 
   parts.push(

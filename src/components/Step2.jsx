@@ -11,6 +11,7 @@ import DraftView from './DraftView.jsx'
 import ReviewRail from './ReviewRail.jsx'
 import ThumbnailMaker from './ThumbnailMaker.jsx'
 import BannerWarning from './BannerWarning.jsx'
+import WriteBar from './WriteBar.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
 const VIEWS = [
@@ -199,6 +200,10 @@ export default function Step2() {
             </div>
           </div>
 
+          <div className="px-3 pt-3">
+            <WriteBar campaign={campaign} compact />
+          </div>
+
           <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#f2f4f6] px-3 pt-2">
             <button type="button" className="btn btn-soft btn-xs" onClick={() => copy(draft.title, '제목을 복사했어요.')}>
               제목 복사
@@ -292,6 +297,10 @@ export default function Step2() {
 
           {view === 'pc' && <div className="p-3"><BlogPreview campaign={campaign} mode="pc" /></div>}
           {view === 'mobile' && <div className="p-3"><BlogPreview campaign={campaign} mode="mobile" /></div>}
+
+          <div className="border-t border-[#f2f4f6] p-3">
+            <WriteBar campaign={campaign} />
+          </div>
         </section>
 
         <section className="card overflow-hidden">

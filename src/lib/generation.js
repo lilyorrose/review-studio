@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useApp } from '../context.js'
 import { generateDraft, generateFree } from './api.js'
 import { buildPrompt, splitDraft } from './prompt.js'
+import { lengthChars } from './length.js'
 
 // 1단계 '바로 만들기'와 2단계 '다시 쓰기'가 같은 규칙으로 초안을 담도록 모아 둔다.
 export function useGeneration() {
@@ -57,7 +58,7 @@ export function useGeneration() {
             : buildPrompt({ campaign, settings: state.settings, voice: state.voice })
         const minChars = Math.max(
           Number(campaign.conditions?.minChars) || 0,
-          campaign.mode === 'promo' ? 1200 : 1300
+          campaign.mode === 'promo' ? 1200 : lengthChars(campaign.length)
         )
         const { text } = canGenerate
           ? await generateDraft({ provider, key, model, prompt: usePrompt })

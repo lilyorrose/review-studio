@@ -4,6 +4,9 @@
 import { industryLabel } from './templates.js'
 import { josa, pick, polite, splitClauses, joinClauses } from './text.js'
 import { buildPromoDraft } from './promo.js'
+import { lengthChars } from './length.js'
+import { toneStyle } from './blogTone.js'
+import { suggestKeywords } from './placeInfo.js'
 
 export { polite, splitClauses }
 
@@ -53,6 +56,9 @@ function sectionsFor(industry) {
   if (industry === 'product') {
     return { story: '써 본 후기', space: '이런 점이 좋았어요', again: '다시 살 의향' }
   }
+  if (industry === 'edu') {
+    return { story: '수업·교재 이야기', space: '교실 분위기와 상담', again: '다시 찾고 싶은 곳' }
+  }
   return { story: '직접 먹어 본 메뉴', space: '가게 분위기', again: '다시 찾고 싶은 맛집' }
 }
 
@@ -61,11 +67,20 @@ const PHOTO_BY_INDUSTRY = {
   beauty: ['매장 외관', '시술 전', '시술 중', '시술 후', '사용 제품'],
   party: ['룸 전체', '테이블 세팅', '창가·뷰', '음식 세팅', '주차장'],
   product: ['제품 전체컷', '구성품 펼친 컷', '사용 중', '사용 후', '크기 비교'],
+  edu: ['학원 외관·간판', '교실 전경', '수업 장면', '교재·학습지', '시간표', '상담 데스크'],
+  shop: ['가게 외관·간판', '매장 내부', '대표 상품', '작업 장면', '가격·안내 표지'],
+}
+
+// 글 길이별 골격 — 1000자 이내는 섹션을 덜고, 2000자 이상은 정보 블록을 더한다.
+const LENGTH_PLAN = {
+  short: { space: false, downside: false, priceBlock: false, tips: false, pad: true },
+  normal: { space: true, downside: true, priceBlock: true, tips: false, pad: true },
+  long: { space: true, downside: true, priceBlock: true, tips: true, pad: true },
 }
 
 // 한 문단 3~10줄 — 사진-한 줄-사진 패턴을 만들지 않도록 설명을 3줄 이상 묶는다.
 const fillTo = (list, fillers, min = 3) => {
-  const out = [...list]
+  const out = [...list].filter((x) => String(x || '').trim())
   let i = 0
   while (out.length < min && i < fillers.length) {
     out.push(fillers[i])
@@ -81,17 +96,211 @@ const chunk = (list, size = 3) => {
   return out
 }
 
+// 플레이스에서 읽은 메뉴를 '이름 가격' 줄로 만든다. (가격은 있는 것만)
+const menuLines = (place, limit = 6) =>
+  (place?.menus || [])
+    .filter((m) => m?.name)
+    .slice(0, limit)
+    .map((m) => `- ${m.name}${m.price ? ` : ${m.price}` : ''}`)
+
+// 목표 글자 수까지 '확인된 정보' 문단을 덧붙인다. 지어낸 이야기는 넣지 않는다.
+const INFO_DEPTH = {
+  short: { menu: 2, info: 1, tips: 0, about: 0 },
+  normal: { menu: 4, info: 3, tips: 3, about: 2 },
+  long: { menu: 6, info: 4, tips: 6, about: 3 },
+}
+
+function addInfoSections(lines, target, ctx) {
+  const { place, name, length } = ctx
+  const depth = INFO_DEPTH[length] || INFO_DEPTH.normal
+  const blocks = []
+
+  // 1) 메뉴 하나씩 — 가격·구성은 플레이스에서 확인한 값만
+  const menus = (place?.menus || []).filter((m) => m?.name).slice(0, depth.menu)
+  if (menus.length) {
+    blocks.push({
+      title: '메뉴 자세히 보기',
+      paras: menus.map((m, i) => [
+        `${m.name}${m.price ? `은 ${m.price}이에요.` : '도 메뉴에 있어요.'}`,
+        m.desc ? `${m.desc}` : '사진으로 양과 구성을 먼저 보여 드릴게요.',
+        i % 3 === 0
+          ? '가격은 매장 메뉴판 기준이라 방문 전에 한 번 더 확인하시면 좋아요.'
+          : i % 3 === 1
+          ? '같이 주문하면 나눠 먹기 좋은 구성이에요.'
+          : '인원이 많으면 이 메뉴를 하나 더 주문하는 편이 좋아요.',
+      ]),
+    })
+  }
+
+  // 2) 메뉴 고르는 법 — 확인된 메뉴 이름만 쓴다
+  if (menus.length >= 2) {
+    blocks.push({
+      title: '메뉴 고르는 팁',
+      paras: [
+        [
+          `처음이라면 ${menus[0].name}부터 주문하시면 됩니다.`,
+          menus[1] ? `${menus[1].name}도 함께 주문하면 나눠 먹기 좋아요.` : '',
+          `인원이 적으면 대표 메뉴 하나에 사이드 하나 정도가 알맞아요.`,
+        ],
+      ],
+    })
+  }
+
+  // 3) 영업시간·휴무·주차·결제 — 플레이스 정보
+  const infoParas = []
+  if (place?.hours || place?.holiday) {
+    infoParas.push([
+      place?.hours ? `영업시간은 ${place.hours}예요.` : '영업시간은 방문 전에 확인해 주세요.',
+      place?.holiday ? `${place.holiday}예요.` : '휴무일은 방문 전에 한 번 확인하시면 좋아요.',
+      '늦은 시간에 방문할 때는 전화로 확인하는 편이 안전해요.',
+    ])
+  }
+  if (place?.parking) {
+    infoParas.push([
+      '주차는 이렇게 이용하시면 됩니다.',
+      `${place.parking}`,
+      '차로 오실 때는 도착 전에 한 번 더 확인해 주세요.',
+    ])
+  }
+  if (place?.payment?.length || place?.conveniences?.length) {
+    infoParas.push([
+      place?.payment?.length ? `결제는 ${place.payment.join('·')}로 할 수 있어요.` : '',
+      place?.conveniences?.length ? `이용 가능한 항목은 ${place.conveniences.join('·')}이에요.` : '',
+      `${name}을 이용하기 전에 필요한 것이 있으면 미리 문의해 보세요.`,
+      '현장 상황에 따라 달라질 수 있어 방문 전에 확인하는 편이 좋아요.',
+    ])
+  }
+  if (place?.rating || place?.reviewCount) {
+    infoParas.push([
+      `네이버 방문자 리뷰는 ${place.reviewCount || 0}개${place.rating ? `, 평점은 ${place.rating}점` : ''}이에요.`,
+      '리뷰가 많은 메뉴부터 먼저 보시면 선택이 편해요.',
+      '오늘 기준으로 확인한 값이라 숫자는 달라질 수 있어요.',
+    ])
+  }
+  if (infoParas.length) {
+    blocks.push({ title: '이용 안내', paras: infoParas.slice(0, depth.info) })
+  }
+
+  // 4) 찾아가는 길 — 주소·전화가 확인된 경우만
+  const wayParas = []
+  if (place?.address) {
+    wayParas.push([
+      `주소는 ${place.address}예요.`,
+      '지도 앱에 주소를 그대로 넣으면 찾아가기 쉬워요.',
+      '주차 입구가 따로 있다면 도착 전에 한 번 확인하세요.',
+    ])
+  }
+  if (place?.phone) {
+    wayParas.push([
+      `문의 전화는 ${place.phone}이에요.`,
+      '방문 전에 예약이 되는지 물어보시면 좋아요.',
+      '인원과 시간을 미리 말씀하시면 안내가 빨라요.',
+    ])
+  }
+  if (wayParas.length) {
+    blocks.push({ title: '찾아가는 길과 문의', paras: wayParas.slice(0, depth.info > 1 ? 2 : 1) })
+  }
+
+  // 3) 방문 팁 — 어느 가게에나 해당하는 내용만
+  const tipParas = [
+    [
+      '주말이나 점심 시간에는 사람이 몰릴 수 있어요.',
+      '가능하면 오픈 시간에 맞춰 가면 자리를 잡기 편해요.',
+      '예약이 되는 곳이면 미리 잡아 두는 편이 좋아요.',
+    ],
+    [
+      '사진은 음식이 나오기 전에 먼저 찍어 두면 정리가 편해요.',
+      '사람 얼굴이 나오는 사진은 모자이크해 주세요.',
+      '영수증은 결제할 때 챙겨 두면 리뷰 쓸 때 도움이 돼요.',
+    ],
+    [
+      '처음 가는 곳이라면 메뉴판을 먼저 한 장 찍어 두세요.',
+      '대표 메뉴와 가격을 함께 적어 두면 나중에 다시 찾기 편해요.',
+      '주차 동선은 도착하기 전에 지도로 한 번 확인하시면 좋아요.',
+    ],
+    [
+      '같이 간 사람과 무엇을 먹었는지 한 줄씩 적어 두세요.',
+      '느낌은 단정하지 말고 그날의 기분대로 적으면 됩니다.',
+      '아쉬웠던 점도 한 가지는 남겨야 후기가 믿음이 가요.',
+    ],
+    [
+      '대표 메뉴는 나오는 시간이 걸릴 수 있어 여유를 두고 가세요.',
+      '주문은 한 번에 몰아서 하면 음식이 늦게 나오는 걸 줄일 수 있어요.',
+      '포장이 되는 곳이면 집에서 먹는 것도 한 방법이에요.',
+    ],
+    [
+      '체험단 글이어도 광고처럼 쓰면 읽는 사람이 금방 알아챘어요.',
+      '좋았던 점은 한두 가지만 골라 구체적으로 적으세요.',
+      '사진은 같은 장면을 두 번 찍지 말고 필요한 컷만 남기세요.',
+    ],
+  ].slice(0, depth.tips)
+  if (tipParas.length) blocks.push({ title: '방문 팁', paras: tipParas })
+
+  // 4) 매장 소개 발췌 — 본문이 아니라 '소개에는 이렇게 적혀 있다'로 밝힌다
+  const about = []
+  const sentences = String(place?.description || '')
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.!?])\s+/)
+    .filter((s) => s.length > 20)
+  sentences.slice(0, depth.about).forEach((sentence) => {
+    about.push([
+      `매장 소개에는 "${sentence.slice(0, 140)}"라고 적혀 있어요.`,
+      '방문 전에 이 설명도 한 번 읽어 보시면 좋아요.',
+      '제가 느낀 점과 함께 보시면 판단에 도움이 될 거예요.',
+    ])
+  })
+  if (about.length) blocks.push({ title: '매장에서 소개한 내용', paras: about })
+
+  for (const block of blocks) {
+    let titled = false
+    for (const para of block.paras) {
+      if (mergedChars(lines) >= target) return
+      const fresh = para.filter((line) => String(line || '').trim())
+      if (fresh.length < 3) continue
+      if (!titled) {
+        lines.push(`## ${block.title}`)
+        lines.push('')
+        titled = true
+      }
+      lines.push(...fresh.slice(0, 10))
+      lines.push('')
+    }
+  }
+}
+
+// 본문 글자 수(공백 제외) — checks.js와 같은 기준(사진·지도 줄 제외)
+function mergedChars(lines) {
+  return lines
+    .filter((line) => !/^\s*\[(사진|지도)/.test(line))
+    .join('')
+    .replace(/^#{2,3}\s*/gm, '')
+    .replace(/\s/g, '').length
+}
+
 export function buildQuickDraft(campaign) {
   const c = campaign || {}
   // 가게·학원 홍보 모드는 전용 생성기를 쓴다.
   if (c.mode === 'promo') return buildPromoDraft(c)
   const cond = c.conditions || {}
   const biz = c.business || {}
+  const place = c.placeInfo || null
   const industry = c.industry || 'food'
-  const name = pick(biz.name || c.name, '이 곳')
+  const tone = toneStyle(c.blog)
+  const plan = LENGTH_PLAN[c.length] || LENGTH_PLAN.normal
+  const target = Math.max(lengthChars(c.length), Number(cond.minChars) || 0)
+  const name = pick(biz.name || place?.name || c.name, '이 곳')
+  // 키워드를 안 적었으면 플레이스의 지역·카테고리로 만든다.
   const keywords = (cond.keywords || []).filter(Boolean)
-  const mainKeyword = keywords[0] || `${industryLabel(industry)}`
-  const secs = sectionsFor(industry)
+  const autoKeywords = keywords.length ? keywords : suggestKeywords(place || { name, category: biz.category })
+  const mainKeyword = autoKeywords[0] || `${industryLabel(industry)}`
+  const baseSecs = sectionsFor(industry)
+  const secs = tone?.sectionStory
+    ? {
+        story: tone.sectionStory,
+        space: tone.sectionSpace || baseSecs.space,
+        again: tone.sectionAgain || baseSecs.again,
+      }
+    : baseSecs
   const clauses = splitClauses(c.memo)
   const byCat = { menu: [], space: [], service: [], place: [], revisit: [], downside: [], etc: [] }
   clauses.forEach((clause) => byCat[categorize(clause)].push(clause))
@@ -139,14 +348,19 @@ export function buildQuickDraft(campaign) {
   )
   lines.push('')
   // 도입 1문단 — 인사말도 같은 문단에 묶어 3~4줄
-  lines.push(...fillTo([
-    '안녕하세요!',
-    `오늘은 ${name}에 다녀온 이야기를 들고 왔어요.`,
-    firstLine
-      ? polite(firstLine)
-      : `사진과 함께 ${mainKeyword} 다녀온 이야기를 남겨 볼게요.`,
-    '방문한 날 떠오르는 장면부터 적어 볼게요.',
-  ], []))
+  lines.push(
+    ...fillTo(
+      [
+        tone?.greeting || '안녕하세요!',
+        `오늘은 ${name}에 다녀온 이야기를 들고 왔어요.`,
+        firstLine
+          ? polite(firstLine)
+          : `사진과 함께 ${mainKeyword} 다녀온 이야기를 남겨 볼게요.`,
+        '방문한 날 떠오르는 장면부터 적어 볼게요.',
+      ],
+      []
+    )
+  )
   lines.push('')
 
   const teaser = storyClauses.filter((x) => x !== firstLine).slice(0, 2).map(polite)
@@ -182,11 +396,11 @@ export function buildQuickDraft(campaign) {
   lines.push('### 위치 및 주차')
   lines.push('')
   lines.push(`- 상호 : ${pick(biz.name || name)}`)
-  lines.push(`- 주소 : ${pick(biz.address || cond.place)}`)
-  lines.push(`- 전화 : ${pick(biz.phone)}`)
-  lines.push(`- 영업시간 : ${pick(biz.hours)}`)
-  lines.push(`- 휴무 : ${pick(biz.holiday)}`)
-  lines.push(`- 주차 : ${pick(biz.parking)}`)
+  lines.push(`- 주소 : ${pick(biz.address || cond.place || place?.address)}`)
+  lines.push(`- 전화 : ${pick(biz.phone || place?.phone)}`)
+  lines.push(`- 영업시간 : ${pick(biz.hours || place?.hours)}`)
+  lines.push(`- 휴무 : ${pick(biz.holiday || place?.holiday)}`)
+  lines.push(`- 주차 : ${pick(biz.parking || place?.parking)}`)
   lines.push('')
   const placeLines = [
     ...byCat.place.map(polite),
@@ -226,36 +440,53 @@ export function buildQuickDraft(campaign) {
     lines.push('')
   }
 
-  // 공간·응대
-  lines.push(`## ${secs.space}`)
-  lines.push('')
-  if (byCat.space.length || byCat.service.length) {
-    const spaceLines = unused([...byCat.space, ...byCat.service]).slice(0, 6).map(polite)
-    chunk(spaceLines, 3).forEach((group, i) => {
+  // 메뉴와 가격 — 플레이스에서 읽은 값이 있으면 표처럼 정리한다. (없으면 생략)
+  const prices = menuLines(place, 6)
+  if (plan.priceBlock && prices.length) {
+    lines.push('## 메뉴와 가격')
+    lines.push('')
+    lines.push(`매장 메뉴판 기준으로 정리한 가격이에요.`)
+    lines.push(`${name}에서 확인한 값이라 방문 전에 한 번 더 보시면 좋아요.`)
+    lines.push('아래 가격은 대표 메뉴 위주로 골라 적었습니다.')
+    lines.push('')
+    lines.push(...prices)
+    lines.push('')
+    lines.push('[사진] 메뉴판')
+    lines.push('')
+  }
+
+  // 공간·응대 (1000자 이내에서는 덜어 낸다)
+  if (plan.space) {
+    lines.push(`## ${secs.space}`)
+    lines.push('')
+    if (byCat.space.length || byCat.service.length) {
+      const spaceLines = unused([...byCat.space, ...byCat.service]).slice(0, 6).map(polite)
+      chunk(spaceLines, 3).forEach((group, i) => {
+        lines.push(
+          ...fillTo(group, [
+            '자리 배치와 분위기는 사진으로도 확인하실 수 있어요.',
+            '조명과 좌석 간격은 방문 전에 한 번 더 살펴보시면 좋아요.',
+          ])
+        )
+        lines.push('')
+        lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[(i + 3) % 5] || '내부 전경'}`)
+        lines.push('')
+      })
+    } else {
       lines.push(
-        ...fillTo(group, [
-          '자리 배치와 분위기는 사진으로도 확인하실 수 있어요.',
-          '조명과 좌석 간격은 방문 전에 한 번 더 살펴보시면 좋아요.',
-        ])
+        ...fillTo(
+          [
+            `${name}의 분위기와 자리 배치는 직접 둘러보고 적어 볼게요. (확인)`,
+            '조명과 좌석 간격은 사진으로 먼저 보여 드릴게요. (확인)',
+            '붐비는 시간대는 방문 전에 한 번 확인하시면 좋아요.',
+          ],
+          []
+        )
       )
       lines.push('')
-      lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[(i + 3) % 5] || '내부 전경'}`)
+      lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[3] || '내부 전경'}`)
       lines.push('')
-    })
-  } else {
-    lines.push(
-      ...fillTo(
-        [
-          `${name}의 분위기와 자리 배치는 직접 둘러보고 적어 볼게요. (확인)`,
-          '조명과 좌석 간격은 사진으로 먼저 보여 드릴게요. (확인)',
-          '붐비는 시간대는 방문 전에 한 번 확인하시면 좋아요.',
-        ],
-        []
-      )
-    )
-    lines.push('')
-    lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[3] || '내부 전경'}`)
-    lines.push('')
+    }
   }
 
   if (cond.needMap) {
@@ -293,30 +524,35 @@ export function buildQuickDraft(campaign) {
   lines.push('')
 
   // 솔직한 한 줄 — 3줄 문단
-  if (byCat.downside.length) {
-    lines.push('## 아쉬웠던 점')
-    lines.push('')
-    lines.push(
-      ...fillTo(
-        [
-          ...byCat.downside.slice(0, 2).map(polite),
-          '방문 전에 시간대를 한 번 확인하고 가시면 좋아요.',
-        ],
-        ['그래도 전체적으로는 만족스러웠어요.']
+  if (plan.downside) {
+    if (byCat.downside.length) {
+      lines.push('## 아쉬웠던 점')
+      lines.push('')
+      lines.push(
+        ...fillTo(
+          [
+            ...byCat.downside.slice(0, 2).map(polite),
+            '방문 전에 시간대를 한 번 확인하고 가시면 좋아요.',
+          ],
+          ['그래도 전체적으로는 만족스러웠어요.']
+        )
       )
-    )
-    lines.push('')
-  } else if (!/자리.{0,6}없|웨이팅|기다|붐비/.test(String(c.memo || ''))) {
-    lines.push('## 한 가지 아쉬웠던 점')
-    lines.push('')
-    lines.push(
-      ...fillTo([
-        '붐비는 시간에는 자리가 없을 수 있어요.',
-        '방문 전에 전화로 한 번 확인하시면 좋아요.',
-        '주말 점심처럼 사람이 몰리는 시간은 피하는 편이 편해요.',
-      ], [])
-    )
-    lines.push('')
+      lines.push('')
+    } else if (!/자리.{0,6}없|웨이팅|기다|붐비/.test(String(c.memo || ''))) {
+      lines.push('## 한 가지 아쉬웠던 점')
+      lines.push('')
+      lines.push(
+        ...fillTo(
+          [
+            '붐비는 시간에는 자리가 없을 수 있어요.',
+            '방문 전에 전화로 한 번 확인하시면 좋아요.',
+            '주말 점심처럼 사람이 몰리는 시간은 피하는 편이 편해요.',
+          ],
+          []
+        )
+      )
+      lines.push('')
+    }
   }
 
   // 마무리 — 3줄 문단
@@ -327,27 +563,38 @@ export function buildQuickDraft(campaign) {
       [
         byCat.revisit.length
           ? joinClauses(byCat.revisit.slice(0, 1))
+          : tone?.closing
+          ? tone.closing(name)
           : `다음에도 ${mainKeyword} 생각나면 또 들러야겠어요.`,
         `${name}은 ${mainKeyword} 찾을 때 다시 떠오를 곳이에요.`,
-        '방문 전 영업시간만 한 번 확인하고 가시면 좋아요.',
+        tone?.checkLine || '방문 전 영업시간만 한 번 확인하고 가시면 좋아요.',
       ],
       []
     )
   )
   lines.push('')
+
+  // 메뉴·영업시간·주차·이용 정보로 분량을 채운다. (지어낸 이야기 없이)
+  if (plan.tips || plan.pad) {
+    addInfoSections(lines, target, { place, name, length: c.length || 'normal' })
+  }
+
+  // 배너는 글 맨 아래에 둔다.
   if (cond.needBanner) {
     lines.push('[배너] 디너의여왕 배너 코드복사 자리')
     lines.push('')
   }
 
-  const region = (String(biz.address || cond.place || '').match(/(포항|경주|대구|부산|서울|경북|경남|울산)/) || ['포항'])[0]
+  const region = (String(biz.address || cond.place || place?.address || '').match(
+    /(포항|경주|대구|부산|서울|경북|경남|울산)/
+  ) || ['포항'])[0]
   const tags =
     cond.hashtags?.length > 0
       ? cond.hashtags.join(' ')
       : Array.from(
           new Set([
             `#${region}${industryLabel(industry).split('·')[0]}`,
-            ...keywords.map((k) => `#${k.replace(/\s+/g, '')}`),
+            ...autoKeywords.map((k) => `#${k.replace(/\s+/g, '')}`),
             `#${name.replace(/\s+/g, '')}`,
           ])
         )
@@ -368,7 +615,7 @@ export function buildQuickDraft(campaign) {
 
   const postCheck = [
     `마감일 ${pick(cond.deadline, '안내문 확인')} · 제공 내역 ${pick(cond.provide, '안내문 확인')}`,
-    `사진 ${cond.photoMin || '[확인 필요]'}장 이상 · ${cond.minChars || 1000}자 이상 · 공정위 문구 넣기 · 필수 해시태그 그대로`,
+    `사진 ${cond.photoMin || '[확인 필요]'}장 이상 · ${target}자 목표 · 공정위 문구 넣기 · 필수 해시태그 그대로`,
     `제목은 공백 포함 ${title.length}자(25자 이내) · 특수문자 없이`,
   ].join('\n')
 
@@ -380,5 +627,7 @@ export function buildQuickDraft(campaign) {
     tips: tips.join('\n'),
     postCheck,
     short: clauses.length < 3,
+    length: c.length || 'normal',
+    target,
   }
 }

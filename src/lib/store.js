@@ -65,6 +65,14 @@ export const emptyTone = () => ({
   referenceStyle: 'custom-gpt', // custom-gpt | pohang-food | basic
 })
 
+// 0단계에서 고르는 것 — 내 블로그 말투·글 길이·업체 링크
+// blog: 내 블로그 프리셋(perfume7942 / mathpohang / pohangblogpro / custom)
+export const emptyBlog = () => ({
+  presetId: 'perfume7942',
+  customUrl: '',
+  customSample: '',
+})
+
 // 3단 썸네일 문구 — 사진은 브라우저 안에서만 쓰고 저장하지 않는다.
 export const emptyThumb = () => ({
   label: '', // 지역·업종 (예: 포항 물회 맛집)
@@ -84,6 +92,10 @@ export const newCampaign = (patch = {}) => ({
   conditions: emptyConditions(),
   parsed: null,
   business: emptyBusiness(),
+  blog: emptyBlog(),
+  length: 'normal', // short(1000) | normal(1500) | long(2000)
+  placeLink: '',
+  placeInfo: null, // 플레이스에서 읽은 가게 정보 요약(메뉴·특징 등)
   memo: '',
   tone: emptyTone(),
   outputScope: 'blog', // blog | bundle
@@ -92,7 +104,7 @@ export const newCampaign = (patch = {}) => ({
   extras: emptyExtras(),
   thumb: emptyThumb(),
   checklist: {},
-  step: 1,
+  step: 0, // 0: 한 번에 시작 · 1: 입력 · 2: 완성본
   savedAt: new Date().toISOString(),
   createdAt: new Date().toISOString(),
   ...patch,
@@ -188,12 +200,26 @@ export function normalizeState(parsed) {
       conditions: { ...emptyConditions(), ...(c.conditions || {}) },
       business: { ...emptyBusiness(), ...(c.business || {}) },
       tone: { ...emptyTone(), ...(c.tone || {}) },
+      blog: { ...emptyBlog(), ...(c.blog || {}) },
+      length: ['short', 'normal', 'long'].includes(c.length) ? c.length : 'normal',
+      placeLink: typeof c.placeLink === 'string' ? c.placeLink : '',
+      placeInfo: c.placeInfo || null,
       draft: { ...emptyDraft(), ...(c.draft || {}) },
       extras: { ...emptyExtras(), ...(c.extras || {}) },
       thumb: { ...emptyThumb(), ...(c.thumb || {}) },
       checklist: c.checklist || {},
       // 3단계 → 2단계로 합쳐진 구조. 예전에 3단계에서 저장한 캠페인은 2단계로 옮긴다.
-      step: Number(c.step) >= 3 ? 2 : Number(c.step) === 2 ? 2 : 1,
+      // 0단계(한 번에 시작)는 체험단 리뷰에만 있고, 홍보 글은 1단계부터 시작한다.
+      step:
+        c.mode === 'promo'
+          ? Number(c.step) >= 2
+            ? 2
+            : 1
+          : Number(c.step) === 0
+          ? 0
+          : Number(c.step) >= 2
+          ? 2
+          : 1,
     })),
   }
   if (!state.campaigns.find((c) => c.id === state.activeId)) {

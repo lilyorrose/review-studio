@@ -120,7 +120,7 @@ export default function App() {
         name: '새 캠페인',
         // 홍보 글은 글자 수·사진 자리 기본값을 채워 두면 바로 검수를 통과할 수 있다.
         ...(nextMode === 'promo'
-          ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 } }
+          ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 }, step: 1 }
           : {}),
         ...patchObj,
       })
@@ -163,7 +163,7 @@ export default function App() {
           name: target === 'promo' ? '가게·학원 홍보 글' : '새 캠페인',
           industry: target === 'promo' ? 'shop' : 'food',
           ...(target === 'promo'
-            ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 } }
+            ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 }, step: 1 }
             : {}),
         })
         return { ...prev, campaigns: [fresh, ...prev.campaigns], activeId: fresh.id, lastIds }

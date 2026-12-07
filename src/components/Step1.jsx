@@ -6,6 +6,9 @@ import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.j
 import { buildQuickDraft } from '../lib/quickdraft.js'
 import { countChars } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
+import { blogPreset } from '../lib/blogTone.js'
+import { lengthLabel } from '../lib/length.js'
+import WriteBar from './WriteBar.jsx'
 import { SAMPLE_NOTICE, SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
 import ConditionSummary from './ConditionSummary.jsx'
@@ -224,6 +227,21 @@ export default function Step1() {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
+        <section className="card flex flex-wrap items-center gap-2 px-4 py-2.5">
+          <Icon name="voice" className="h-4 w-4 text-[#6b7684]" />
+          <span className="text-[13.5px] text-[#4e5968]">
+            말투 <b className="font-semibold">{blogPreset(campaign.blog?.presetId).label}</b> ·{' '}
+            {lengthLabel(campaign.length)}
+          </span>
+          <button
+            type="button"
+            className="ml-auto text-[13px] font-semibold text-[#2b6fd6]"
+            onClick={() => patch({ step: 0 })}
+          >
+            0단계에서 바꾸기
+          </button>
+        </section>
+
         <section className="card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -627,7 +645,8 @@ export default function Step1() {
                 </div>
                 {quickOpen && (
                   <div className="px-3 py-3">
-                    <p className="text-[17px] font-bold leading-snug text-[#191f28]">
+                    <WriteBar campaign={campaign} compact />
+                    <p className="mt-3 text-[17px] font-bold leading-snug text-[#191f28]">
                       {campaign.draft.title || '제목 없음'}
                     </p>
                     <div className="thin-scroll mt-2 max-h-[62vh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#fbfcfd] px-3 py-3 text-[15px] leading-[1.85] text-[#333d4b]">
@@ -667,6 +686,9 @@ export default function Step1() {
                       >
                         해시태그 복사
                       </button>
+                    </div>
+                    <div className="mt-2">
+                      <WriteBar campaign={campaign} />
                     </div>
                   </div>
                 )}

@@ -45,6 +45,7 @@ const PAYLOAD = {
   channel: '블로그',
   applyEnd: '2026-12-20T14:59:59.999Z',
   deadline: '2026-12-31T14:59:59.999Z',
+  visitWindow: '2026-12-10 ~ 2026-12-24',
   missionText:
     '블로그 리뷰 1,500자 이상 작성해 주세요.\n사진 15장 이상 첨부, 네이버 지도 첨부, 동영상 1개 이상, 공정위 문구 필수입니다.',
   capturedAt: '2026-12-07T13:40:00.000Z',
@@ -119,6 +120,12 @@ check('가져온 값이 0단계 조건으로 들어간다', () => {
   assert.equal(patch.business.name, '퐝물회')
   assert.equal(patch.business.address, '경북 포항시 북구 해안로 12')
   assert.equal(patch.conditions.platform, '리뷰노트')
+})
+
+check('체험 기간은 시작과 끝을 다 남긴다', () => {
+  const patch = importPayloadToPatch(newCampaign(), PAYLOAD)
+  assert.deepEqual(patch.campaignInfo.reviewWindow, { start: '2026-12-10', end: '2026-12-24' })
+  assert.equal(patch.conditions.visitWindow, '2026-12-10 ~ 2026-12-24')
 })
 
 check('요약 카드에 쓸 캠페인 정보를 남긴다', () => {

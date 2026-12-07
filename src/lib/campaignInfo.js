@@ -96,7 +96,8 @@ export function campaignSummaryRows(info) {
   const applyEnd = c.applyWindow?.end || c.applyEnd
   if (applyEnd) push('신청 마감', applyEnd)
   if (c.deadline) push('리뷰 마감', c.deadline)
-  if (c.reviewWindow?.start) push('체험 기간', `${c.reviewWindow.start} ~ ${c.reviewWindow.end}`)
+  if (c.reviewWindow?.start)
+    push('체험 기간', [c.reviewWindow.start, c.reviewWindow.end].filter(Boolean).join(' ~ '))
   if (c.visitTime) push('체험 시간', c.visitTime)
   if (c.holiday) push('휴무', c.holiday)
   push('업체 링크', c.placeLink)
@@ -153,7 +154,10 @@ export function campaignInfoToPatch(campaign, info) {
   setCond('provide', c.provide)
   if (c.address && looksLikeAddress(c.address)) setCond('place', c.address)
   setCond('visitTime', c.visitTime)
-  setCond('visitWindow', c.reviewWindow?.start ? `${c.reviewWindow.start} ~ ${c.reviewWindow.end}` : '')
+  setCond(
+    'visitWindow',
+    c.reviewWindow?.start ? [c.reviewWindow.start, c.reviewWindow.end].filter(Boolean).join(' ~ ') : ''
+  )
   setCond('platform', info.platformLabel)
   setCond('cautions', c.cautions)
 

@@ -291,7 +291,12 @@ export function importPayloadToPatch(campaign, rawPayload) {
       needBanner: conditions.needBanner ?? null,
       deadline: conditions.deadline || payload.deadline,
       applyEnd: payload.applyEnd,
-      reviewWindow: payload.visitWindow ? { start: payload.visitWindow.split('~')[0]?.trim() || '', end: '' } : null,
+      reviewWindow: payload.visitWindow
+        ? {
+            start: String(payload.visitWindow).split('~')[0].trim(),
+            end: String(payload.visitWindow).split('~')[1]?.trim() || '',
+          }
+        : null,
       placeLink: placeLink || payload.placeLink,
       placeLinks: payload.placeLink ? [payload.placeLink] : [],
       address: payload.address || business.address,

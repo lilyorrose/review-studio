@@ -52,7 +52,7 @@ function CampaignSummary({ info }) {
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span
-          className={`flex items-center gap-1 text-[14.5px] font-bold ${
+          className={`flex items-center gap-1 text-[15px] font-bold ${
             ok ? 'text-[#1f6b45]' : 'text-[#1b64da]'
           }`}
         >
@@ -77,12 +77,14 @@ function CampaignSummary({ info }) {
 
       <dl className="mt-1 space-y-0.5">
         {rows.map((row) => (
-          <div key={row.label} className="flex gap-2 text-[13px] leading-relaxed">
+          <div key={row.label} className="flex gap-2 text-[13.5px] leading-relaxed">
             <dt className="flex-none text-[#8b95a1]">{row.label}</dt>
             <dd
               className={`min-w-0 flex-1 break-words ${
                 row.label === '필수 키워드' ? 'font-semibold text-[#1b64da]' : 'text-[#333d4b]'
-              } ${row.label === '업체 링크' ? 'break-all text-[#2b6fd6]' : ''}`}
+              } ${row.label === '업체 링크' ? 'break-all text-[#2b6fd6]' : ''} ${
+                row.label === '제공 내역' ? 'line-clamp-3' : ''
+              }`}
             >
               {row.value}
             </dd>

@@ -316,7 +316,8 @@ export function buildQuickDraft(campaign) {
   ].slice(0, 6)
   const hasOppa = /오빠/.test(c.memo || '')
 
-  const provide = String(cond.provide || '').split('+')[0].trim()
+  // 공정위 문장·제목에 쓰는 제공 내역은 첫 항목만 짧게 (긴 목록이 문장을 잡아먹지 않게)
+  const provide = String(cond.provide || '').split(/[+·,★]/)[0].trim().slice(0, 40)
   const hookFromMemo = (() => {
     const src = clauses.find((x) => /맛|향|느낌|특이|좋았|만족/.test(x)) || firstLine
     if (!src) return ''
@@ -326,10 +327,12 @@ export function buildQuickDraft(campaign) {
 
   // 제목·해시태그는 짧은 상호를 쓴다. (긴 상호가 잘려 어색해지지 않게)
   const shortLabel = shortName(name) || name
+  // 상호 안에 키워드가 이미 들어 있으면(예: 키워드 '블루샥' · 상호 '블루샥커피') 같은 말을 두 번 쓰지 않는다.
+  const keywordInsideLabel = Boolean(shortLabel && mainKeyword && shortLabel.includes(mainKeyword))
   const titleCandidates = Array.from(
     new Set(
       [
-        fitTitle(mainKeyword, shortLabel, provide ? `${provide} 후기` : ''),
+        keywordInsideLabel ? fitTitle(shortLabel, hookFromMemo) : fitTitle(mainKeyword, shortLabel),
         fitTitle(shortLabel, mainKeyword),
         fitTitle(mainKeyword, hookFromMemo, shortLabel),
       ].filter(Boolean)

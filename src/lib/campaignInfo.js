@@ -151,7 +151,7 @@ export function campaignInfoToPatch(campaign, info) {
   setCond('needFairTrade', c.needFairTrade)
   setCond('deadline', c.deadline)
   setCond('provide', c.provide)
-  setCond('place', c.address)
+  if (c.address && looksLikeAddress(c.address)) setCond('place', c.address)
   setCond('visitTime', c.visitTime)
   setCond('visitWindow', c.reviewWindow?.start ? `${c.reviewWindow.start} ~ ${c.reviewWindow.end}` : '')
   setCond('platform', info.platformLabel)

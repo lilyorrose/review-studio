@@ -246,10 +246,11 @@ export default function QuickStart() {
       }
       // 업체 링크가 비어 있으면 캠페인 페이지의 플레이스 링크로 이어서 채운다.
       const placeLink = data.campaign?.placeLink || ''
+      let place = null
       if (placeLink && !String(campaign.placeLink || '').trim() && placeLink !== lastFetched.current) {
-        await loadPlace(placeLink)
+        place = await loadPlace(placeLink)
       }
-      return data
+      return { info: data, place }
     } catch (err) {
       setCampaignError(err.message || '체험단 안내를 읽지 못했어요.')
       if (err.needsPaste) setPasteOpen(true)
@@ -323,8 +324,11 @@ export default function QuickStart() {
       const cLink = String(campaign.campaignLink || '').trim()
       const cFetched = campaign.campaignInfo?.sourceUrl === cLink || lastCampaignFetched.current === cLink
       if (cLink && isCampaignLink(cLink) && !cFetched) {
-        const data = await loadCampaign(cLink)
-        if (data) working = campaignInfoToPatch(working, data)
+        const loaded = await loadCampaign(cLink)
+        if (loaded?.info) {
+          working = campaignInfoToPatch(working, loaded.info)
+          if (loaded.place) working = applyPlace(working, loaded.place)
+        }
       }
       // 2) 키워드를 안 적었으면 플레이스에서 만든 키워드를 쓴다.
       if (!(working.conditions.keywords || []).length && working.placeInfo) {

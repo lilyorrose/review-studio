@@ -55,8 +55,9 @@ export async function fetchCampaignInfo(link, { timeoutMs = 25000 } = {}) {
 
 /** 캠페인 정보를 화면에 보여 줄 줄로 바꾼다. (요약 카드) */
 export function campaignSummaryRows(info) {
-  const c = info?.campaign
-  if (!c) return []
+  // 서버 응답({campaign:{…}})과 캠페인에 저장해 둔 요약({businessName, …}) 둘 다 받는다.
+  const c = info?.campaign || info
+  if (!c || typeof c !== 'object') return []
   const rows = []
   const push = (label, value, tone = '') => {
     if (has(value)) rows.push({ label, value: String(value), tone })
@@ -74,7 +75,8 @@ export function campaignSummaryRows(info) {
   if (c.needMap) mission.push('지도')
   if (c.needBanner) mission.push('배너')
   push('미션', mission.join(' · '), mission.length ? 'brand' : '')
-  if (c.applyWindow?.end) push('신청 마감', c.applyWindow.end)
+  const applyEnd = c.applyWindow?.end || c.applyEnd
+  if (applyEnd) push('신청 마감', applyEnd)
   if (c.deadline) push('리뷰 마감', c.deadline)
   if (c.reviewWindow?.start) push('체험 기간', `${c.reviewWindow.start} ~ ${c.reviewWindow.end}`)
   if (c.visitTime) push('체험 시간', c.visitTime)
@@ -159,6 +161,10 @@ export function campaignInfoToPatch(campaign, info) {
       platformLabel: info.platformLabel,
       title: c.title,
       businessName: c.businessName,
+      region: c.region || '',
+      type: c.type || '',
+      channel: c.channel || '',
+      reward: c.reward || '',
       provide: c.provide,
       keywords: c.keywords || [],
       hashtags: c.hashtags || [],

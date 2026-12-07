@@ -121,6 +121,18 @@ check('요약 카드 줄 — 읽은 항목만 보여 준다', () => {
   assert.match(rows.find((r) => r.label === '미션').value, /1,500자 이상 · 사진 20장 이상/)
 })
 
+check('저장해 둔 요약으로도 카드 줄이 나온다', () => {
+  const c = newCampaign()
+  const next = campaignInfoToPatch(c, INFO)
+  const rows = campaignSummaryRows(next.campaignInfo)
+  const labels = rows.map((r) => r.label)
+  assert.equal(labels.includes('업체'), true)
+  assert.equal(labels.includes('제공 내역'), true)
+  assert.equal(labels.includes('신청 마감'), true)
+  assert.equal(labels.includes('리뷰 마감'), true)
+  assert.equal(rows.find((r) => r.label === '업체').value, '블루샥커피')
+})
+
 check('안내문 병합 — 조건은 찾은 값만, 매장 정보는 빈 칸만', () => {
   const c = newCampaign()
   const text = `[리뷰노트] 영일대 횟집 체험단

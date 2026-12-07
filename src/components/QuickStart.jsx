@@ -5,6 +5,14 @@ import { Icon } from '../ui.jsx'
 import { BLOG_PRESETS, blogPreset } from '../lib/blogTone.js'
 import { LENGTH_PRESETS } from '../lib/length.js'
 import { fetchPlaceInfo, isPlaceLink, placeToCampaign, placeSummaryLines } from '../lib/placeInfo.js'
+import {
+  fetchCampaignInfo,
+  isCampaignLink,
+  campaignInfoToPatch,
+  campaignSummaryRows,
+} from '../lib/campaignInfo.js'
+import { parseNotice } from '../lib/parse.js'
+import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { buildQuickDraft } from '../lib/quickdraft.js'
 import { countChars, titleInfo, countHeadings, paragraphStats } from '../lib/checks.js'
 import WriteBar from './WriteBar.jsx'
@@ -31,16 +39,81 @@ export function applyPlace(campaign, place) {
   }
 }
 
+/** 체험단 링크에서 읽은 조건 카드 — 초록(다 읽음) / 파랑(안내문 필요) */
+function CampaignSummary({ info }) {
+  const rows = campaignSummaryRows(info)
+  const ok = !info.needsPaste
+  return (
+    <div
+      className={`mt-2 rounded-xl border px-3 py-2.5 ${
+        ok ? 'border-[#d7e7db] bg-[#f6fbf7]' : 'border-[#d9e6f7] bg-[#f5f9ff]'
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span
+          className={`flex items-center gap-1 text-[14.5px] font-bold ${
+            ok ? 'text-[#1f6b45]' : 'text-[#1b64da]'
+          }`}
+        >
+          <Icon name={ok ? 'check' : 'spark'} className="h-4 w-4" />
+          {info.platformLabel || '체험단'}
+          {info.businessName ? ` · ${info.businessName}` : ''}
+        </span>
+        <span
+          className={`chip ${
+            ok ? 'bg-[#eaf5ee] text-[#1f6b45]' : 'bg-[#e8f3ff] text-[#1b64da]'
+          }`}
+        >
+          {info.recognized}/{info.total} 자동
+        </span>
+        {info.title && info.title !== info.businessName && (
+          <span className="text-[12.5px] text-[#6b7684]">{info.title}</span>
+        )}
+      </div>
+
+      <dl className="mt-1 space-y-0.5">
+        {rows.map((row) => (
+          <div key={row.label} className="flex gap-2 text-[13px] leading-relaxed">
+            <dt className="flex-none text-[#8b95a1]">{row.label}</dt>
+            <dd
+              className={`min-w-0 flex-1 break-words ${
+                row.label === '필수 키워드' ? 'font-semibold text-[#1b64da]' : 'text-[#333d4b]'
+              } ${row.label === '업체 링크' ? 'break-all text-[#2b6fd6]' : ''}`}
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {info.keywords?.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {info.keywords.map((k) => (
+            <span key={k} className="chip chip-brand">
+              {k}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function QuickStart() {
   const { campaign, patch, showToast, copy } = useApp()
   const { canGenerate, generate } = useGeneration()
   const [kwText, setKwText] = useState((campaign.conditions.keywords || []).join(', '))
   const [placeBusy, setPlaceBusy] = useState(false)
   const [placeError, setPlaceError] = useState('')
+  const [campaignBusy, setCampaignBusy] = useState(false)
+  const [campaignError, setCampaignError] = useState('')
+  const [pasteText, setPasteText] = useState('')
+  const [pasteOpen, setPasteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [resultOpen, setResultOpen] = useState(true)
   const [aiBusy, setAiBusy] = useState(false)
   const lastFetched = useRef(campaign.placeInfo?.link || '')
+  const lastCampaignFetched = useRef(campaign.campaignInfo?.sourceUrl || '')
 
   const blog = campaign.blog || {}
   const preset = blogPreset(blog.presetId)
@@ -54,6 +127,7 @@ export default function QuickStart() {
     Number(campaign.conditions?.minChars) || 0,
     LENGTH_PRESETS.find((l) => l.id === (campaign.length || 'normal'))?.chars || 1500
   )
+  const info = campaign.campaignInfo
 
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
@@ -112,6 +186,93 @@ export default function QuickStart() {
   }
 
   /* ---------------------------------------------------------------- */
+  /* 체험단 링크 → 키워드·사진 장수·글자 수·마감·플레이스 링크 자동 채움      */
+  /* ---------------------------------------------------------------- */
+  const loadCampaign = async (linkOverride) => {
+    const link = String(linkOverride ?? campaign.campaignLink ?? '').trim()
+    if (!link) {
+      showToast('체험단 링크를 먼저 넣어 주세요.')
+      return null
+    }
+    setCampaignBusy(true)
+    setCampaignError('')
+    try {
+      const data = await fetchCampaignInfo(link)
+      lastCampaignFetched.current = link
+      patch((c) => {
+        const next = campaignInfoToPatch(c, data)
+        return {
+          campaignLink: link,
+          campaignInfo: { ...next.campaignInfo, sourceUrl: data.sourceUrl || link },
+          business: next.business,
+          conditions: next.conditions,
+          industry: next.industry,
+          name: next.name,
+          parsed: next.parsed,
+          placeLink: next.placeLink,
+        }
+      })
+      setKwText((prev) => prev || (data.campaign?.keywords || []).join(', '))
+      if (data.needsPaste) {
+        setPasteOpen(true)
+        showToast(
+          data.platform === 'reviewnote'
+            ? '리뷰노트 기본 정보만 읽었어요. 안내문을 붙여넣으면 조건이 채워져요.'
+            : '기본 정보만 읽었어요. 안내문을 붙여넣으면 조건이 채워져요.'
+        )
+      } else {
+        showToast(`조건 ${data.recognized}개를 링크에서 바로 채웠어요.`)
+      }
+      // 업체 링크가 비어 있으면 캠페인 페이지의 플레이스 링크로 이어서 채운다.
+      const placeLink = data.campaign?.placeLink || ''
+      if (placeLink && !String(campaign.placeLink || '').trim() && placeLink !== lastFetched.current) {
+        await loadPlace(placeLink)
+      }
+      return data
+    } catch (err) {
+      setCampaignError(err.message || '체험단 안내를 읽지 못했어요.')
+      if (err.needsPaste) setPasteOpen(true)
+      return null
+    } finally {
+      setCampaignBusy(false)
+    }
+  }
+
+  const onCampaignPaste = (e) => {
+    const el = e.currentTarget
+    setTimeout(() => {
+      const value = (el.value || '').trim()
+      if (value && isCampaignLink(value) && value !== lastCampaignFetched.current) loadCampaign(value)
+      else if (value && !isCampaignLink(value)) setPasteOpen(true)
+    }, 40)
+  }
+
+  // 링크가 막혔을 때: 안내문 글을 여기에 붙여넣으면 0단계에서 바로 조건을 읽는다.
+  const runNoticeParse = (textOverride) => {
+    const text = typeof textOverride === 'string' ? textOverride : pasteText
+    if (!String(text || '').trim()) {
+      showToast('안내문 글을 먼저 붙여넣어 주세요.')
+      return
+    }
+    const result = parseNotice(text)
+    patch((c) => noticeToPatch(c, result, text))
+    setKwText(result.conditions.keywords.join(', '))
+    showToast(
+      result.recognized === 0
+        ? '조건을 찾지 못했어요. 키워드 칸에 직접 적어 주세요.'
+        : noticeFoundText(result)
+    )
+  }
+
+  const onNoticePaste = (e) => {
+    const el = e.currentTarget
+    setTimeout(() => {
+      const value = el.value || ''
+      if (value.trim().length >= 40) runNoticeParse(value)
+    }, 40)
+  }
+
+  /* ---------------------------------------------------------------- */
   /* ⚡ 한 번에 글쓰기 — 링크를 읽고, 규칙에 맞춰 초안을 바로 만든다          */
   /* ---------------------------------------------------------------- */
   const runOneClick = async () => {
@@ -129,6 +290,13 @@ export default function QuickStart() {
         if (place) working = applyPlace(working, place)
       } else if (campaign.placeInfo && !String(campaign.business?.name || '').trim()) {
         working = { ...working, business: { ...working.business, ...placeToCampaign(campaign.placeInfo)?.business } }
+      }
+      // 1-2) 체험단 링크가 있고 아직 안 읽었으면 조건을 먼저 채운다.
+      const cLink = String(campaign.campaignLink || '').trim()
+      const cFetched = campaign.campaignInfo?.sourceUrl === cLink || lastCampaignFetched.current === cLink
+      if (cLink && isCampaignLink(cLink) && !cFetched) {
+        const data = await loadCampaign(cLink)
+        if (data) working = campaignInfoToPatch(working, data)
       }
       // 2) 키워드를 안 적었으면 플레이스에서 만든 키워드를 쓴다.
       if (!(working.conditions.keywords || []).length && working.placeInfo) {
@@ -194,7 +362,7 @@ export default function QuickStart() {
               한 번에 글쓰기
             </h2>
             <p className="hint mt-1">
-              말투 고르고, 업체 링크 넣고, 먹은 메뉴만 몇 줄 적으면 초안이 바로 나와요.
+              말투 고르고, 링크 두 개(업체·체험단) 넣고, 먹은 메뉴만 몇 줄 적으면 초안이 바로 나와요.
             </p>
           </div>
           <button
@@ -358,9 +526,97 @@ export default function QuickStart() {
           )}
         </div>
 
-        {/* 3. 키워드 + 먹은 메뉴 */}
+        {/* 3. 체험단 링크 또는 안내문 */}
         <div className="mt-4 border-t border-[#f2f4f6] pt-3">
-          <p className="label">3. 키워드와 먹은 메뉴·체험 포인트</p>
+          <p className="label">3. 체험단 링크 또는 안내문</p>
+          <div className="mt-1.5 flex gap-1.5">
+            <input
+              className="input flex-1"
+              placeholder="reviewnote.co.kr/campaigns/… 또는 dinnerqueen.net/taste/…"
+              value={campaign.campaignLink || ''}
+              onChange={(e) => patch({ campaignLink: e.target.value })}
+              onPaste={onCampaignPaste}
+              onBlur={() => {
+                const v = String(campaign.campaignLink || '').trim()
+                if (v && isCampaignLink(v) && v !== lastCampaignFetched.current) loadCampaign(v)
+              }}
+              inputMode="url"
+            />
+            <button
+              type="button"
+              className="btn btn-primary flex-none"
+              onClick={() => loadCampaign()}
+              disabled={campaignBusy}
+            >
+              <Icon name="spark" className="h-4 w-4" />
+              {campaignBusy ? '읽는 중…' : '조건 불러오기'}
+            </button>
+          </div>
+
+          {campaignError && (
+            <p className="mt-1.5 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#b9473f]">
+              {campaignError}
+            </p>
+          )}
+
+          {info && <CampaignSummary info={info} />}
+
+          {info?.needsPaste && (
+            <p className="mt-1.5 rounded-lg bg-[#f5f9ff] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#2b6fd6]">
+              {info.message ||
+                '이 페이지는 로그인이 필요하거나 외부 접근이 막혀 있어요. 아래 칸에 안내문 글을 복사해서 붙여넣어 주세요'}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setPasteOpen((v) => !v)}
+            className="mt-2 flex w-full items-center justify-between rounded-lg bg-[#f9fafb] px-2.5 py-2 text-left text-[13.5px] font-semibold text-[#4e5968]"
+            aria-expanded={pasteOpen}
+          >
+            링크가 안 열리면 안내문 글을 여기에 붙여넣으세요
+            <span className="text-[12.5px] font-medium text-[#8b95a1]">
+              {pasteOpen ? '접기' : '펼치기'}
+            </span>
+          </button>
+
+          {pasteOpen && (
+            <div className="mt-1.5">
+              <textarea
+                className="input min-h-[120px] resize-y text-[14px] leading-relaxed"
+                placeholder={
+                  '리뷰노트·디너의여왕 안내문을 통째로 붙여넣으면 키워드·사진 장수·글자 수·마감·공정위 문구가 바로 채워져요.'
+                }
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                onPaste={onNoticePaste}
+              />
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => runNoticeParse()}>
+                  <Icon name="clipboard" className="h-3.5 w-3.5" />
+                  안내문에서 조건 읽기
+                </button>
+                {pasteText && (
+                  <button type="button" className="btn btn-line btn-xs" onClick={() => setPasteText('')}>
+                    비우기
+                  </button>
+                )}
+                <span className="hint">붙여넣으면 바로 읽어요. 1단계 안내문 칸과 같은 조건표를 씁니다.</span>
+              </div>
+            </div>
+          )}
+
+          {!info && !campaignError && !pasteOpen && (
+            <p className="hint mt-1.5">
+              디너의여왕은 링크만으로 키워드·사진 장수·글자 수까지 채워지고, 리뷰노트는 상세가 로그인해야
+              열려서 안내문을 붙여넣으면 채워져요.
+            </p>
+          )}
+        </div>
+
+        {/* 4. 키워드 + 먹은 메뉴 */}
+        <div className="mt-4 border-t border-[#f2f4f6] pt-3">
+          <p className="label">4. 키워드와 먹은 메뉴·체험 포인트</p>
           <input
             className="input mt-1.5"
             placeholder="필수 키워드 (쉼표로 구분) · 비우면 플레이스에서 만들어요"
@@ -383,9 +639,9 @@ export default function QuickStart() {
           <p className="hint mt-1">적은 내용만 사실로 쓰고, 모르는 값은 [확인 필요]로 남겨요.</p>
         </div>
 
-        {/* 4. 글 길이 */}
+        {/* 5. 글 길이 */}
         <div className="mt-4 border-t border-[#f2f4f6] pt-3">
-          <p className="label">4. 글 길이</p>
+          <p className="label">5. 글 길이</p>
           <div className="mt-1.5 grid grid-cols-3 gap-1.5">
             {LENGTH_PRESETS.map((l) => {
               const active = (campaign.length || 'normal') === l.id

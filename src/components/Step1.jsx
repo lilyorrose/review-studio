@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { parseNotice, parsePlacePaste } from '../lib/parse.js'
+import { BIZ_FIELDS, noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
 import { buildQuickDraft } from '../lib/quickdraft.js'
@@ -46,16 +47,6 @@ function Tri({ label, value, onChange }) {
   )
 }
 
-const BIZ_FIELDS = [
-  ['name', '상호'],
-  ['address', '주소'],
-  ['phone', '전화'],
-  ['hours', '영업시간'],
-  ['holiday', '정기휴무'],
-  ['parking', '주차'],
-  ['menus', '메뉴·가격'],
-]
-
 export default function Step1() {
   const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT } = useApp()
   const { loading, error, canGenerate, provider, model, generate } = useGeneration()
@@ -97,43 +88,12 @@ export default function Step1() {
       return
     }
     const result = parseNotice(text)
-    patch((c) => {
-      const merged = { ...c.conditions }
-      Object.entries(result.conditions).forEach(([key, value]) => {
-        const found = Array.isArray(value)
-          ? value.length > 0
-          : value !== null && value !== '' && value !== false && value !== undefined
-        if (found) merged[key] = value
-      })
-      const nextBiz = { ...c.business }
-      // 플레이스에서 받은 실제 매장 정보를 안내문의 애매한 문구로 덮지 않는다.
-      // 빈 칸이거나 '확인 필요'일 때만 안내문 값으로 채운다.
-      BIZ_FIELDS.forEach(([key]) => {
-        const found = result.business[key]
-        if (!found) return
-        const current = String(nextBiz[key] || '').trim()
-        if (!current || /확인\s*필요/.test(current)) nextBiz[key] = found
-      })
-      return {
-        noticeText: text,
-        conditions: merged,
-        parsed: {
-          recognized: result.recognized,
-          total: result.total,
-          fields: result.fields,
-          businessFound: BIZ_FIELDS.filter(([k]) => result.business[k]).map(([k]) => k),
-        },
-        industry: result.industry || c.industry,
-        business: nextBiz,
-        name: c.name === '새 캠페인' && result.businessName ? result.businessName : c.name,
-      }
-    })
+    patch((c) => noticeToPatch(c, result, text))
     setKwText(result.conditions.keywords.join(', '))
-    const bFound = BIZ_FIELDS.filter(([k]) => result.business[k]).length
     showToast(
       result.recognized === 0
         ? '조건을 찾지 못했어요. 아래 조건표에 직접 적어 주세요.'
-        : `${result.total}개 항목 중 ${result.recognized}개, 매장 정보 ${bFound}개를 찾았어요.`
+        : noticeFoundText(result)
     )
   }
 

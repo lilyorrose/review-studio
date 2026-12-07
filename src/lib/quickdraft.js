@@ -2,7 +2,7 @@
 // 원칙: 메모에 있는 말만 사실로 쓰고, 확인되지 않은 값은 [확인 필요]로 남긴다.
 // 가게·학원 홍보 모드(campaign.mode === 'promo')는 lib/promo.js 가 맡는다.
 import { industryLabel } from './templates.js'
-import { josa, pick, polite, splitClauses, joinClauses } from './text.js'
+import { josa, pick, polite, splitClauses, joinClauses, shortName } from './text.js'
 import { buildPromoDraft } from './promo.js'
 import { lengthChars } from './length.js'
 import { toneStyle } from './blogTone.js'
@@ -73,9 +73,9 @@ const PHOTO_BY_INDUSTRY = {
 
 // 글 길이별 골격 — 1000자 이내는 섹션을 덜고, 2000자 이상은 정보 블록을 더한다.
 const LENGTH_PLAN = {
-  short: { space: false, downside: false, priceBlock: false, tips: false, pad: true },
-  normal: { space: true, downside: true, priceBlock: true, tips: false, pad: true },
-  long: { space: true, downside: true, priceBlock: true, tips: true, pad: true },
+  short: { space: false, downside: false, tips: false, pad: true },
+  normal: { space: true, downside: true, tips: false, pad: true },
+  long: { space: true, downside: true, tips: true, pad: true },
 }
 
 // 한 문단 3~10줄 — 사진-한 줄-사진 패턴을 만들지 않도록 설명을 3줄 이상 묶는다.
@@ -121,7 +121,7 @@ function addInfoSections(lines, target, ctx) {
     blocks.push({
       title: '메뉴 자세히 보기',
       paras: menus.map((m, i) => [
-        `${m.name}${m.price ? `은 ${m.price}이에요.` : '도 메뉴에 있어요.'}`,
+        `${m.name}${m.price ? ` : ${m.price}` : ' : 가격은 메뉴판에서 확인'}`,
         m.desc ? `${m.desc}` : '사진으로 양과 구성을 먼저 보여 드릴게요.',
         i % 3 === 0
           ? '가격은 매장 메뉴판 기준이라 방문 전에 한 번 더 확인하시면 좋아요.'
@@ -150,8 +150,8 @@ function addInfoSections(lines, target, ctx) {
   const infoParas = []
   if (place?.hours || place?.holiday) {
     infoParas.push([
-      place?.hours ? `영업시간은 ${place.hours}예요.` : '영업시간은 방문 전에 확인해 주세요.',
-      place?.holiday ? `${place.holiday}예요.` : '휴무일은 방문 전에 한 번 확인하시면 좋아요.',
+      place?.hours ? `영업시간은 ${place.hours}이고, 방문 전에 한 번 확인하시면 좋아요.` : '영업시간은 방문 전에 확인해 주세요.',
+      place?.holiday ? `휴무는 ${place.holiday}입니다.` : '휴무일은 방문 전에 한 번 확인하시면 좋아요.',
       '늦은 시간에 방문할 때는 전화로 확인하는 편이 안전해요.',
     ])
   }
@@ -324,26 +324,25 @@ export function buildQuickDraft(campaign) {
     return trimmed.length > 22 ? trimmed.slice(0, 22).trim() : trimmed
   })()
 
-  // 제목 후보는 모두 공백 포함 25자 이내·특수문자 없이 만든다.
+  // 제목·해시태그는 짧은 상호를 쓴다. (긴 상호가 잘려 어색해지지 않게)
+  const shortLabel = shortName(name) || name
   const titleCandidates = Array.from(
     new Set(
       [
-        fitTitle(mainKeyword, name, provide ? `${provide} 후기` : ''),
-        fitTitle(name, mainKeyword),
-        fitTitle(mainKeyword, hookFromMemo, name),
+        fitTitle(mainKeyword, shortLabel, provide ? `${provide} 후기` : ''),
+        fitTitle(shortLabel, mainKeyword),
+        fitTitle(mainKeyword, hookFromMemo, shortLabel),
       ].filter(Boolean)
     )
   )
-  const title = titleCandidates[0] || fitTitle(mainKeyword, name)
+  const title = titleCandidates[0] || fitTitle(mainKeyword, shortLabel)
 
   const lines = []
   lines.push(
     name
-      ? `이 포스팅은 ${name}에서 ${pick(cond.provide, '제공 서비스')}${josa(
-          pick(cond.provide, '서비스'),
-          '을',
-          '를'
-        )} 제공받아 작성했습니다.`
+      ? cond.provide
+        ? `이 포스팅은 ${name}에서 ${provide}${josa(provide, '을', '를')} 제공받아 작성했습니다.`
+        : `이 포스팅은 ${name}에서 제공받은 체험으로 작성했습니다.`
       : ''
   )
   lines.push('')
@@ -437,21 +436,6 @@ export function buildQuickDraft(campaign) {
     )
     lines.push('')
     lines.push(`[사진] ${PHOTO_BY_INDUSTRY[industry]?.[0] || '대표 메뉴 클로즈업'}`)
-    lines.push('')
-  }
-
-  // 메뉴와 가격 — 플레이스에서 읽은 값이 있으면 표처럼 정리한다. (없으면 생략)
-  const prices = menuLines(place, 6)
-  if (plan.priceBlock && prices.length) {
-    lines.push('## 메뉴와 가격')
-    lines.push('')
-    lines.push(`매장 메뉴판 기준으로 정리한 가격이에요.`)
-    lines.push(`${name}에서 확인한 값이라 방문 전에 한 번 더 보시면 좋아요.`)
-    lines.push('아래 가격은 대표 메뉴 위주로 골라 적었습니다.')
-    lines.push('')
-    lines.push(...prices)
-    lines.push('')
-    lines.push('[사진] 메뉴판')
     lines.push('')
   }
 
@@ -595,7 +579,7 @@ export function buildQuickDraft(campaign) {
           new Set([
             `#${region}${industryLabel(industry).split('·')[0]}`,
             ...autoKeywords.map((k) => `#${k.replace(/\s+/g, '')}`),
-            `#${name.replace(/\s+/g, '')}`,
+            `#${shortLabel.replace(/\s+/g, '')}`,
           ])
         )
           .slice(0, 10)

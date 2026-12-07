@@ -71,6 +71,16 @@ export const joinClauses = (list) =>
 
 export const unique = (list) => Array.from(new Set((list || []).filter(Boolean)))
 
+// 제목·해시태그처럼 짧아야 하는 곳에 쓰는 상호 — 앞 두 단어, 14자까지.
+export const shortName = (name) => {
+  const text = String(name || '').trim()
+  if (!text) return ''
+  const parts = text.split(/\s+/).filter(Boolean)
+  const joined = parts.slice(0, 2).join(' ')
+  const out = joined.length <= 14 ? joined : parts[0] || text
+  return out.length <= 14 ? out : out.slice(0, 14).trim()
+}
+
 export const cut = (text, max) => {
   const t = String(text || '').trim()
   if (t.length <= max) return t

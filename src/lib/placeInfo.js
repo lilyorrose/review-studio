@@ -2,6 +2,8 @@
 // GitHub Pages는 CORS로 네이버를 직접 못 부르기 때문에 서버리스 API를 거친다.
 // 가져온 정보는 매장 정보·메뉴·특징 데이터뿐이고, 사진은 내려받지 않는다.
 
+import { shortName } from './text.js'
+
 export const PLACE_API =
   'https://sunnylab-site.vercel.app/api/place-info'
 
@@ -107,14 +109,14 @@ export function suggestKeywords(place) {
     .map((s) => s.trim())
     .filter(Boolean)
   const first = categories[0] || ''
-  const nameWord = String(place?.name || '')
+  const nameWord = shortName(place?.name) || String(place?.name || '')
     .replace(/\s*(점|지점|본점)$/, '')
     .split(/\s+/)
     .pop()
   const out = []
   if (region && first) out.push(`${region} ${first}`)
   if (first && nameWord && !first.includes(nameWord)) out.push(`${region ? `${region} ` : ''}${nameWord}`)
-  if (place?.name) out.push(place.name)
+  if (place?.name && nameWord !== place.name) out.push(nameWord)
   return Array.from(new Set(out.filter(Boolean))).slice(0, 3)
 }
 
@@ -122,12 +124,11 @@ export function suggestKeywords(place) {
 export function placeSummaryLines(place) {
   if (!place) return []
   const lines = []
-  if (place.category) lines.push(place.category)
   if (place.roadAddress || place.address) lines.push(place.roadAddress || place.address)
   if (place.phone) lines.push(place.phone)
   if (place.hoursText) lines.push(`영업 ${place.hoursText}`)
   if (place.holiday) lines.push(place.holiday)
   if (place.parking) lines.push(`주차 ${place.parking}`)
-  if (place.menus?.length) lines.push(`메뉴 ${place.menus.length}개`)
+  if (place.menus?.length) lines.push(`메뉴 ${place.menus.length}가지`)
   return lines
 }

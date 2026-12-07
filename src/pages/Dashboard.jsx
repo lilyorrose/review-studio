@@ -36,6 +36,7 @@ export default function Dashboard() {
           tone: c.tone,
           business: c.business,
           mode: campaignMode(c),
+          memo: c.memo,
         }),
       })),
     [state]

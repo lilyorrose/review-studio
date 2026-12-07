@@ -70,7 +70,15 @@ export default function ConditionSummary({ campaign, compact = false }) {
           <ConditionRow label="공정위 문구" value={yn(c.needFairTrade)} missing={c.needFairTrade === null} />
           <ConditionRow label="영수증 리뷰" value={yn(c.needReceipt)} missing={c.needReceipt === null} />
           <ConditionRow label="배너 삽입" value={yn(c.needBanner)} missing={c.needBanner === null || c.needBanner === undefined} />
+          {!compact && c.visitTime ? <ConditionRow label="방문 가능 요일·시간" value={c.visitTime} /> : null}
         </div>
+
+        {c.ownerRequests ? (
+          <div className="rounded-lg bg-[#fff8e6] px-3 py-2">
+            <p className="text-[13.5px] font-semibold text-[#8a5a00]">사장님 요청 (본문에 녹이기)</p>
+            <p className="mt-0.5 break-words text-[13.5px] leading-relaxed text-[#4e5968]">{c.ownerRequests}</p>
+          </div>
+        ) : null}
 
         {(c.needVideo || c.needMap || c.aiBanned || c.needBanner) && (
           <div className="flex flex-wrap gap-1.5">

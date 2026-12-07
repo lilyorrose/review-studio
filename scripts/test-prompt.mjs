@@ -10,6 +10,11 @@ import {
   titleInfo,
   paragraphStats,
   photoRhythm,
+  keywordSpread,
+  ownerRequestHits,
+  experienceFlags,
+  volatileInfo,
+  tipAmountCheck,
 } from '../src/lib/checks.js'
 import { newCampaign } from '../src/lib/store.js'
 
@@ -268,6 +273,82 @@ check('프롬프트: 제목 25자·소주제 4개·문단 3~10줄 규칙', () =>
   assert.match(p, /공백 포함 25자 이내/)
   assert.match(p, /인용구 소주제\) 4개 이상/)
   assert.match(p, /한 문단 3~10줄/)
+})
+
+check('프롬프트: 자료가 적을 때 · 구술 메모 · 사장님 요청 · 출력 구성', () => {
+  const c = baseCampaign({ memo: '음 그니까 국물이 진했고 바지락이랑 새우 들어간 것 같았음' })
+  c.conditions.ownerRequests = '국내산 재료 강조'
+  const prompt = buildPrompt({ campaign: c, settings: {}, voice: {} })
+  assert.match(prompt, /자료가 적을 때 글쓰는 법/)
+  assert.match(prompt, /자료를 더 달라고 묻지 말고/)
+  assert.match(prompt, /업체 소개\(방문 전 참고 정보\)와 실제 방문 후기를 문단으로 구분/)
+  assert.match(prompt, /\(확인\) 표시는 경험이 꼭 필요한 핵심 문장/)
+  assert.match(prompt, /말하듯 적은 메모 처리/)
+  assert.match(prompt, /메모에는 바지락과 새우, 메뉴판에는 아귀와 홍합/)
+  assert.match(prompt, /사장님 요청 사항\(따로 나열하지 말고 본문 흐름에 자연스럽게 녹일 것\): 국내산 재료 강조/)
+  assert.match(prompt, /\[제목 후보\]/)
+  assert.match(prompt, /\[확인 필요 목록\]/)
+  assert.match(prompt, /손님 얼굴이 나온 사진은 모자이크/)
+  assert.match(prompt, /주차비 같은 방문 팁은 실제 금액/)
+  // 메모가 없을 때도 경험을 지어내지 않는다
+  const noMemo = buildPrompt({ campaign: baseCampaign({ memo: '' }), settings: {}, voice: {} })
+  assert.match(noMemo, /맛·향·식감·직원 응대·대기 시간·만족도 같은 경험은 지어내지 말고/)
+})
+
+check('검수: 키워드 분산 · 사장님 요청 · 허위 경험 · 바뀔 수 있는 정보', () => {
+  const body = [
+    '안녕하세요 오늘은 포항 추어탕 후기예요.',
+    '',
+    '## 매장 정보',
+    '⏰ 영업시간 : 10:00-21:00',
+    '추어탕 한 그릇 11,000원이에요.',
+    '',
+    '## 추어탕',
+    '국물이 정말 진하고 고소했어요.',
+    '사장님이 친절하게 설명해 주셨어요.',
+    '국내산 미꾸라지를 쓴다고 해요.',
+    '',
+    '## 마무리',
+    '포항 추어탕 생각나면 또 올게요.',
+    '주차비는 유료예요.',
+  ].join('\n')
+  const spread = keywordSpread(body, ['포항 추어탕'])
+  assert.equal(spread[0].intro, true)
+  assert.equal(spread[0].end, true)
+  assert.equal(spread[0].clustered, false)
+
+  const hits = ownerRequestHits(body, '국내산 미꾸라지 강조 / 단체석 언급')
+  assert.equal(hits[0].ok, true)
+  assert.equal(hits[1].ok, false)
+
+  const flags = experienceFlags(body, '국물이 진했다')
+  assert.ok(flags.some((f) => /고소/.test(f.line) && f.terms.includes('고소')))
+  assert.ok(flags.some((f) => /친절/.test(f.line)))
+  assert.ok(!flags.some((f) => /국내산/.test(f.line)), '출처를 밝힌 문장은 빼기')
+
+  const vol = volatileInfo(body)
+  assert.ok(vol.some((v) => v.kind === '영업시간'))
+  assert.ok(vol.some((v) => v.kind === '가격'))
+
+  assert.equal(tipAmountCheck(body), false)
+  assert.equal(tipAmountCheck('주차비는 1시간 2,000원이에요.'), true)
+  assert.equal(tipAmountCheck('주차는 건물 뒤에 하면 돼요.'), null)
+
+  const c = baseCampaign({ memo: '국물이 진했다' })
+  c.conditions.ownerRequests = '국내산 미꾸라지 강조'
+  const a = analyze({
+    draft: { title: '포항 추어탕 전주추어탕', body: body + '\n[동영상] 끓는 모습\n주소 : [확인 필요]', hashtags: '' },
+    conditions: c.conditions,
+    settings: {},
+    tone: c.tone,
+    business: c.business,
+    memo: c.memo,
+  })
+  assert.equal(a.checklist.find((i) => i.id === 'owner_req').auto, true)
+  assert.equal(a.checklist.find((i) => i.id === 'video').auto, true)
+  assert.equal(a.checklist.find((i) => i.id === 'confirm_left').auto, false)
+  assert.equal(a.checklist.find((i) => i.id === 'tip_amount').auto, false)
+  assert.ok(a.experienceFlags.length >= 2)
 })
 
 console.log(results.join('\n'))

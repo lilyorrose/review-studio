@@ -39,6 +39,7 @@ export function useGeneration() {
           thread: parts.thread || c.extras.thread,
           tips: parts.tips || c.extras.tips,
           postCheck: parts.postCheck || c.extras.postCheck,
+          checkList: parts.checkList || c.extras.checkList || '',
         },
         ...(goComplete ? { step: 2 } : {}),
       }))

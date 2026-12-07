@@ -53,6 +53,24 @@ export async function fetchCampaignInfo(link, { timeoutMs = 25000 } = {}) {
   }
 }
 
+/**
+ * 링크가 막혀 안내문을 붙여넣은 뒤: '안내문을 붙여넣어 달라'는 안내를 내리고
+ * 읽은 항목 수를 안내문 기준으로 바꾼다.
+ */
+export function markNoticeParsed(info, result) {
+  if (!info) return info
+  return {
+    ...info,
+    needsPaste: false,
+    message: '',
+    recognized: result.recognized,
+    total: result.total,
+    fromNotice: true,
+    missing: (result.fields || []).filter((f) => !f.ok).map((f) => f.label),
+    provide: info.provide || result.conditions?.provide || '',
+  }
+}
+
 /** 캠페인 정보를 화면에 보여 줄 줄로 바꾼다. (요약 카드) */
 export function campaignSummaryRows(info) {
   // 서버 응답({campaign:{…}})과 캠페인에 저장해 둔 요약({businessName, …}) 둘 다 받는다.

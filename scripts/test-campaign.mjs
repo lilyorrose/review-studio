@@ -5,6 +5,7 @@ import {
   isCampaignLink,
   campaignInfoToPatch,
   campaignSummaryRows,
+  markNoticeParsed,
 } from '../src/lib/campaignInfo.js'
 import { parseNotice } from '../src/lib/parse.js'
 import { noticeToPatch, BIZ_FIELDS } from '../src/lib/noticeMerge.js'
@@ -172,6 +173,18 @@ check('저장 상태에 체험단 링크·요약이 남는다', () => {
   const old = normalizeState({ ...defaultState(), campaigns: [{ ...c, campaignLink: undefined, campaignInfo: undefined }] })
   assert.equal(old.campaigns[0].campaignLink, '')
   assert.equal(old.campaigns[0].campaignInfo, null)
+})
+
+check('안내문을 붙여넣으면 카드의 안내가 내려간다', () => {
+  const next = campaignInfoToPatch(newCampaign(), { ...INFO, needsPaste: true, message: '안내문을 붙여넣어 주세요' })
+  assert.equal(next.campaignInfo.needsPaste, true)
+  const result = parseNotice('■ 필수 키워드 : 판교 미나리삼겹\n■ 사진 15장 이상')
+  const after = markNoticeParsed(next.campaignInfo, result)
+  assert.equal(after.needsPaste, false)
+  assert.equal(after.message, '')
+  assert.equal(after.fromNotice, true)
+  assert.equal(after.recognized, result.recognized)
+  assert.equal(after.provide, '모바일 상품권 2만원')
 })
 
 console.log(results.join('\n'))

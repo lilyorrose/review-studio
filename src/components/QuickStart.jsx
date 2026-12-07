@@ -10,6 +10,7 @@ import {
   isCampaignLink,
   campaignInfoToPatch,
   campaignSummaryRows,
+  markNoticeParsed,
 } from '../lib/campaignInfo.js'
 import { parseNotice } from '../lib/parse.js'
 import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
@@ -66,6 +67,9 @@ function CampaignSummary({ info }) {
         >
           {info.recognized}/{info.total} 자동
         </span>
+        {info.fromNotice && (
+          <span className="chip bg-[#eaf5ee] text-[#1f6b45]">안내문에서 읽음</span>
+        )}
         {info.title && info.title !== info.businessName && (
           <span className="text-[12.5px] text-[#6b7684]">{info.title}</span>
         )}
@@ -255,7 +259,14 @@ export default function QuickStart() {
       return
     }
     const result = parseNotice(text)
-    patch((c) => noticeToPatch(c, result, text))
+    patch((c) => {
+      const next = noticeToPatch(c, result, text)
+      return {
+        ...next,
+        // 링크 카드가 '안내문을 붙여넣어 달라'고 하던 상태면 안내문 기준으로 바꾼다.
+        campaignInfo: c.campaignInfo ? markNoticeParsed(c.campaignInfo, result) : c.campaignInfo,
+      }
+    })
     setKwText(result.conditions.keywords.join(', '))
     showToast(
       result.recognized === 0

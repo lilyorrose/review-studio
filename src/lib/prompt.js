@@ -9,6 +9,7 @@ import {
 import { buildPromoPrompt } from './promo.js'
 import { lengthChars } from './length.js'
 import { tonePromptOf, blogPreset } from './blogTone.js'
+import { houseStylePrompt } from './houseStyle.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -397,6 +398,11 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 본문 안의 [확인 필요]·(확인) 항목은 글 마지막 "확인 필요:" 줄에 요약해 줘.`,
     ].join('\n')
   )
+
+  // 내 표준 서식·노하우(perfume7942) — 앞쪽 규칙과 충돌하면 이 블록이 우선
+  if (blogPresetInfo.id === 'perfume7942') {
+    parts.push(houseStylePrompt({ targetChars, photoMin: cond.photoMin }))
+  }
 
   parts.push(
     [

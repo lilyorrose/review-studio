@@ -6,7 +6,11 @@ export const pick = (v, fallback = '[확인 필요]') =>
 
 // 받침에 따라 조사를 고른다 (예: '수업 1개' → '를', '교재' → '를')
 export const josa = (word, withBatchim, withoutBatchim) => {
-  const t = String(word || '').trim()
+  // 끝에 붙은 괄호·따옴표·마침표는 빼고 마지막 글자로 판단한다.
+  // 예: '대게 회 2인 (95,000원 상당)' → '당' → 을
+  const t = String(word || '')
+    .trim()
+    .replace(/[)\]}>'"”’」』\s.!?,、]+$/, '')
   if (!t) return withoutBatchim
   const code = t.charCodeAt(t.length - 1)
   if (code < 0xac00 || code > 0xd7a3) return withoutBatchim

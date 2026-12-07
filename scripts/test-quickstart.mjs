@@ -116,6 +116,17 @@ check('말투: PC는 블로그별 글쓰기 주소, 모바일은 모바일 글�
   )
 })
 
+check('공정위 문장: 제공 내역의 천 단위 쉼표는 자르지 않는다', () => {
+  const q = buildQuickDraft(
+    makeCampaign({ conditions: { ...makeCampaign().conditions, provide: '대게 회 2인 (95,000원 상당)' } })
+  )
+  assert.match(q.body, /대게 회 2인 \(95,000원 상당\)을 제공받아 작성했습니다/)
+  const two = buildQuickDraft(
+    makeCampaign({ conditions: { ...makeCampaign().conditions, provide: '물회 2인 세트 + 음료 2잔' } })
+  )
+  assert.match(two.body, /물회 2인 세트를 제공받아 작성했습니다/)
+})
+
 check('말투: 프리셋마다 생성기 문체가 다르다', () => {
   const a = buildQuickDraft(makeCampaign({ blog: { presetId: 'mathpohang' } }))
   const b = buildQuickDraft(makeCampaign({ blog: { presetId: 'pohangblogpro' } }))

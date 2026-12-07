@@ -317,7 +317,11 @@ export function buildQuickDraft(campaign) {
   const hasOppa = /오빠/.test(c.memo || '')
 
   // 공정위 문장·제목에 쓰는 제공 내역은 첫 항목만 짧게 (긴 목록이 문장을 잡아먹지 않게)
-  const provide = String(cond.provide || '').split(/[+·,★]/)[0].trim().slice(0, 40)
+  // '95,000원' 같은 천 단위 콤마는 나누지 않는다.
+  const provide = String(cond.provide || '')
+    .split(/[+·★]|,(?!\d{3}(?!\d))/)[0]
+    .trim()
+    .slice(0, 40)
   const hookFromMemo = (() => {
     const src = clauses.find((x) => /맛|향|느낌|특이|좋았|만족/.test(x)) || firstLine
     if (!src) return ''

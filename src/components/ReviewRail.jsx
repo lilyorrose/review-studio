@@ -25,6 +25,9 @@ export default function ReviewRail({ campaign, analysis }) {
   const biz = campaign.business || {}
   const chars = analysis.chars
   const timeIssues = analysis.timeIssues || []
+  const titleInfo = analysis.titleInfo || { length: 0, noSpace: 0, max: 25, over: 0, specials: [], empty: true, ok: false }
+  const paras = analysis.paragraphs || { count: 0, short: 0, long: 0 }
+  const rhythm = analysis.photoRhythm || { slots: 0, oneLine: 0, isPattern: false }
 
   const replacePhrase = (find, suggest) => {
     if (!find) return
@@ -92,6 +95,43 @@ export default function ReviewRail({ campaign, analysis }) {
           <p className="hint mt-2">두 값이 같으면 1단계 업체 정보에서 영업시간을 다시 확인해 주세요.</p>
         </RailCard>
       )}
+
+      <RailCard
+        title="제목 점검"
+        right={
+          <Badge tone={titleInfo.empty ? 'gray' : titleInfo.ok ? 'ok' : 'warn'}>
+            {titleInfo.empty ? '없음' : `${titleInfo.length}/${titleInfo.max}자`}
+          </Badge>
+        }
+      >
+        {titleInfo.empty ? (
+          <p className="hint">제목을 넣으면 25자와 특수문자를 함께 확인해요.</p>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-[13.5px] text-[#4e5968]">
+              공백 포함 <b className="text-[#191f28]">{titleInfo.length}자</b> · 공백 제외{' '}
+              {titleInfo.noSpace}자
+            </p>
+            <Bar
+              value={Math.min(100, Math.round((titleInfo.length / titleInfo.max) * 100))}
+              tone={titleInfo.length > titleInfo.max ? 'warn' : 'ok'}
+            />
+            {titleInfo.over > 0 && (
+              <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
+                <b className="font-semibold">25자보다 {titleInfo.over}자 길어요</b>
+                <span className="mt-0.5 block">뒤의 후킹 꼬리부터 줄이고, 지역·업종·상호는 남겨 주세요.</span>
+              </div>
+            )}
+            {titleInfo.specials.length > 0 && (
+              <div className="rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[13px] leading-[1.55] text-[#b9473f]">
+                <b className="font-semibold">특수문자 {titleInfo.specials.join(' ')}</b>
+                <span className="mt-0.5 block">느낌표·물음표·따옴표·쉼표·이모지는 빼는 편이 좋아요. 상호의 & · - 는 그대로 둡니다.</span>
+              </div>
+            )}
+            <p className="hint">메인 키워드를 제목 앞쪽에 두면 검색에 유리해요.</p>
+          </div>
+        )}
+      </RailCard>
 
       <RailCard
         title="글자 수"
@@ -329,6 +369,19 @@ export default function ReviewRail({ campaign, analysis }) {
             사진 {cond.photoMin}장 조건 · {analysis.counts.photos >= cond.photoMin ? '충족' : `${cond.photoMin - analysis.counts.photos}장 부족`}
           </p>
         ) : null}
+        <div className="mt-2 space-y-1 border-t border-[#f2f4f6] pt-2">
+          <p className={`text-[13px] leading-[1.55] ${paras.short > 0 ? 'text-[#8f6623]' : 'text-[#6b7684]'}`}>
+            문단 {paras.count}개 · 3줄 미만 {paras.short}개
+          </p>
+          {paras.short > 0 && (
+            <p className="hint">한 문단은 3~10줄이 좋아요. 한 줄짜리 문단은 앞뒤 문장과 붙여 주세요.</p>
+          )}
+          {rhythm.isPattern && (
+            <p className="hint text-[#8f6623]">
+              사진-한 줄-사진이 반복돼요. 사진 뒤에는 3줄 이상 설명을 붙여 주세요.
+            </p>
+          )}
+        </div>
       </RailCard>
     </div>
   )

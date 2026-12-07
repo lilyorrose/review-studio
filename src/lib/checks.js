@@ -38,8 +38,75 @@ export const CERTAIN_PHRASES = [
   { find: '최상', suggest: '좋은 편' },
 ]
 
+// 검색형 제목 기본값 — 공백 포함 25자, 장식용 특수문자 없이
+// (블로그 기본서 초급편 · 2026-12-07). 상호에 원래 들어간 & · - 는 허용한다.
+export const TITLE_MAX = 25
+const TITLE_SPECIAL_RE = /[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ\s&-]/gu
+
+export function titleInfo(title) {
+  const t = String(title || '').trim()
+  const specials = Array.from(new Set(t.match(TITLE_SPECIAL_RE) || []))
+  const length = t.length
+  return {
+    length,
+    noSpace: t.replace(/\s/g, '').length,
+    max: TITLE_MAX,
+    over: Math.max(0, length - TITLE_MAX),
+    specials,
+    empty: !t,
+    ok: Boolean(t) && length <= TITLE_MAX && specials.length === 0,
+  }
+}
+
+// 문단 리듬 — 한 문단 3~10줄. 제목·목록·사진 자리·공정위 문구는 문단 줄 수에서 뺀다.
+const isSkippableLine = (line) =>
+  /^\s*(#{2,3}\s|■\s|[-•*]\s|\[사진|\[지도|\[배너|\[동영상)/.test(line) ||
+  /(제공받아\s*작성|경제적\s*이해관계)/.test(line)
+
+export function paragraphStats(body) {
+  const blocks = String(body || '')
+    .split(/\n\s*\n/)
+    .map((block) => block.split('\n').filter((line) => line.trim()))
+    .map((lines) => lines.filter((line) => !isSkippableLine(line)))
+    .filter((lines) => lines.length > 0)
+  const counts = blocks.map((lines) => lines.length)
+  return {
+    count: counts.length,
+    short: counts.filter((n) => n < 3).length,
+    long: counts.filter((n) => n > 10).length,
+    min: counts.length ? Math.min(...counts) : 0,
+    max: counts.length ? Math.max(...counts) : 0,
+  }
+}
+
+// "사진-한 줄-사진" 반복 — 사진 자리 사이에 설명이 한 줄뿐인 구간을 센다.
+export function photoRhythm(body) {
+  const lines = String(body || '').split('\n')
+  const slots = []
+  lines.forEach((line, i) => {
+    if (/^\s*\[사진/.test(line)) slots.push(i)
+  })
+  let oneLine = 0
+  for (let k = 0; k + 1 < slots.length; k += 1) {
+    const between = lines
+      .slice(slots[k] + 1, slots[k + 1])
+      .filter((line) => line.trim())
+      .filter((line) => !/^\s*(#{2,3}\s|\[지도|\[배너|\[동영상)/.test(line))
+    const chars = between.join('').replace(/\s/g, '').length
+    // 사진만 이어 붙인 묶음(0줄)은 정상이고, 설명이 딱 한 줄인 구간만 센다.
+    if (between.length === 1 && chars < 80) oneLine += 1
+  }
+  return {
+    slots: slots.length,
+    oneLine,
+    isPattern: oneLine >= 3 && oneLine >= Math.ceil(slots.length / 2),
+  }
+}
+
 export const CHECKLIST = [
   { id: 'title_kw', label: '제목에 필수 키워드 포함' },
+  { id: 'title_len', label: '제목 25자 이내 · 특수문자 없음' },
+  { id: 'subheads', label: '인용구 소주제 4개 이상' },
   { id: 'body_kw', label: '본문에 필수 키워드 모두 포함' },
   { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
   { id: 'chars', label: '최소 글자 수 충족' },
@@ -59,6 +126,8 @@ export const CHECKLIST = [
 // 가게·학원 홍보 모드 체크리스트 — 공정위·배너·체험단 미션 항목이 들어가지 않는다.
 export const PROMO_CHECKLIST = [
   { id: 'title_kw', label: '제목에 지역·업종 키워드 포함' },
+  { id: 'title_len', label: '제목 25자 이내 · 특수문자 없음' },
+  { id: 'subheads', label: '인용구 소주제 4개 이상' },
   { id: 'body_kw', label: '본문에 지역·업종 키워드 포함' },
   { id: 'chars', label: '글자 수 충족' },
   { id: 'photos', label: '사진 장수 충족' },
@@ -278,6 +347,9 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const tags = countHashtags(body, hashtags)
   const hasMap = /^\s*\[지도/m.test(body) || /(네이버\s*지도)/.test(body)
   const hasFairTrade = /(제공받아\s*작성|제공\s*받아\s*작성|경제적\s*이해관계|공정위)/.test(body)
+  const titleCheck = titleInfo(title)
+  const paragraphs = paragraphStats(body)
+  const rhythm = photoRhythm(body)
 
   const keywordHits = (conditions?.keywords || []).map((kw) => ({
     kw,
@@ -302,6 +374,8 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
 
   const auto = {
     title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
+    title_len: title ? titleCheck.ok : null,
+    subheads: countHeadings(body) >= 4,
     body_kw:
       (conditions?.keywords || []).length > 0 &&
       (conditions?.keywords || []).every((kw) => countOccurrences(body, kw) > 0),
@@ -333,6 +407,9 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const done = items.filter((i) => i.checked).length
 
   return {
+    titleInfo: titleCheck,
+    paragraphs,
+    photoRhythm: rhythm,
     chars,
     tier: charTier(chars.noSpace),
     tiers: CHAR_TIERS,

@@ -3,7 +3,14 @@
 import assert from 'node:assert/strict'
 import { buildPrompt, splitDraft } from '../src/lib/prompt.js'
 import { buildQuickDraft, polite, splitClauses } from '../src/lib/quickdraft.js'
-import { analyze, findBannerIssues, keywordWeak } from '../src/lib/checks.js'
+import {
+  analyze,
+  findBannerIssues,
+  keywordWeak,
+  titleInfo,
+  paragraphStats,
+  photoRhythm,
+} from '../src/lib/checks.js'
 import { newCampaign } from '../src/lib/store.js'
 
 let pass = 0
@@ -205,6 +212,62 @@ check('나누기: 사진 배치 팁·게시 전 확인', () => {
   assert.equal(r.tips, '1. 외관')
   assert.equal(r.postCheck, '마감 12/9')
   assert.equal(r.body, '본문입니다')
+})
+
+/* 6. 검색형 제목·문단 기본값 (블로그 기본서 초급편 · 2026-12-07) */
+check('제목: 25자 초과와 특수문자를 잡는다', () => {
+  assert.equal(titleInfo('포항 추어탕 맛집 전주추어탕').ok, true)
+  const long = titleInfo('포항 추어탕 맛집 전주추어탕, 비린 맛 없이 깔끔한 추어탕 후기!')
+  assert.ok(long.over > 0)
+  assert.ok(long.specials.includes(','))
+  assert.ok(long.specials.includes('!'))
+  assert.equal(long.ok, false)
+})
+check('내장 생성기: 제목 후보가 모두 25자 이내·특수문자 없음', () => {
+  const q = buildQuickDraft(
+    baseCampaign({ conditions: { ...baseCampaign().conditions, provide: '추어탕 2인분 세트' } })
+  )
+  q.titleCandidates.forEach((t) => {
+    assert.ok(t.length <= 25, `${t} (${t.length}자)`)
+    assert.equal(titleInfo(t).specials.length, 0, `${t}에 특수문자`)
+  })
+})
+check('문단: 3줄 미만 문단과 사진-한 줄-사진을 센다', () => {
+  const flat =
+    '한 줄\n\n[사진] 외관\n\n한 줄\n\n[사진] 내부\n\n한 줄\n\n[사진] 메뉴\n\n한 줄\n\n[사진] 상차림\n\n한 줄'
+  assert.ok(photoRhythm(flat).isPattern)
+  const ok = paragraphStats(
+    '[사진] a\n\n한 줄\n둘째 줄\n셋째 줄\n\n## 소제목\n\n[사진] b\n\n가\n나\n다'
+  )
+  assert.equal(ok.short, 0)
+})
+check('내장 생성기: 본문 문단이 3~10줄로 묶인다', () => {
+  const q = buildQuickDraft(baseCampaign())
+  const stats = paragraphStats(q.body)
+  assert.equal(stats.short, 0, `3줄 미만 ${stats.short}개`)
+  assert.equal(photoRhythm(q.body).isPattern, false)
+})
+check('검수: 긴 제목은 제목 검사 항목에서 걸린다', () => {
+  const campaign = baseCampaign()
+  const a = analyze({
+    draft: {
+      title: '포항 추어탕 맛집 전주추어탕, 비린 맛 없이 깔끔한 추어탕 후기!',
+      body: '본문',
+      hashtags: '',
+    },
+    conditions: campaign.conditions,
+    checklist: {},
+    settings: {},
+    tone: campaign.tone,
+    business: campaign.business,
+  })
+  assert.equal(a.titleInfo.ok, false)
+  assert.equal(a.checklist.find((i) => i.id === 'title_len').checked, false)
+})
+check('프롬프트: 제목 25자·소주제 4개·문단 3~10줄 규칙', () => {
+  assert.match(p, /공백 포함 25자 이내/)
+  assert.match(p, /인용구 소주제\) 4개 이상/)
+  assert.match(p, /한 문단 3~10줄/)
 })
 
 console.log(results.join('\n'))

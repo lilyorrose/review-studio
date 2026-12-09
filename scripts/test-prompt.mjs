@@ -169,24 +169,26 @@ check('내장 생성기: 제목에 키워드와 업체명', () => {
   assert.match(quick.title, /포항 추어탕/)
   assert.match(quick.title, /전주추어탕/)
 })
-check('내장 생성기: 인사·공정위·H2·매장 정보', () => {
+check('내장 생성기: 인사·공정위·■ 소제목·매장 정보', () => {
   assert.match(quick.body, /^이 포스팅은 전주추어탕 죽도본점에서 추어탕 2인분을 제공받아 작성했습니다\./m)
   assert.match(quick.body, /안녕하세요!/)
-  assert.match(quick.body, /## 포항 추어탕 전주추어탕 죽도본점/)
-  assert.match(quick.body, /### 위치 및 주차/)
-  assert.match(quick.body, /- 영업시간 : 월~토 11:00~19:00/)
+  assert.match(quick.body, /■ 1\. 포항 추어탕 전주추어탕 죽도본점 위치/)
+  assert.match(quick.body, /■ 6\. /)
+  assert.match(quick.body, /영업시간 : 월~토 11:00~19:00/)
 })
 check('내장 생성기: 말한 메모가 본문에 존댓말로 들어간다', () => {
-  assert.match(quick.body, /비린 맛이 거의 없었어요/)
-  assert.match(quick.body, /다시마 강황밥이 특이했어요/)
-  assert.match(quick.body, /다음에 또 가고 싶어요/)
+  // 짧은 줄로 끊기므로 줄바꿈을 지우고 확인한다.
+  const flat = quick.body.replace(/\n/g, ' ')
+  assert.match(flat, /비린 맛이 거의 없었어요/)
+  assert.match(flat, /다시마 강황밥이 특이했어요/)
+  assert.match(flat, /다음에 또 가고 싶어요/)
   assert.doesNotMatch(quick.body, /ㅋㅋ|ㅎㅎ/)
 })
 check('내장 생성기: 확인 안 된 값은 [확인 필요]', () => {
   const c = baseCampaign({ business: { ...baseCampaign().business, phone: '', parking: '' } })
   const q = buildQuickDraft(c)
-  assert.match(q.body, /- 전화 : \[확인 필요\]/)
-  assert.match(q.body, /- 주차 : \[확인 필요\]/)
+  assert.match(q.body, /전화번호 : \[확인 필요\]/)
+  assert.match(q.body, /주차 : \[확인 필요\]/)
 })
 check('내장 생성기: 필수 해시태그 그대로 + 팁·게시 전 확인', () => {
   assert.equal(quick.hashtags, '#포항추어탕 #전주추어탕')
@@ -196,6 +198,31 @@ check('내장 생성기: 필수 해시태그 그대로 + 팁·게시 전 확인'
 check('내장 생성기: 배너 조건이면 배너 자리', () => {
   const q = buildQuickDraft(bannerCampaign)
   assert.match(q.body, /\[배너\] 디너의여왕 배너 코드복사 자리/)
+})
+
+check('프롬프트: 안내문의 요일·예약·매장 소개가 조건에 들어간다', () => {
+  const c = baseCampaign({
+    conditions: {
+      ...baseCampaign().conditions,
+      visitDays: '토 / 일',
+      reservation: '당일 예약 및 방문 가능',
+      intro: '현실판 배그 안전한 서바이벌 게임 105평 경기장',
+    },
+  })
+  const text = buildPrompt({ campaign: c, settings, voice: {} })
+  assert.match(text, /체험 가능 요일\(안내문\): 토 \/ 일/)
+  assert.match(text, /예약 안내\(안내문\): 당일 예약 및 방문 가능/)
+  assert.match(text, /매장 소개\(안내문에 적힌 문구/)
+})
+
+check('프롬프트: GPTs 원본 스타일은 ■ 1.~■ 6. 골격을 쓴다', () => {
+  const c = baseCampaign({ tone: { ...baseCampaign().tone, referenceStyle: 'gpts' } })
+  const text = buildPrompt({ campaign: c, settings, voice: {} })
+  assert.match(text, /■ 1\. \{키워드\} \{업체명\} 위치/)
+  assert.match(text, /■ 6\. \{업체명\} 총평/)
+  assert.match(text, /소감 분해 규칙/)
+  assert.match(text, /\[영수증 리뷰\] → \[클립 자막 1·2·3\]/)
+  assert.match(text, /커스텀 GPTs 원본/)
 })
 
 check('존댓말 다듬기', () => {

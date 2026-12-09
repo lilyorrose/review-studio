@@ -3,7 +3,7 @@ import { useApp } from '../context.js'
 import { parsePlacePaste } from '../lib/parse.js'
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, PROMO_KINDS, industryLabel } from '../lib/templates.js'
-import { buildQuickDraft } from '../lib/quickdraft.js'
+import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
 import { suggestOwner, suggestPromoKeyword, isEduCampaign } from '../lib/promo.js'
 import { countChars } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
@@ -128,7 +128,7 @@ export default function PromoStep1() {
         hashtags: q.hashtags,
         titleCandidates: q.titleCandidates || [],
       },
-      extras: { ...c.extras, tips: q.tips, postCheck: q.postCheck },
+      extras: { ...c.extras, ...quickExtras(q) },
     }))
     setQuickOpen(true)
     showToast(

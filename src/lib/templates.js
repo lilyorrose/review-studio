@@ -2,6 +2,7 @@ export const INDUSTRIES = [
   { id: 'food', label: '맛집·카페' },
   { id: 'beauty', label: '뷰티·네일' },
   { id: 'party', label: '파티룸·숙소' },
+  { id: 'activity', label: '놀거리·체험' },
   { id: 'product', label: '제품·기타' },
   { id: 'edu', label: '학원·교습소' },
   { id: 'shop', label: '가게·매장' },
@@ -64,6 +65,19 @@ export const REFERENCE_STYLES = [
     ],
   },
   {
+    id: 'gpts',
+    label: '커스텀 GPTs 원본',
+    short: 'GPTs 원본',
+    desc: '노마케터스 체험단 GPTs가 뽑던 그대로 — ■ 1.~■ 6. 번호 소제목, 짧은 모바일 줄, 음성 소감을 장면별로 풀어내고 영수증·클립·인스타·스레드까지',
+    points: [
+      '■ 1.~■ 6. 번호 소제목',
+      '한 줄 2~3어절 짧은 호흡',
+      '음성 소감을 장면별 에피소드로',
+      '[동영상]·[지도]·[사진] 자리',
+      '영수증·클립·인스타·스레드까지',
+    ],
+  },
+  {
     id: 'pohang-food',
     label: '포항 맛집 (ph_theflower)',
     short: '포항 맛집',
@@ -91,6 +105,7 @@ export const referenceStyle = (id) =>
 export const referenceStyleLabel = (id) => referenceStyle(id).label
 
 export const isPohangStyle = (id) => referenceStyle(id).id === 'pohang-food'
+export const isGptsStyle = (id) => referenceStyle(id).id === 'gpts'
 export const isCustomGptStyle = (id) => referenceStyle(id).id === 'custom-gpt'
 export const isBasicStyle = (id) => referenceStyle(id).id === 'basic'
 
@@ -118,6 +133,24 @@ export const PHOTO_TEMPLATES = {
     '함께 먹은 사람과 한 컷 (얼굴은 모자이크)',
     '매장 안내문·영업시간 표시',
     '지도·위치 화면 캡처',
+    '마무리 한 컷',
+  ],
+  activity: [
+    '건물 외관·간판',
+    '매장 안내와 입구',
+    '7층 매장 위치',
+    '경기장 전체 모습',
+    '경기장 내부 전경',
+    '게임 장비',
+    '장비 착용 모습',
+    '게임 시작 전 모습',
+    '게임 중인 모습',
+    '상대를 조준하는 모습',
+    '대기실 전경',
+    '팀전 경기장 모습',
+    '경기 후 모습',
+    '매장 안내문',
+    '주차 동선',
     '마무리 한 컷',
   ],
   beauty: [
@@ -202,6 +235,7 @@ export const PHOTO_TEMPLATES = {
 // 가게·학원 홍보 글에서 [사진] 자리로 쓰는 기본 순서
 // (체험단처럼 '영수증·메뉴판'을 요구하지 않고, 손님이 궁금해할 장면을 고른다)
 export const PROMO_PHOTO_TEMPLATES = {
+  activity: ['매장 외관', '경기장 전체', '게임 장비', '게임 중인 모습', '대기실', '주차 안내'],
   food: ['대표 메뉴 클로즈업', '가게 외관·간판', '매장 내부', '메뉴판', '한 상 차림', '주차·오시는 길'],
   beauty: ['매장 외관', '시술실', '작업 장면', '사용 제품', '완성 모습'],
   party: ['공간 전체', '테이블 세팅', '창가·뷰', '주차장'],

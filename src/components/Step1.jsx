@@ -4,7 +4,7 @@ import { parseNotice, parsePlacePaste } from '../lib/parse.js'
 import { BIZ_FIELDS, noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
-import { buildQuickDraft } from '../lib/quickdraft.js'
+import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
 import { countChars } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
 import { blogPreset } from '../lib/blogTone.js'
@@ -145,7 +145,7 @@ export default function Step1() {
         hashtags: q.hashtags,
         titleCandidates: q.titleCandidates || [],
       },
-      extras: { ...c.extras, tips: q.tips, postCheck: q.postCheck },
+      extras: { ...c.extras, ...quickExtras(q) },
     }))
     setQuickOpen(true)
     showToast(
@@ -418,6 +418,33 @@ export default function Step1() {
                 value={cond.visitWindow || ''}
                 placeholder="2026-12-01 ~ 2026-12-20"
                 onChange={(e) => setCond('visitWindow', e.target.value)}
+              />
+            </Field>
+
+            <Field label="체험 가능 요일" hint="고객용 영업시간과 따로 적어요.">
+              <input
+                className="input"
+                value={cond.visitDays || ''}
+                placeholder="예: 토 / 일"
+                onChange={(e) => setCond('visitDays', e.target.value)}
+              />
+            </Field>
+
+            <Field label="체험 가능 시간">
+              <input
+                className="input"
+                value={cond.visitTime || ''}
+                placeholder="예: 오후 1시 ~ 오후 4시 30분"
+                onChange={(e) => setCond('visitTime', e.target.value)}
+              />
+            </Field>
+
+            <Field label="예약 안내" className="sm:col-span-2">
+              <input
+                className="input"
+                value={cond.reservation || ''}
+                placeholder="예: 당일 예약 및 방문 가능"
+                onChange={(e) => setCond('reservation', e.target.value)}
               />
             </Field>
 

@@ -77,6 +77,87 @@ check('리뷰노트: 인식 개수', () => {
   assert.ok(r.recognized >= 16, `recognized=${r.recognized}/${r.total}`)
 })
 
+/* 1-2. 리뷰노트 실제 양식 — 제공서비스/물품 · 체험 가능 요일·시간 · 매장 소개 블록 */
+const LASER = `[경북/포항시] 레이저아레나 포항점
+블로그
+방문형
+기타
+0P
+체험단 신청기간
+11/23 (월) ~ 12/3 (목)
+리뷰어 발표
+12/4 (금)
+체험기간
+12/4 (금) ~ 12/17 (목)
+리뷰 마감
+12/17 (목)
+주최자
+레이저아레나 포항점 사장님
+제공서비스/물품
+1인2게임.3명까지(42,000원)
+방문 주소
+경북 포항시 북구 해안로 131 (두호동) 발렌타인호텔 상가. 7층
+방문 및 예약 안내
+- 체험 가능 요일 : 토 / 일
+- 체험 가능 시간 : 오후 1시 ~ 오후 4시 30분
+- 당일 예약 및 방문 가능
+키워드 정보
+포항놀거리
+영일대놀거리
+포항영일대핫플
+담당자 연락처
+010-4949-9595
+체험단 미션
+블로그
+키워드
+15장 이상
+1,000자
+지도 첨부
+동영상 or GIF
+공정위 표기
+현실판 배그 안전한 서바이벌 게임 남녀노소 누구나 즐길수 있는곳 상쾌하고 쾌적한 공간 105평 경기장. 45평 대기실 한 경기에 22인 동시입장 가능 44인 까지 대관 가능!!!
+공정위 문구(배너)
+공정위 이미지 주소 복사
+공정위문구 이용 가이드 : https://www.reviewnote.co.kr/notices/83`
+
+const laser = parseNotice(LASER, 2026)
+
+check('리뷰노트 실제 양식: 제공서비스/물품을 제공 내역으로', () => {
+  assert.match(laser.conditions.provide, /1인2게임/)
+  assert.match(laser.conditions.provide, /42,000원/)
+})
+check('리뷰노트 실제 양식: 체험 가능 요일·시간을 따로 읽는다', () => {
+  assert.match(laser.conditions.visitDays, /토/)
+  assert.match(laser.conditions.visitDays, /일/)
+  assert.match(laser.conditions.visitTime, /1시/)
+  assert.match(laser.conditions.visitTime, /4시 30분/)
+  assert.doesNotMatch(laser.conditions.visitTime, /토\s*\/\s*일/)
+})
+check('리뷰노트 실제 양식: 당일 예약 안내', () => {
+  assert.match(laser.conditions.reservation, /당일 예약/)
+})
+check('리뷰노트 실제 양식: 매장 소개 블록을 잡는다', () => {
+  assert.match(laser.conditions.intro, /현실판 배그/)
+  assert.match(laser.conditions.intro, /105평/)
+  assert.doesNotMatch(laser.conditions.intro, /리뷰어가 매장에 직접/)
+})
+check('리뷰노트 실제 양식: 업종은 놀거리(activity)', () => assert.equal(laser.industry, 'activity'))
+check('리뷰노트 실제 양식: 주소·전화·미션', () => {
+  assert.match(laser.business.address, /해안로 131/)
+  assert.equal(laser.business.phone, '010-4949-9595')
+  assert.equal(laser.conditions.photoMin, 15)
+  assert.equal(laser.conditions.minChars, 1000)
+  assert.equal(laser.conditions.needVideo, true)
+  assert.equal(laser.conditions.needMap, true)
+  assert.equal(laser.conditions.needFairTrade, true)
+  assert.equal(laser.conditions.deadline, '2026-12-17')
+  assert.deepEqual(laser.conditions.keywords, ['포항놀거리', '영일대놀거리', '포항영일대핫플'])
+})
+check('리뷰노트 실제 양식: 영업시간은 비어 있고 체험 시간으로 채우지 않는다', () => {
+  assert.equal(laser.business.hours, '')
+  assert.equal(laser.business.parking, '')
+})
+
 /* ------------------------------------------------------------------ */
 /* 2. 디너의여왕 — 영업시간 없이 '체험 가능 시간'만 있는 경우            */
 /* ------------------------------------------------------------------ */

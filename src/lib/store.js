@@ -35,7 +35,10 @@ export const emptyConditions = () => ({
   provide: '',
   place: '',
   visitWindow: '',
+  visitDays: '', // 체험 가능 요일 (예: 토 / 일)
   visitTime: '', // 체험단 방문 가능 요일·시간 (고객용 영업시간과 별개)
+  reservation: '', // 예약 안내 (예: 당일 예약 및 방문 가능)
+  intro: '', // 안내문에 붙은 매장 소개 문단
   ownerRequests: '', // 사장님·업체 요청 사항 (본문에 자연스럽게 녹일 것)
   cautions: '',
 })

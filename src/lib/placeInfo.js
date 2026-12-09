@@ -15,6 +15,8 @@ export function industryFromCategory(category = '') {
   const c = String(category)
   if (/미용|네일|피부|헤어|속눈썹|왁싱|에스테틱/.test(c)) return 'beauty'
   if (/숙소|호텔|펜션|글램핑|파티룸|모텔|리조트/.test(c)) return 'party'
+  if (/레이저|서바이벌|방탈출|보드게임|클라이밍|볼링|당구|스크린골프|오락|놀거리|체험|테마파크|트램폴린|키즈|사격|양궁/.test(c))
+    return 'activity'
   if (/학원|교습|교육|스터디/.test(c)) return 'edu'
   if (/카페|디저트|베이커리|빵|음식|식당|한식|중식|일식|양식|분식|고기|국수|만두|술집|이자카야|호프|치킨|피자|횟집|뷔페|뷰티|소품|편의점|마트|상점/.test(c))
     return 'food'

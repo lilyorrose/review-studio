@@ -15,7 +15,7 @@ import {
 import { parseNotice } from '../lib/parse.js'
 import { EXTENSION_ZIP_URL, EXTENSION_ZIP_NAME } from '../lib/importBridge.js'
 import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
-import { buildQuickDraft } from '../lib/quickdraft.js'
+import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
 import { countChars, titleInfo, countHeadings, paragraphStats } from '../lib/checks.js'
 import WriteBar from './WriteBar.jsx'
 
@@ -196,6 +196,14 @@ export default function QuickStart() {
   const blog = campaign.blog || {}
   const preset = blogPreset(blog.presetId)
   const draft = campaign.draft || {}
+  const extras = campaign.extras || {}
+  // 초안과 함께 나온 부가 산출물 (영수증·클립·인스타·스레드)
+  const extraItems = [
+    ['영수증 리뷰', extras.receipt],
+    ['클립 자막', extras.clip],
+    ['인스타 캡션', extras.caption],
+    ['스레드 캡션', extras.thread],
+  ].filter(([, value]) => value)
   const hasDraft = Boolean(String(draft.body || '').trim())
   const chars = countChars(draft.body).noSpace
   const stats = paragraphStats(draft.body)
@@ -422,7 +430,7 @@ export default function QuickStart() {
           hashtags: q.hashtags,
           titleCandidates: q.titleCandidates || [],
         },
-        extras: { ...c.extras, tips: q.tips, postCheck: q.postCheck },
+        extras: { ...c.extras, ...quickExtras(q) },
       }))
       setKwText((working.conditions.keywords || []).join(', '))
       showToast(
@@ -779,7 +787,7 @@ export default function QuickStart() {
           {busy ? '초안을 쓰는 중…' : '⚡ 한 번에 글쓰기'}
         </button>
         <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
-          제목 25자·소주제 4개 이상·문단 3~10줄·공정위 문구 맨 위까지 한 번에 맞춰 써요.
+          제목 25자·■ 1.~■ 6. 구조·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 영수증 리뷰·클립 자막·인스타·스레드 캡션도 같이 나와요.
         </p>
         {hasDraft && canGenerate && (
           <button
@@ -855,6 +863,27 @@ export default function QuickStart() {
                   <p className="mt-2 break-words text-[13.5px] leading-relaxed text-[#3182f6]">
                     {draft.hashtags}
                   </p>
+                )}
+                {extraItems.length > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    {extraItems.map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-[#e5e8eb] bg-white px-2.5 py-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[13px] font-bold text-[#6b7684]">{label}</span>
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-xs"
+                            onClick={() => copy(value, `${label}를 복사했어요.`)}
+                          >
+                            복사
+                          </button>
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#333d4b]">
+                          {value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 )}
                 {stats.short > 0 && (
                   <p className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#8f6623]">

@@ -11,6 +11,12 @@ const MODES = [
     desc: '안내문 붙이고 방문 후기',
   },
   {
+    id: 'photo',
+    emoji: '📸',
+    label: '사진 넣고 쓰기',
+    desc: '사진 올리고 말로 소감',
+  },
+  {
     id: 'promo',
     emoji: '🏪',
     label: '가게·학원 홍보',
@@ -19,14 +25,15 @@ const MODES = [
 ]
 
 /**
- * 맨 위 모드 스위치 — 체험단 리뷰 / 가게·학원 홍보
+ * 맨 위 모드 스위치 — 체험단 리뷰 / 사진 넣고 쓰기 / 가게·학원 홍보
  * 모드를 바꿔도 각 모드의 글은 그대로 남는다.
+ * 폰에서는 세 줄로 쌓아 글씨를 크게 유지한다.
  */
 export default function ModeSwitch() {
   const { state, mode, switchMode } = useApp()
   return (
     <div className="card p-1.5 sm:p-2" role="tablist" aria-label="글 종류 고르기">
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-2">
         {MODES.map((m) => {
           const active = mode === m.id
           const count = (state.campaigns || []).filter((c) => campaignMode(c) === m.id).length
@@ -37,14 +44,14 @@ export default function ModeSwitch() {
               role="tab"
               aria-selected={active}
               onClick={() => switchMode(m.id)}
-              className={`relative flex items-center gap-2 rounded-xl border px-2.5 py-3 text-left transition-colors sm:gap-2.5 sm:px-3.5 ${
+              className={`relative flex items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition-colors sm:px-3.5 ${
                 active
                   ? 'border-[#3182f6] bg-[#f2f7ff]'
                   : 'border-[#e5e8eb] bg-white hover:bg-[#fbfcfd]'
               }`}
             >
               <span
-                className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg text-[19px] ${
+                className={`flex h-10 w-10 flex-none items-center justify-center rounded-lg text-[20px] ${
                   active ? 'bg-white' : 'bg-[#f7f8fa]'
                 }`}
                 aria-hidden="true"
@@ -53,13 +60,13 @@ export default function ModeSwitch() {
               </span>
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block truncate text-[16px] font-bold leading-tight sm:text-[17px] ${
+                  className={`block truncate text-[16px] font-bold leading-tight sm:text-[16.5px] ${
                     active ? 'text-[#1b64da]' : 'text-[#333d4b]'
                   }`}
                 >
                   {m.label}
                 </span>
-                <span className="mt-0.5 block truncate text-[12.5px] leading-tight text-[#8b95a1]">
+                <span className="mt-0.5 block truncate text-[13px] leading-tight text-[#8b95a1]">
                   {m.desc} · {count}개
                 </span>
               </span>

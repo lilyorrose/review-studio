@@ -88,7 +88,7 @@ export const emptyThumb = () => ({
 export const newCampaign = (patch = {}) => ({
   id: uid(),
   name: '새 캠페인',
-  mode: 'review', // review(체험단 리뷰) | promo(가게·학원 홍보)
+  mode: 'review', // review(체험단 리뷰) | photo(사진 넣고 쓰기) | promo(가게·학원 홍보)
   industry: 'food', // food | beauty | party | product | edu | shop
   promo: emptyPromo(),
   status: '작성 중',
@@ -98,6 +98,7 @@ export const newCampaign = (patch = {}) => ({
   business: emptyBusiness(),
   blog: emptyBlog(),
   length: 'normal', // short(1000) | normal(1500) | long(2000)
+  photos: [], // '사진 넣고 쓰기' 모드에서 올린 사진 (순서 = 글 순서). 썸네일만 저장한다.
   placeLink: '',
   placeInfo: null, // 플레이스에서 읽은 가게 정보 요약(메뉴·특징 등)
   campaignLink: '', // 체험단 캠페인 링크(리뷰노트·디너의여왕)
@@ -202,13 +203,26 @@ export function normalizeState(parsed) {
     campaigns: parsed.campaigns.map((c) => ({
       ...newCampaign(),
       ...c,
-      mode: c.mode === 'promo' ? 'promo' : 'review',
+      mode: c.mode === 'promo' ? 'promo' : c.mode === 'photo' ? 'photo' : 'review',
       promo: { ...emptyPromo(), ...(c.promo || {}) },
       conditions: { ...emptyConditions(), ...(c.conditions || {}) },
       business: { ...emptyBusiness(), ...(c.business || {}) },
       tone: { ...emptyTone(), ...(c.tone || {}) },
       blog: { ...emptyBlog(), ...(c.blog || {}) },
       length: ['short', 'normal', 'long'].includes(c.length) ? c.length : 'normal',
+      photos: Array.isArray(c.photos)
+        ? c.photos
+            .filter((p) => p && typeof p === 'object')
+            .slice(0, 30)
+            .map((p, i) => ({
+              id: p.id || `p${i}`,
+              name: String(p.name || ''),
+              caption: String(p.caption || ''),
+              thumb: String(p.thumb || ''),
+              w: Number(p.w) || 0,
+              h: Number(p.h) || 0,
+            }))
+        : [],
       placeLink: typeof c.placeLink === 'string' ? c.placeLink : '',
       placeInfo: c.placeInfo || null,
       campaignLink: typeof c.campaignLink === 'string' ? c.campaignLink : '',
@@ -219,9 +233,9 @@ export function normalizeState(parsed) {
       thumb: { ...emptyThumb(), ...(c.thumb || {}) },
       checklist: c.checklist || {},
       // 3단계 → 2단계로 합쳐진 구조. 예전에 3단계에서 저장한 캠페인은 2단계로 옮긴다.
-      // 0단계(한 번에 시작)는 체험단 리뷰에만 있고, 홍보 글은 1단계부터 시작한다.
+      // 0단계(한 번에 시작)는 체험단 리뷰에만 있고, 사진·홍보 글은 1단계부터 시작한다.
       step:
-        c.mode === 'promo'
+        c.mode === 'promo' || c.mode === 'photo'
           ? Number(c.step) >= 2
             ? 2
             : 1
@@ -282,7 +296,8 @@ export const activeCampaign = (state) =>
   state.campaigns.find((c) => c.id === state.activeId) || state.campaigns[0]
 
 // 예전에 저장한 캠페인은 mode가 없으므로 체험단 리뷰로 본다. (기존 데이터 보존)
-export const campaignMode = (c) => (c?.mode === 'promo' ? 'promo' : 'review')
+export const campaignMode = (c) =>
+  c?.mode === 'promo' ? 'promo' : c?.mode === 'photo' ? 'photo' : 'review'
 
 export const isMissing = (value) =>
   !value || /확인\s*필요/.test(String(value))

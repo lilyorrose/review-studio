@@ -241,6 +241,10 @@ export default function App() {
         ...(nextMode === 'promo'
           ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 }, step: 1 }
           : {}),
+        // 사진 넣고 쓰기는 공백 제외 2,000자이 목표다.
+        ...(nextMode === 'photo'
+          ? { conditions: { ...emptyConditions(), minChars: 2000 }, length: 'long', step: 1 }
+          : {}),
         ...patchObj,
       })
       setState((prev) => ({
@@ -252,6 +256,8 @@ export default function App() {
       showToast(
         campaignMode(c) === 'promo'
           ? '새 홍보 글을 열었어요. 상호와 오늘 이야기부터 넣어 보세요.'
+          : campaignMode(c) === 'photo'
+          ? '새 사진 글을 열었어요. 방문 사진부터 올려 보세요.'
           : '새 캠페인을 만들었어요. 안내문부터 붙여넣어 보세요.'
       )
       return c
@@ -263,7 +269,8 @@ export default function App() {
   // 모드를 바꿔도 각 모드의 작업물은 그대로 남고, 마지막에 보던 글로 돌아온다.
   const switchMode = useCallback(
     (nextMode) => {
-      const target = nextMode === 'promo' ? 'promo' : 'review'
+      const target =
+        nextMode === 'promo' ? 'promo' : nextMode === 'photo' ? 'photo' : 'review'
       go('studio')
       if (campaignMode(campaign) === target) return
       setState((prev) => {
@@ -279,10 +286,14 @@ export default function App() {
         if (found) return { ...prev, activeId: found.id, lastIds }
         const fresh = newCampaign({
           mode: target,
-          name: target === 'promo' ? '가게·학원 홍보 글' : '새 캠페인',
+          name:
+            target === 'promo' ? '가게·학원 홍보 글' : target === 'photo' ? '사진 넣고 쓰기' : '새 캠페인',
           industry: target === 'promo' ? 'shop' : 'food',
           ...(target === 'promo'
             ? { conditions: { ...emptyConditions(), minChars: 1200, photoMin: 5 }, step: 1 }
+            : {}),
+          ...(target === 'photo'
+            ? { conditions: { ...emptyConditions(), minChars: 2000 }, length: 'long', step: 1 }
             : {}),
         })
         return { ...prev, campaigns: [fresh, ...prev.campaigns], activeId: fresh.id, lastIds }
@@ -290,6 +301,8 @@ export default function App() {
       showToast(
         target === 'promo'
           ? '가게·학원 홍보 모드예요. 상호와 오늘 이야기만 넣으면 바로 글이 나와요.'
+          : target === 'photo'
+          ? '사진 넣고 쓰기 모드예요. 사진을 올리고 말로 소감을 하면 글이 나와요.'
           : '체험단 리뷰 모드로 돌아왔어요.'
       )
     },
@@ -373,7 +386,7 @@ export default function App() {
               newCampaign({
                 id: targetId,
                 name: version.campaignName || '복원한 캠페인',
-                mode: version.mode === 'promo' ? 'promo' : 'review',
+                mode: version.mode === 'promo' ? 'promo' : version.mode === 'photo' ? 'photo' : 'review',
                 draft: {
                   title: version.title,
                   body: version.body,
@@ -657,6 +670,8 @@ function TopBar({ onMenu }) {
   const promo = mode === 'promo'
   const subtitle = promo
     ? `홍보 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '상호를 넣어 주세요'}`
+    : mode === 'photo'
+    ? `사진 ${(campaign?.photos || []).length}장 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '업체를 넣어 주세요'}`
     : `${industryLabel(campaign?.industry)} · 마감 ${campaign?.conditions?.deadline || '확인 필요'}`
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">

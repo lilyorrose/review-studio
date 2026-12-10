@@ -54,6 +54,7 @@ const INTERVIEW = {
 export default function Step2() {
   const { campaign, analysis, patch, copy, showToast, saveVersion, state, mode } = useApp()
   const promo = mode === 'promo'
+  const photoMode = mode === 'photo'
   const { loading, error, generate, apply } = useGeneration()
   const dictation = useMemoDictation()
   const [view, setView] = useState('editor')
@@ -99,6 +100,13 @@ export default function Step2() {
   const questions = promo ? promoQuestions(campaign) : INTERVIEW[campaign.industry] || INTERVIEW.product
   const aiCount = analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length
   const hasDraft = Boolean(draft?.body)
+  // 사진 넣고 쓰기 모드 — 올린 사진 썸네일을 [사진] 자리에 그대로 붙여 미리 본다.
+  const keptPhotos = (campaign.photos || []).map((p) => ({
+    url: p.thumb,
+    type: 'image',
+    name: p.caption || p.name || '사진',
+  }))
+  const previewMedia = photoMode ? keptPhotos : media
 
   const reviseWithAnswers = async () => {
     const filled = questions
@@ -130,7 +138,7 @@ export default function Step2() {
               ⚠️ 체험단 방문시간과 실제 영업시간 혼동 주의
             </p>
             <ul className="mt-1.5 space-y-1">
-              {timeIssues.map((issue, i) => (
+              {(analysis.timeIssues || []).map((issue, i) => (
                 <li key={`${issue.type}-${i}`} className="text-[13.5px] leading-relaxed text-[#8a3c34]">
                   · {issue.reason}
                   {issue.line ? ` — “${issue.line}”` : ''}
@@ -409,16 +417,19 @@ export default function Step2() {
               <div>
                 <h2 className="text-[16.5px] font-bold text-[#191f28]">사진 자리 미리보기</h2>
                 <p className="hint mt-0.5">
-                  찍은 사진·영상을 올리면 글의 [사진]·[동영상] 자리에 순서대로 나눠 넣어 보여 드려요. 파일은 이 브라우저 안에서만 써요.
+                  {photoMode
+                    ? '올린 사진이 글의 [사진] 자리에 순서대로 들어가요. 사진을 바꾸려면 1단계로 돌아가세요.'
+                    : '찍은 사진·영상을 올리면 글의 [사진]·[동영상] 자리에 순서대로 나눠 넣어 보여 드려요. 파일은 이 브라우저 안에서만 써요.'}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
-                {media.length > 0 && (
+                {previewMedia.length > 0 && (
                   <Badge tone="ok">
-                    사진 {media.filter((m) => m.type === 'image').length} · 동영상 {media.filter((m) => m.type === 'video').length}
+                    사진 {previewMedia.filter((m) => m.type === 'image').length} · 동영상{' '}
+                    {previewMedia.filter((m) => m.type === 'video').length}
                   </Badge>
                 )}
-                {media.length > 0 && (
+                {!photoMode && previewMedia.length > 0 && (
                   <button type="button" className="btn btn-line btn-xs" onClick={() => setMedia([])}>
                     비우기
                   </button>
@@ -428,16 +439,39 @@ export default function Step2() {
                 </button>
               </div>
             </div>
-            <input
-              type="file"
-              multiple
-              accept="image/*,video/*"
-              className="mt-2 text-[13.5px]"
-              onChange={(e) => addFiles(e.target.files)}
-            />
-            {mediaOpen && media.length > 0 && (
+            {!photoMode && (
+              <input
+                type="file"
+                multiple
+                accept="image/*,video/*"
+                className="mt-2 text-[13.5px]"
+                onChange={(e) => addFiles(e.target.files)}
+              />
+            )}
+            {photoMode && previewMedia.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {previewMedia.map((m, i) =>
+                  m.url ? (
+                    <img
+                      key={i}
+                      src={m.url}
+                      alt={m.name}
+                      className="h-16 w-16 rounded-lg border border-[#e5e8eb] object-cover"
+                    />
+                  ) : (
+                    <span
+                      key={i}
+                      className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-[#d1d6db] text-[12.5px] text-[#8b95a1]"
+                    >
+                      {i + 1}번
+                    </span>
+                  )
+                )}
+              </div>
+            )}
+            {mediaOpen && previewMedia.length > 0 && (
               <div className="thin-scroll mt-2 max-h-[420px] overflow-y-auto rounded-lg bg-[#fbfcfd] p-3">
-                <DraftView body={draft.body} media={media} />
+                <DraftView body={draft.body} media={previewMedia} />
               </div>
             )}
           </section>
@@ -490,7 +524,7 @@ export default function Step2() {
           이 검수는 브라우저에서 글자만 보고 판정해요. 사진 장수·지도·공개 범위는 올리기 전에 직접 확인해 주세요.
         </p>
         <button type="button" className="btn btn-line btn-sm mt-2 w-full" onClick={() => patch({ step: 1 })}>
-          {promo ? '1단계로 (기본 설정·오늘 이야기)' : '1단계로 (안내문·메모)'}
+          {promo ? '1단계로 (기본 설정·오늘 이야기)' : photoMode ? '1단계로 (사진·소감)' : '1단계로 (안내문·메모)'}
         </button>
       </aside>
     </div>

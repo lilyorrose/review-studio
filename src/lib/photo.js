@@ -1,0 +1,141 @@
+// '사진 넣고 쓰기' 모드의 사진 도구
+//
+// 원칙
+// 1) 사진은 이 브라우저 안에서만 쓴다. 서버로 올리지 않고, 미리보기용 작은 썸네일만 남긴다.
+// 2) 올린 순서가 글의 순서다 — [사진] 자리도 같은 순서로 나간다.
+// 3) 캡션은 내가 적은 말만 쓴다. 캡션이 없으면 사진을 본 것처럼 묘사하지 않는다.
+//    (내장 생성기는 캡션·소감·업체 정보만 사실로 쓴다)
+
+export const MAX_PHOTOS = 30
+
+// 저장 공간(localStorage 5MB)을 아끼려고 긴 쪽 420px · JPEG 62%로 줄여 둔다.
+export const THUMB = { max: 420, quality: 0.62 }
+
+let seq = 0
+const photoId = () =>
+  `p${Date.now().toString(36)}${(seq += 1).toString(36)}${Math.random().toString(36).slice(2, 4)}`
+
+export const newPhoto = (patch = {}) => ({
+  id: photoId(),
+  name: '',
+  caption: '', // 내가 적은 한 줄 설명 (예: 대표 메뉴 클로즈업)
+  thumb: '', // 미리보기용 data URL (작은 크기)
+  w: 0,
+  h: 0,
+  ...patch,
+})
+
+// 캡션·파일명에서 사진이 어느 자리인지 가늠한다. (맞히지 못하면 '' — 지어내지 않는다)
+const GROUP_RULES = [
+  [
+    'interior',
+    /내부|실내|홀|자리|좌석|테이블|룸|인테리어|조명|분위기|창가|카운터|대기|소품|교실|경기장|매장\s*안/,
+  ],
+  [
+    'menu',
+    /메뉴|가격|음식|요리|커피|음료|디저트|빵|케이크|접시|한\s*상|반찬|소스|국물|고기|회|술|시술|제품|상품|교재|학습지|시간표|안내문|영수증/,
+  ],
+  ['experience', /먹는|마시는|시술\s*중|게임(을|하는| 중)|체험|사용|착용|모습|플레이|수업|상담|데코|세팅/],
+  ['exterior', /외관|간판|입구|정문|건물|주차|골목|엘리베이터|복도|테라스|야외|풍경|층/],
+]
+
+export function classifyPhoto(photo) {
+  const text = `${photo?.caption || ''} ${photo?.name || ''}`
+  if (!text.trim()) return ''
+  const hit = GROUP_RULES.find(([, re]) => re.test(text))
+  return hit ? hit[0] : ''
+}
+
+/**
+ * 사진을 글의 자리(외관·내부·메뉴·직접 경험)로 나눈다.
+ * 올린 순서를 절대 거스르지 않는다 — 앞 사진이 뒤 자리로 가면, 뒤 사진도 그 자리에 머문다.
+ * (본문의 [사진 1]·[사진 2]가 뒤죽박죽 섞이지 않게)
+ */
+export function groupPhotos(photos = []) {
+  const groups = { exterior: [], interior: [], menu: [], experience: [], extra: [] }
+  const order = ['exterior', 'interior', 'menu', 'experience']
+  let cursor = 0
+  photos.forEach((photo, index) => {
+    const ideal = order.indexOf(classifyPhoto(photo))
+    if (ideal >= 0) cursor = Math.max(cursor, ideal)
+    groups[order[cursor]].push({ photo, index })
+  })
+  order.forEach((key) => groups[key].sort((a, b) => a.index - b.index))
+  return groups
+}
+
+/** 사진 목록을 프롬프트·화면에 그대로 옮길 수 있는 줄로 만든다. */
+export function photoListText(photos = []) {
+  if (!photos.length) return '(올린 사진 없음)'
+  return photos
+    .map((p, i) => `${i + 1}. ${p.name || '사진'}${p.caption ? ` — ${p.caption}` : ' — 캡션 없음'}`)
+    .join('\n')
+}
+
+export const captionOf = (photo) => String(photo?.caption || '').trim()
+
+/** 사진을 한 칸 앞·뒤로 옮긴다. (0보다 작거나 끝을 넘으면 그대로) */
+export function movePhoto(photos, index, delta) {
+  const to = index + delta
+  if (to < 0 || to >= photos.length) return photos
+  const next = photos.slice()
+  const [item] = next.splice(index, 1)
+  next.splice(to, 0, item)
+  return next
+}
+
+/* ------------------------------------------------------------------ */
+/* 파일 읽기 — 브라우저에서만 동작 (테스트는 이 함수를 부르지 않는다)          */
+/* ------------------------------------------------------------------ */
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('이미지를 읽지 못했어요.'))
+    img.src = url
+  })
+}
+
+async function readOne(file) {
+  const base = { id: photoId(), name: file.name || '사진', caption: '', thumb: '', w: 0, h: 0 }
+  if (typeof document === 'undefined') return base
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await loadImage(url)
+    const w = img.naturalWidth || img.width || 0
+    const h = img.naturalHeight || img.height || 0
+    const scale = Math.min(1, THUMB.max / Math.max(w || 1, h || 1))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale))
+    canvas.height = Math.max(1, Math.round(h * scale))
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const thumb = canvas.toDataURL('image/jpeg', THUMB.quality)
+    return { ...base, thumb, w, h }
+  } catch (err) {
+    return base
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/**
+ * 고른 사진 파일들을 순서대로 읽어 썸네일을 만든다.
+ * @returns {{ photos: object[], skipped: number, notImage: number }}
+ */
+export async function readPhotoFiles(fileList, { existing = 0 } = {}) {
+  const files = Array.from(fileList || [])
+  const images = files.filter((f) => /^image\//.test(f.type || ''))
+  const room = Math.max(0, MAX_PHOTOS - existing)
+  const picked = images.slice(0, room)
+  const photos = []
+  for (const file of picked) {
+    photos.push(await readOne(file)) // 순서를 지키려고 한 장씩 읽는다
+  }
+  return {
+    photos,
+    skipped: images.length - picked.length,
+    notImage: files.length - images.length,
+  }
+}

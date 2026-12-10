@@ -11,6 +11,7 @@ import { buildPromoPrompt } from './promo.js'
 import { lengthChars } from './length.js'
 import { tonePromptOf, blogPreset } from './blogTone.js'
 import { houseStylePrompt } from './houseStyle.js'
+import { buildPhotoPrompt } from './photoPrompt.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -28,6 +29,8 @@ export function buildPrompt({ campaign, settings, voice }) {
   const c = campaign
   // 가게·학원 홍보 모드는 체험단 규칙(공정위·배너·방문시간)이 없는 전용 프롬프트를 쓴다.
   if (c?.mode === 'promo') return buildPromoPrompt({ campaign: c, settings, voice })
+  // 사진 넣고 쓰기 모드는 사진 순서·캡션과 사진 분석 지침이 들어간 전용 프롬프트를 쓴다.
+  if (c?.mode === 'photo') return buildPhotoPrompt({ campaign: c, settings, voice })
   const cond = c.conditions || {}
   const biz = c.business || {}
   const tone = c.tone || {}
@@ -541,6 +544,7 @@ export function splitDraft(text) {
     최종제목: 'title',
     '확인 필요 목록': 'checkList',
     확인필요목록: 'checkList',
+    확인필요: 'checkList',
     제목: 'title',
     본문: 'body',
     해시태그: 'hashtags',
@@ -575,7 +579,7 @@ export function splitDraft(text) {
 
   // '[제목] 제목 내용' 처럼 한 줄에 붙여 쓴 경우와 '[제목]' 만 있는 줄을 모두 인식한다.
   const LABELS =
-    '제목\\s?후보|최종\\s?제목|확인\\s?필요\\s?목록|제목|본문|해시태그|영수증\\s?리뷰|클립\\s?자막|인스타\\s?캡션|스레드\\s?캡션|사진\\s?배치\\s?팁|사진\\s?배치|게시\\s?전\\s?확인'
+    '제목\\s?후보|최종\\s?제목|확인\\s?필요\\s?목록|확인\\s?필요|제목|본문|해시태그|영수증\\s?리뷰|클립\\s?자막|인스타\\s?캡션|스레드\\s?캡션|사진\\s?배치\\s?팁|사진\\s?배치|게시\\s?전\\s?확인'
   const parseMarker = (lineText) => {
     const t = String(lineText || '').trim()
     const patterns = [

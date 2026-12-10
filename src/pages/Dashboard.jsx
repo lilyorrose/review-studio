@@ -192,7 +192,7 @@ export default function Dashboard() {
                         <p className="font-semibold text-[#191f28]">{c.name}</p>
                         <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                           {industryLabel(c.industry)}
-                          {campaignMode(c) === 'promo' ? ' · 홍보' : ''}
+                          {campaignMode(c) === 'promo' ? ' · 홍보' : campaignMode(c) === 'photo' ? ' · 사진' : ''}
                           {c.sample ? ' · 예시' : ''}
                         </p>
                       </td>
@@ -212,7 +212,7 @@ export default function Dashboard() {
                         <StatusBadge campaign={c} pct={a.pct} />
                       </td>
                       <td className="px-2 py-2.5">
-                        {campaignMode(c) === 'promo' ? (
+                        {campaignMode(c) !== 'review' ? (
                           <span className="text-[#b0b8c1]">—</span>
                         ) : (
                           <span
@@ -266,6 +266,8 @@ export default function Dashboard() {
                       {industryLabel(c.industry)} ·{' '}
                       {campaignMode(c) === 'promo'
                         ? c.conditions?.keywords?.[0] || '키워드를 넣어 주세요'
+                        : campaignMode(c) === 'photo'
+                        ? `사진 ${(c.photos || []).length}장`
                         : deadlineLabel(c.conditions?.deadline)}
                     </p>
                     <div className="mt-2 flex items-center gap-2">

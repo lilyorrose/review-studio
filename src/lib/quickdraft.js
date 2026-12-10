@@ -24,14 +24,14 @@ export { polite, splitClauses }
 const TITLE_MAX = 25
 const TITLE_NOISE = /[“”"'‘’!?~^*_=+|/\\<>[\]{}:;,.·…]/g
 
-const tidyTitle = (text) =>
+export const tidyTitle = (text) =>
   String(text || '')
     .replace(TITLE_NOISE, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 
 // 앞에서부터 남기고 뒤의 꼬리를 덜어 25자에 맞춘다. 키워드·상호는 최대한 살린다.
-const fitTitle = (...parts) => {
+export const fitTitle = (...parts) => {
   const words = parts.filter(Boolean).map((p) => String(p).trim()).filter(Boolean)
   let title = tidyTitle(words.join(' '))
   while (title.length > TITLE_MAX && words.length > 2) {
@@ -177,11 +177,11 @@ const KIND = {
   },
 }
 
-const kindOf = (industry) => KIND[industry] || KIND.shop
+export const kindOf = (industry) => KIND[industry] || KIND.shop
 
 // 분량이 모자랄 때 쓰는 '안내 문장' — 업체에 대한 사실은 말하지 않고, 방문 방법만 안내한다.
 // 업종과 상관없이 쓸 수 있는 안내 문장
-const GUIDE_COMMON = [
+export const GUIDE_COMMON = [
   '주차는 도착하기 전에 지도로 한 번 확인하시면 좋아요.',
   '예약이 되는 곳이면 시간을 미리 잡아 두시면 편해요.',
   '영업시간과 휴무는 방문 전에 한 번 더 확인하시면 좋아요.',
@@ -470,7 +470,7 @@ export function paragraphs(sentences, { max = 6 } = {}) {
 
 const unique = (list) => Array.from(new Set((list || []).filter(Boolean)))
 
-function buildingName(address) {
+export function buildingName(address) {
   const m = String(address || '').match(/([가-힣A-Za-z0-9]+(?:호텔|빌딩|타워|프라자|센터|상가|몰|스퀘어))/)
   return m ? m[1] : ''
 }
@@ -552,7 +552,7 @@ function companionWord(memo) {
 
 const REGION_RE = /(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/
 
-function regionOf(address, fallback = '') {
+export function regionOf(address, fallback = '') {
   const hit = String(address || '').match(REGION_RE)
   if (hit) return hit[1]
   const wide = String(address || '').match(/(경북|경남|전북|전남|충북|충남|강원|제주)/)
@@ -565,7 +565,7 @@ function regionOf(address, fallback = '') {
 
 const josaWith = (word) => josa(word, '과', '와')
 
-function addressLines(address) {
+export function addressLines(address) {
   const clean = String(address || '').replace(/\s+/g, ' ').trim()
   if (!clean) return []
   const lines = flowLines(clean)
@@ -576,7 +576,7 @@ function addressLines(address) {
   return out
 }
 
-function infoRows(campaign) {
+export function infoRows(campaign) {
   const c = campaign || {}
   const cond = c.conditions || {}
   const biz = c.business || {}
@@ -592,10 +592,19 @@ function infoRows(campaign) {
   rows.push(['영업시간', pick(biz.hours || place?.hours, '')])
   if (biz.holiday || place?.holiday) rows.push(['휴무', biz.holiday || place.holiday])
   rows.push(['주차', pick(biz.parking || place?.parking, '')])
-  return rows.filter(([label]) => label).map(([label, value]) => `${label} : ${value || '[확인 필요]'}`)
+  const ICON = { 상호: '🏠', 주소: '📍', 전화번호: '☎️', 영업시간: '⏰', 휴무: '🔒', 주차: '🅿️', 예약: '📌' }
+  const now = new Date()
+  const out = rows.filter(([label]) => label).map(([label, value]) => {
+    const v = value || '[확인 필요]'
+    if (ICON[label]) return ICON[label] + ' ' + v
+    return (label === '체험 가능 요일' ? '📅 ' : '🕒 ') + label + ' : ' + v
+  })
+  out.push('(네이버 플레이스 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 조회)')
+  out.push('👉 가게 플레이스')
+  return out
 }
 
-function missingFields(campaign) {
+export function missingFields(campaign) {
   const c = campaign || {}
   const cond = c.conditions || {}
   const biz = c.business || {}
@@ -1087,7 +1096,7 @@ export function quickExtras(q) {
 /* 9. 채우기·부가 산출물                                                */
 /* ------------------------------------------------------------------ */
 
-function charsNoSpace(text) {
+export function charsNoSpace(text) {
   return String(text || '')
     .replace(/^\[(사진|동영상|지도|배너)[^\]]*\]\s*.*$/gm, '')
     .replace(/^\s*■\s*\d*\.?[^\n]*$/gm, '')
@@ -1134,7 +1143,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
   return out.filter(Boolean)
 }
 
-function hashtagsOf({ campaign, region, kind, mainKeyword, autoKeywords, nameShort }) {
+export function hashtagsOf({ campaign, region, kind, mainKeyword, autoKeywords, nameShort }) {
   const cond = campaign.conditions || {}
   if (cond.hashtags?.length) return cond.hashtags.join(' ')
   const list = [

@@ -151,7 +151,7 @@ check('내장 생성기: 명의 인사말로 시작하고 공정위·배너·체
 })
 
 check('내장 생성기: 뼈대(키워드 H2 → 오늘 수업 → 추천 대상 → 오시는 길 → 마무리)', () => {
-  const order = ['## 포항 양덕 국어 교습소', '## 오늘 수업은 이렇게', '## 수업 안내', '## 이런 분·학생께 추천해요', '## 오시는 길·문의', '## 마무리']
+  const order = ['■ 📍 포항 양덕 국어 교습소', '■ 🏫 오늘 수업은 이렇게', '■ ✅ 수업 안내', '■ 🙌 이런 분·학생께 추천해요', '■ 📍 오시는 길·문의', '■ 💬 마무리']
   const idx = order.map((h) => draft.body.indexOf(h))
   idx.forEach((i, n) => assert.ok(i > -1, `${order[n]} 없음`))
   for (let i = 1; i < idx.length; i++) assert.ok(idx[i] > idx[i - 1], `${order[i]} 순서가 어긋남`)
@@ -184,7 +184,7 @@ check('내장 생성기: 해시태그에 지역 키워드', () => {
 
 check('내장 생성기: 글 성격을 바꾸면 소제목이 바뀐다', () => {
   const recruit = buildPromoDraft(promoCampaign({ promo: { owner: '', kind: 'recruit' } }))
-  assert.match(recruit.body, /## 새로 시작하는 반 안내/)
+  assert.match(recruit.body, /■ 🏫 새로 시작하는 반 안내/)
   assert.match(recruit.body, /새로 시작하는 안내가 있어서/)
 })
 

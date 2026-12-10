@@ -1,0 +1,62 @@
+// 소제목 기본 모양 — 2026-12-10 확정
+//
+// 정한 근거(직접 열어 본 네이버 블로그 상위 글)
+//  · '포항 영일대 맛집' 블로그 탭 상위 3편 + '성수동 맛집' 상위 1편 모두 번호 소제목(1. 2. 3.)을 쓰지 않았다.
+//    - 두구에오(haebbidu): 소제목 없이 가로 구분선 + 짧은 한 줄, 중간에 '메뉴'·'대게' 같은 한 단어 라벨
+//    - 마음만은 Highteen(choiji5768): 소제목 없이 짧은 줄 + 사진, 끝에 가게 정보만 인용구
+//    - 윤돌이의 맛남(nophone): 인용구 한 줄 소제목 '가게 모습 / 메뉴판 및 주문 / 맛보기 / 마무리'
+//    - 인생은 작은 행복들로 가득하다(dnsqjfdl): 소제목 없이 📍🕰️📞🚘 정보 줄 + 사진
+//  · 가장 깔끔했던 것은 인용구 한 줄 소제목 → 번호 없이 '■ + 이모지 1개 + 짧은 한 줄'로 옮겼다.
+//    (지선 님 perfume7942 표준 서식 '■ 🍜 짧은 구어체 한 줄'과 같은 모양)
+//  · 번호 소제목(■ 1.)은 '커스텀 GPTs 원본' 스타일을 골랐을 때만 쓴다.
+export const HEADING_STYLE_VERSION = '2026-12-10'
+
+export const HEADING_MARK = '■'
+
+// 화면·프롬프트에 보여 줄 이름과 예시
+export const HEADING_STYLE = {
+  id: 'emoji',
+  label: '이모지 한 줄',
+  sample: '■ 📍 위치',
+  desc: '번호 없이 ■ + 이모지 1개 + 짧은 한 줄. 네이버 상위 맛집 블로그의 인용구 소제목과 가장 가깝다.',
+}
+
+// 업종별 소제목 이모지 (한 소제목에 1개만)
+export const SLOT_EMOJI = {
+  food: { place: '📍', menu: '🍽️', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+  cafe: { place: '📍', menu: '☕', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+  activity: { place: '📍', menu: '🎯', mood: '🏠', recommend: '🙌', review: '💬', check: '✅' },
+  party: { place: '📍', menu: '🏠', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+  beauty: { place: '📍', menu: '💅', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+  product: { place: '📍', menu: '📦', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+  edu: { place: '📍', menu: '📚', mood: '🏫', recommend: '🙌', review: '💬', check: '✅' },
+  shop: { place: '📍', menu: '🏪', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
+}
+
+export const defaultSlotEmoji = () => SLOT_EMOJI.shop
+
+export function slotEmoji(industry, slot) {
+  const set = SLOT_EMOJI[industry] || SLOT_EMOJI.shop
+  return set[slot] || set.check
+}
+
+/** 소제목 한 줄. 기본은 번호 없이 '■ 📍 위치'. */
+export function headingLine(text, { emoji = '', index = 0, numbered = false } = {}) {
+  const body = String(text || '').replace(/\s+/g, ' ').trim()
+  if (!body) return ''
+  if (numbered) return `${HEADING_MARK} ${index || 1}. ${body}`
+  return `${HEADING_MARK}${emoji ? ` ${emoji}` : ''} ${body}`
+}
+
+/** 업종·자리 이름으로 바로 만드는 짧은 형태 (industry, 'place', '위치') */
+export function sectionHeading(industry, slot, text, opts = {}) {
+  return headingLine(text, { emoji: slotEmoji(industry, slot), ...opts })
+}
+
+/** 프롬프트에 넣을 기본 소제목 규칙 한 줄 */
+export function headingRule({ numbered = false } = {}) {
+  if (numbered) {
+    return `- 소제목은 "■ 1. 위치", "■ 2. 메뉴와 가격"처럼 ■ + 번호 + 짧은 한 줄로 쓴다. (GPTs 원본 스타일)`
+  }
+  return `- 소제목은 "■ 📍 위치", "■ 🍽️ 메뉴와 가격", "■ 💬 총평"처럼 "■ + 이모지 1개 + 6~14자 짧은 한 줄"로 쓴다. 번호(1. 2.)·"## " 표시는 쓰지 않는다. 이모지는 소제목마다 1개만.`
+}

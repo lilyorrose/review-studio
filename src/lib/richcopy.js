@@ -22,6 +22,10 @@ export function buildPostHtml(body) {
       if (/^#{2,3}\s+/.test(first) && lines.length === 1) {
         return `<blockquote>${escapeHtml(first.replace(/^#{2,3}\s+/, ''))}</blockquote>`
       }
+      // "■ 📍 위치" 소제목 한 줄 → 인용구 한 줄 (네이버 상위 맛집 블로그가 쓰는 모양)
+      if (/^■\s+/.test(first) && lines.length === 1) {
+        return `<blockquote>${escapeHtml(first.replace(/^■\s+/, ''))}</blockquote>`
+      }
       // 사진·지도·배너 자리 안내는 회색 작은 글씨로
       if (/^\s*\[(사진|지도|배너|동영상)/.test(first)) {
         return `<p><span style="color:#8b95a1">${escapeHtml(first)}</span></p>`

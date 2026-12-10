@@ -235,6 +235,12 @@ check('서식: 소제목은 인용구, 사진 자리는 회색 안내로 복사�
   assert.match(html, /color:#8b95a1/)
 })
 
+check('서식: "■ 📍 위치" 소제목도 인용구로 복사된다', () => {
+  const html = buildPostHtml('■ 📍 위치와 주차\n\n첫 줄\n둘째 줄\n셋째 줄')
+  assert.match(html, /<blockquote>📍 위치와 주차<\/blockquote>/)
+  assert.doesNotMatch(html, /■/)
+})
+
 check('서식: 일반 텍스트로 떨어져도 소제목 표시는 빠진다', () => {
   const q = buildQuickDraft(makeCampaign())
   assert.doesNotMatch(stripMarkers(q.body), /^## /m)
@@ -292,13 +298,22 @@ check('실전: 안내문에서 읽은 값이 그대로 초안에 들어간다', 
   assert.ok(q.body.split('\n').filter((l) => /^\[사진\]/.test(l)).length >= 15, '사진 자리 15곳 이상')
 })
 
-check('실전: ■ 1.~■ 6. 구조와 소제목', () => {
+check('실전: 번호 없는 ■ 📍 소제목 6개', () => {
   const q = buildQuickDraft(laserCampaign())
-  ;['■ 1.', '■ 2.', '■ 3.', '■ 4.', '■ 5.', '■ 6.'].forEach((n) => {
+  ;['■ 📍', '■ 🎯', '■ 🙌', '■ 💬'].forEach((n) => {
     assert.ok(q.body.includes(n), `${n} 소제목 없음`)
   })
-  assert.match(q.body, /■ 1\. 포항놀거리 레이저아레나 포항점 위치/)
-  assert.match(q.body, /■ 5\. 포항놀거리로 추천하는 이유/)
+  // 번호 소제목(■ 1.)은 기본값에서 사라졌다 (GPTs 원본 스타일에서만 남는다)
+  assert.doesNotMatch(q.body, /^■ \d+\./m)
+  assert.match(q.body, /■ 📍 포항놀거리 레이저아레나 포항점 위치/)
+  assert.match(q.body, /■ 🙌 포항놀거리로 추천하는 이유/)
+  const headings = q.body.split('\n').filter((l) => /^■ /.test(l))
+  assert.ok(headings.length >= 6 && headings.length <= 7, `소제목 6~7개여야 함 (지금 ${headings.length}개)`)
+  // 소제목마다 이모지는 1개까지만
+  headings.forEach((h) => {
+    const emoji = h.match(/\p{Extended_Pictographic}/gu) || []
+    assert.ok(emoji.length <= 1, `이모지 여러 개: ${h}`)
+  })
 })
 
 check('실전: 음성 소감의 장면이 빠지지 않고 살아 있다', () => {
@@ -327,8 +342,8 @@ check('실전: 부가 산출물(영수증·클립·인스타·스레드)', () =>
 check('실전: 짧은 메모도 구조는 그대로 유지된다', () => {
   const c = laserCampaign()
   const q = buildQuickDraft({ ...c, memo: '오빠랑 1대1로 했는데 너무 무서웠어. 70점 차이로 이겼어.' })
-  assert.match(q.body, /■ 1\./)
-  assert.match(q.body, /■ 6\./)
+  assert.match(q.body, /■ 📍/)
+  assert.match(q.body, /■ 💬/)
   assert.ok(countHeadings(q.body) >= 4)
   assert.equal(paragraphStats(q.body).short, 0)
 })

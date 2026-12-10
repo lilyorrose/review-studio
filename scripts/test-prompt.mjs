@@ -76,13 +76,16 @@ check('프롬프트: 커스텀 GPT 도입·반전 규칙', () => {
   assert.match(p, /그런데 여기서 반전/)
   assert.match(p, /평소 추어탕을 잘 안 먹는 편인데|평소 취향과 대비되는 반전/)
 })
-check('프롬프트: H2/H3 + 메뉴 3단계 + 추천 대상', () => {
-  assert.match(p, /첫 H2는 필수 키워드 그대로/)
-  assert.match(p, /### /)
+check('프롬프트: 번호 없는 ■ 📍 소제목 + 메뉴 3단계 + 추천 대상', () => {
+  assert.match(p, /첫 소제목은 필수 키워드를 담는다/)
+  assert.match(p, /■ 📍/)
   assert.match(p, /① 첫인상/)
   assert.match(p, /③ 곁들임·조합 팁/)
   assert.match(p, /이런 분께 추천해요/)
   assert.match(p, /재방문 의사/)
+  // 기본 스타일에서는 H2/H3 지시가 사라지고, GPTs 원본만 번호 소제목을 쓴다
+  assert.doesNotMatch(p, /첫 H2는/)
+  assert.ok(!/^## \{\S+\}$/m.test(p))
 })
 check('프롬프트: 금지 규칙 유지 (AI 상투구·ㅋㅋ·확인 필요)', () => {
   assert.match(p, /입안 가득 퍼지는/)
@@ -172,8 +175,9 @@ check('내장 생성기: 제목에 키워드와 업체명', () => {
 check('내장 생성기: 인사·공정위·■ 소제목·매장 정보', () => {
   assert.match(quick.body, /^이 포스팅은 전주추어탕 죽도본점에서 추어탕 2인분을 제공받아 작성했습니다\./m)
   assert.match(quick.body, /안녕하세요!/)
-  assert.match(quick.body, /■ 1\. 포항 추어탕 전주추어탕 죽도본점 위치/)
-  assert.match(quick.body, /■ 6\. /)
+  assert.match(quick.body, /■ 📍 포항 추어탕 전주추어탕 죽도본점 위치/)
+  assert.match(quick.body, /■ 💬 /)
+  assert.doesNotMatch(quick.body, /^■ \d+\./m)
   assert.match(quick.body, /영업시간 : 월~토 11:00~19:00/)
 })
 check('내장 생성기: 말한 메모가 본문에 존댓말로 들어간다', () => {

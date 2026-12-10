@@ -1,5 +1,5 @@
 // 내장 '바로 글 뽑기' 생성기 — API 키가 없어도 말한 메모를 커스텀 GPTs와 같은 구조로 바로 펼친다.
-// (2026-12-10 개편: ■ 1.~■ 6. 골격 · 모바일 짧은 줄 · 음성 소감을 장면별 에피소드로 분해 ·
+// (2026-12-10 개편: 번호 없는 '■ 📍 위치' 소제목 · 모바일 짧은 줄 · 음성 소감을 장면별 에피소드로 분해 ·
 //  영수증 리뷰/클립 자막/인스타·스레드 캡션까지 한 번에)
 //
 // 원칙
@@ -13,6 +13,7 @@ import { buildPromoDraft } from './promo.js'
 import { lengthChars } from './length.js'
 import { toneStyle } from './blogTone.js'
 import { suggestKeywords } from './placeInfo.js'
+import { sectionHeading } from './headings.js'
 
 export { polite, splitClauses }
 
@@ -723,8 +724,14 @@ export function buildQuickDraft(campaign) {
     gap()
   }
 
-  /* ---------- ■ 1. 위치 ---------- */
-  push(`■ 1. ${keywordHasRegion ? '' : `${region} `}${mainKeyword} ${nameShort} 위치`.replace(/\s+/g, ' ').trim())
+  /* ---------- ■ 📍 위치 ---------- */
+  push(
+    sectionHeading(
+      industry,
+      'place',
+      `${keywordHasRegion ? '' : `${region} `}${mainKeyword} ${nameShort} 위치`.replace(/\s+/g, ' ').trim()
+    )
+  )
   gap()
   paragraphs(['먼저 위치부터 소개해 드릴게요. 어디에 있는지부터 천천히 적어 볼게요.']).forEach((p) => {
     push(p)
@@ -759,7 +766,7 @@ export function buildQuickDraft(campaign) {
     gap()
   })
 
-  /* ---------- ■ 2. 규모·시설 (업종에 따라 메뉴·공간 안내) ---------- */
+  /* ---------- ■ 🍽️ 규모·시설 (업종에 따라 메뉴·공간 안내) ---------- */
   const isActivity = industry === 'activity' || industry === 'party'
   const scaleTitle = isActivity
     ? facts.areas.length
@@ -768,7 +775,7 @@ export function buildQuickDraft(campaign) {
     : String(biz.menus || '').trim()
     ? `${nameShort} ${kind.second}`
     : `${nameShort} 이용 안내`
-  push(`■ 2. ${scaleTitle}`)
+  push(sectionHeading(industry, 'menu', scaleTitle))
   gap()
 
   const scaleParas = []
@@ -814,7 +821,7 @@ export function buildQuickDraft(campaign) {
   photoSlots(3)
   gap()
 
-  /* ---------- ■ 3·■ 4. 에피소드 ---------- */
+  /* ---------- ■ 🎯 에피소드 ---------- */
   const ep1 = analysis.buckets.game1
   const ep2 = analysis.buckets.game2
   const others = analysis.buckets.other
@@ -862,7 +869,6 @@ export function buildQuickDraft(campaign) {
   const issueTarget = issueInFirst || episodes.length < 2 ? 0 : episodes.length - 1
 
   episodes.forEach((ep, index) => {
-    const n = 3 + index
     const people = ep.list.find((s) => s.tags.has('people'))
     const titleText = (() => {
       if (ep.id === 'space') return kind.space
@@ -876,7 +882,7 @@ export function buildQuickDraft(campaign) {
       }
       return `첫 번째 ${kind.unit} 이야기`
     })()
-    push(`■ ${n}. ${titleText}`)
+    push(sectionHeading(industry, ep.id === 'space' ? 'mood' : 'menu', titleText))
     gap()
 
     const body = [index === 0 ? kind.epOpen.first : kind.epOpen.next]
@@ -901,7 +907,7 @@ export function buildQuickDraft(campaign) {
   if (!episodes.length) {
     const rest = [...analysis.buckets.crowd, ...others].map((s) => toVoice(s.text.replace(CONNECT, '')))
     if (rest.length) {
-      push(`■ 3. ${kind.opening}`)
+      push(sectionHeading(industry, 'menu', kind.opening))
       gap()
       paragraphs(rest).forEach((p) => {
         push(p)
@@ -910,9 +916,8 @@ export function buildQuickDraft(campaign) {
     }
   }
 
-  /* ---------- ■ 5. 추천 ---------- */
-  const recIndex = 3 + Math.max(episodes.length, 1)
-  push(`■ ${recIndex}. ${mainKeyword}${josa(mainKeyword, '으로', '로')} 추천하는 이유`)
+  /* ---------- ■ 🙌 추천 ---------- */
+  push(sectionHeading(industry, 'recommend', `${mainKeyword}${josa(mainKeyword, '으로', '로')} 추천하는 이유`))
   gap()
   const recParas = []
   if (analysis.hasCrowd) {
@@ -942,8 +947,8 @@ export function buildQuickDraft(campaign) {
   photoSlots(2)
   gap()
 
-  /* ---------- ■ 6. 총평 ---------- */
-  push(`■ ${recIndex + 1}. ${nameShort} 총평`)
+  /* ---------- ■ 💬 총평 ---------- */
+  push(sectionHeading(industry, 'review', `${nameShort} 총평`))
   gap()
   const closingParas = []
   closingParas.push(
@@ -986,7 +991,7 @@ export function buildQuickDraft(campaign) {
     for (const para of candidates) {
       if (needChars() <= 0) break
       if (!headed) {
-        push(`■ ${recIndex + 2}. 방문 전에 알면 좋은 점`)
+        push(sectionHeading(industry, 'check', '방문 전에 알면 좋은 점'))
         gap()
         headed = true
       }

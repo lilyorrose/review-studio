@@ -787,7 +787,7 @@ export default function QuickStart() {
           {busy ? '초안을 쓰는 중…' : '⚡ 한 번에 글쓰기'}
         </button>
         <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
-          제목 25자·■ 1.~■ 6. 구조·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 영수증 리뷰·클립 자막·인스타·스레드 캡션도 같이 나와요.
+          제목 25자·■ 📍 위치처럼 번호 없는 소제목·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 영수증 리뷰·클립 자막·인스타·스레드 캡션도 같이 나와요.
         </p>
         {hasDraft && canGenerate && (
           <button

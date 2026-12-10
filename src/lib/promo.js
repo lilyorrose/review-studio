@@ -9,6 +9,7 @@ import {
   promoCustomer,
 } from './templates.js'
 import { josa, pick, polite, splitClauses, unique, cut } from './text.js'
+import { sectionHeading, slotEmoji } from './headings.js'
 
 const EDU = isEdu
 const squash = (s) => String(s || '').replace(/\s+/g, '')
@@ -152,14 +153,14 @@ export function buildPromoDraft(campaign) {
   lines.push(`[사진] ${photos[0]}`)
   lines.push('')
 
-  // 첫 H2 = 지역+업종 키워드
-  lines.push(`## ${mainKeyword}`)
+  // 첫 소제목 = 지역+업종 키워드 (번호 없이 '■ 📍')
+  lines.push(sectionHeading(c.industry, 'place', mainKeyword))
   lines.push('')
   lines.push(`${name}${josa(name, '은', '는')} ${pick(biz.address || cond.place, '[확인 필요]')}에 있습니다.`)
   lines.push('')
 
   // 오늘 수업·매장 이야기
-  lines.push(`## ${edu ? kind.section : kind.shopSection}`)
+  lines.push(sectionHeading(c.industry, 'mood', edu ? kind.section : kind.shopSection))
   lines.push('')
   if (detail.length) {
     detail.slice(0, 4).forEach((clause, i) => {
@@ -180,7 +181,7 @@ export function buildPromoDraft(campaign) {
   }
 
   // 이용·수업 안내
-  lines.push(`## ${edu ? '수업 안내' : '이용 안내'}`)
+  lines.push(sectionHeading(c.industry, 'check', edu ? '수업 안내' : '이용 안내'))
   lines.push('')
   lines.push(`- 상호 : ${name}`)
   lines.push(`- 주소 : ${pick(biz.address || cond.place)}`)
@@ -198,7 +199,7 @@ export function buildPromoDraft(campaign) {
   lines.push('')
 
   // 추천 대상
-  lines.push(`## 이런 분·${edu ? '학생' : '손님'}께 추천해요`)
+  lines.push(sectionHeading(c.industry, 'recommend', `이런 분·${edu ? '학생' : '손님'}께 추천해요`))
   lines.push('')
   const recommend = edu
     ? [
@@ -218,7 +219,7 @@ export function buildPromoDraft(campaign) {
   lines.push('')
 
   // 오시는 길·문의
-  lines.push('## 오시는 길·문의')
+  lines.push(sectionHeading(c.industry, 'place', '오시는 길·문의'))
   lines.push('')
   lines.push('[지도] 네이버 지도 첨부')
   lines.push('')
@@ -235,7 +236,7 @@ export function buildPromoDraft(campaign) {
   lines.push('')
 
   // 마무리
-  lines.push(`## 마무리`)
+  lines.push(sectionHeading(c.industry, 'review', '마무리'))
   lines.push('')
   lines.push(KIND_CLOSING[kind.id]?.(name, customer) || KIND_CLOSING.story(name, customer))
   lines.push('')
@@ -322,7 +323,7 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
       `8. "ㅋㅋ"·"ㅎㅎ"는 쓰지 않는다. 이모지는 정보 블록(📍⏰📞🚘)에서만 쓰고, 느낌표를 남발하지 않는다.`,
       `9. 지역+업종 키워드("${mainKeyword}")는 제목에 1회, 본문에 2~4회 자연스럽게 넣는다. 같은 키워드를 5회 넘게 반복하지 않는다.`,
       `10. 제목은 장식용 특수문자(느낌표·물음표·따옴표·쉼표·이모지) 없이 공백 포함 25자 이내다. 키워드를 앞쪽에 두고, 넘치면 뒤의 꼬리를 줄인다. 상호에 원래 들어간 & · - 는 그대로 둔다.`,
-      `11. 본문은 "## " 소제목(인용구 소주제) 4개 이상, 한 문단 3~10줄로 쓴다. 사진-한 줄-사진 패턴을 반복하지 말고, [사진] 자리 뒤에 3줄 이상 설명을 붙인다.`, 
+      `11. 본문은 "■ 📍 ${mainKeyword}"처럼 번호 없는 소제목 4개 이상, 한 문단 3~10줄로 쓴다. 사진-한 줄-사진 패턴을 반복하지 말고, [사진] 자리 뒤에 3줄 이상 설명을 붙인다.`, 
     ].join('\n')
   )
 
@@ -386,12 +387,12 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
       `   - 25자를 넘으면 메모에서 뽑은 한 마디를 줄인다. 지역·업종 키워드와 상호는 남긴다.`,
       `2. 도입 2~4문단 — ${owner ? `"안녕하세요, ${owner}입니다."` : '"안녕하세요."'}로 시작해 바로 오늘 소식으로 들어간다. 인사만 있는 문단은 금지.`,
       `   - 글 성격이 '${kind.label}'이므로 ${kind.desc}에 맞는 톤으로 쓴다.`,
-      `3. 첫 H2는 지역+업종 키워드 그대로: "## ${mainKeyword}".`,
-      `4. 오늘 ${edu ? '수업' : '매장'} 이야기 H2 1~2개: "## ${edu ? kind.section : kind.shopSection}". 메모의 장면을 3~4문단으로 풀고, 사진 자리를 함께 둔다.`,
-      `5. ${edu ? '"## 수업 안내"' : '"## 이용 안내"'} — 확인된 값만 리스트로: 상호 / 주소 / ${edu ? '수업 시간' : '영업시간'} / 휴무 / 문의 / 주차 / ${edu ? '수업·교재' : '메뉴·가격'}. 확인 안 된 값은 [확인 필요].`,
-      `6. "## 이런 분·${edu ? '학생' : '손님'}께 추천해요" — 리스트 3~5개. 누구에게 왜 맞는지 확인된 범위에서 쓴다.`,
-      `7. "## 오시는 길·문의" — 📍 주소 / ⏰ ${edu ? '수업 시간' : '영업시간'} / 📞 문의 / 🚘 주차 + [지도] 자리.`,
-      `8. "## 마무리" — 오늘 소감과 초대 문장 한두 문단. 구독·이웃·공감 요청은 넣지 않는다.`,
+      `3. 첫 소제목은 지역+업종 키워드 그대로: "■ 📍 ${mainKeyword}".`,
+      `4. 오늘 ${edu ? '수업' : '매장'} 이야기 소제목 1~2개: "■ ${slotEmoji(c.industry, 'mood')} ${edu ? kind.section : kind.shopSection}". 메모의 장면을 3~4문단으로 풀고, 사진 자리를 함께 둔다.`,
+      `5. "■ ✅ ${edu ? '수업 안내' : '이용 안내'}" — 확인된 값만 리스트로: 상호 / 주소 / ${edu ? '수업 시간' : '영업시간'} / 휴무 / 문의 / 주차 / ${edu ? '수업·교재' : '메뉴·가격'}. 확인 안 된 값은 [확인 필요].`,
+      `6. "■ 🙌 이런 분·${edu ? '학생' : '손님'}께 추천해요" — 리스트 3~5개. 누구에게 왜 맞는지 확인된 범위에서 쓴다.`,
+      `7. "■ 📍 오시는 길·문의" — 📍 주소 / ⏰ ${edu ? '수업 시간' : '영업시간'} / 📞 문의 / 🚘 주차 + [지도] 자리.`,
+      `8. "■ 💬 마무리" — 오늘 소감과 초대 문장 한두 문단. 구독·이웃·공감 요청은 넣지 않는다.`,
       `9. 해시태그: 지역·업종·상호·대표 ${edu ? '수업' : '메뉴'}로 5~8개.`,
     ].join('\n')
   )

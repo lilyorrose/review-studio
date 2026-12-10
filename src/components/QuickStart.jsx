@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { useGeneration } from '../lib/generation.js'
+import { buildPrompt } from '../lib/prompt.js'
 import { Icon } from '../ui.jsx'
 import { BLOG_PRESETS, blogPreset } from '../lib/blogTone.js'
 import { LENGTH_PRESETS } from '../lib/length.js'
@@ -176,7 +177,7 @@ function CampaignSummary({ info }) {
 }
 
 export default function QuickStart() {
-  const { campaign, patch, showToast, copy } = useApp()
+  const { campaign, state, patch, showToast, copy } = useApp()
   const { canGenerate, generate } = useGeneration()
   const [kwText, setKwText] = useState((campaign.conditions.keywords || []).join(', '))
   const [placeBusy, setPlaceBusy] = useState(false)
@@ -382,8 +383,9 @@ export default function QuickStart() {
   /* ---------------------------------------------------------------- */
   /* ⚡ 한 번에 글쓰기 — 링크를 읽고, 규칙에 맞춰 초안을 바로 만든다          */
   /* ---------------------------------------------------------------- */
-  const runOneClick = async () => {
+  const runOneClick = async (arg) => {
     if (busy) return
+    const useAi = arg !== false
     setBusy(true)
     setResultOpen(true)
     let working = { ...campaign }
@@ -433,11 +435,21 @@ export default function QuickStart() {
         extras: { ...c.extras, ...quickExtras(q) },
       }))
       setKwText((working.conditions.keywords || []).join(', '))
-      showToast(
-        q.short
-          ? '초안을 만들었어요. 체험 포인트를 한두 문장 더 적으면 더 채워져요.'
-          : '초안을 만들었어요. 아래에서 확인하고 서식 복사로 넘어가세요.'
-      )
+      if (useAi) {
+        // 4) 빠른 틀 초안은 먼저 보여 주고, 무료 AI(또는 내 키)가 소감을 읽고 사람 말투로 다시 쓴다.
+        showToast('빠른 초안을 먼저 보여 드려요. AI가 사람 말투로 다시 쓰는 중이에요(1~2분).')
+        const prompt = buildPrompt({ campaign: working, settings: state.settings, voice: state.voice })
+        const ok = await generate(prompt, { goComplete: false })
+        if (!ok) {
+          showToast('AI가 지금 바빠서 빠른 틀 초안을 남겨 뒀어요. 1분 뒤 다시 누르면 AI 글로 바뀌어요.')
+        }
+      } else {
+        showToast(
+          q.short
+            ? '초안을 만들었어요. 체험 포인트를 한두 문장 더 적으면 더 채워져요.'
+            : '초안을 만들었어요. 아래에서 확인하고 서식 복사로 넘어가세요.'
+        )
+      }
     } catch (err) {
       showToast(err.message || '초안을 만들지 못했어요.', 'danger')
     } finally {
@@ -784,11 +796,19 @@ export default function QuickStart() {
           className="btn btn-primary mt-4 h-[56px] w-full text-[17.5px] font-bold"
         >
           <Icon name="spark" className="h-5 w-5" />
-          {busy ? '초안을 쓰는 중…' : '⚡ 한 번에 글쓰기'}
+          {busy ? '초안을 쓰는 중… (AI가 다듬는 데 1~2분)' : '⚡ 한 번에 글쓰기 (AI가 사람 말투로)'}
         </button>
         <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
-          제목 25자·■ 📍 위치처럼 번호 없는 소제목·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 영수증 리뷰·클립 자막·인스타·스레드 캡션도 같이 나와요.
+          제목 25자·■ 📍 위치처럼 번호 없는 소제목·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 키·가입 없이 무료 AI가 쓰고, 안 되면 빠른 틀 초안이 남아요.
         </p>
+        <button
+          type="button"
+          className="btn btn-line btn-sm mt-2 w-full"
+          onClick={() => runOneClick(false)}
+          disabled={busy}
+        >
+          AI 없이 틀로만 빨리 만들기 (5초)
+        </button>
         {hasDraft && canGenerate && (
           <button
             type="button"

@@ -8,7 +8,7 @@ import { lengthChars } from './length.js'
 function tidyAiBody(input) {
   let t = String(input || '').replace(/물물회/g, '물회')
   // 공정위 문구의 제공 내역에서 가격·합계 같은 안내문 찌꺼기를 걷어 낸다.
-  t = t.replace(/^(이 포스팅은 .+?에서 )(.+?)(을|를) 제공받아 작성했습니다\.?/m, (m, head, prov) => {
+  t = t.replace(/^(이 포스팅은 .+?에서 )(.+?)(?:을\(를\)|을|를) 제공받아 작성했습니다\.?/m, (m, head, prov) => {
     const items = prov
       .replace(/\d[\d,]*\s*원/g, ' ')
       .replace(/합\s*\S*\s*이용권/g, ' ')

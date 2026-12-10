@@ -73,7 +73,7 @@ export default function Voice() {
               onChange={(e) => setVoice('samples', e.target.value)}
             />
             <p className="hint mt-2">
-              개인적인 내용(가족 이름·연락처)은 넣지 마세요. 여기 쓴 글은 이 브라우저에만 저장됩니다.
+              개인적인 내용(가족 이름·연락처)은 넣지 마세요. 여기 쓴 글은 내 작업공간에 함께 저장돼 다른 기기에서도 보입니다.
             </p>
           </section>
 

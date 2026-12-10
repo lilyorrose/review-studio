@@ -19,6 +19,7 @@ import {
 import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
 import { readImportToken, decodeImportToken, importPayloadToPatch, importSummaryText, readImportMessage, findSameCampaign } from './lib/importBridge.js'
+import { pullWorkspace, pushWorkspace, applyRemoteDoc, hasNewer, sanitizeDoc, stableStringify, workspaceId } from './lib/sync.js'
 import { fetchPlaceInfo, isPlaceLink, applyPlace } from './lib/placeInfo.js'
 import { analyze, stripMarkers } from './lib/checks.js'
 import { copyText } from './lib/clipboard.js'
@@ -67,6 +68,13 @@ export default function App() {
   const [checkOpen, setCheckOpen] = useState(false)
   const toastTimer = useRef(null)
 
+  // 클라우드 동기화 상태 — loading | saving | saved | offline
+  const [sync, setSync] = useState({ phase: 'loading', at: null, error: '' })
+  const [wsId] = useState(() => workspaceId())
+  const pushedRef = useRef('')
+  const readyRef = useRef(false)
+  const pushingRef = useRef(false)
+
   const campaign = useMemo(() => activeCampaign(state), [state])
   const mode = campaignMode(campaign)
 
@@ -92,18 +100,24 @@ export default function App() {
   useEffect(() => () => toastTimer.current && clearTimeout(toastTimer.current), [])
 
   const patch = useCallback((updater) => {
-    setState((prev) => ({
-      ...prev,
-      campaigns: prev.campaigns.map((c) =>
-        c.id === prev.activeId
-          ? {
-              ...c,
-              ...(typeof updater === 'function' ? updater(c) : updater),
-              savedAt: new Date().toISOString(),
-            }
-          : c
-      ),
-    }))
+    setState((prev) => {
+      const now = new Date().toISOString()
+      return {
+        ...prev,
+        campaigns: prev.campaigns.map((c) =>
+          c.id === prev.activeId
+            ? {
+                ...c,
+                ...(typeof updater === 'function' ? updater(c) : updater),
+                // 예시 캠페인을 고쳐 쓰면 그때부터 진짜 내 캠페인이 된다. (클라우드에도 올라간다)
+                sample: false,
+                savedAt: now,
+                updatedAt: now,
+              }
+            : c
+        ),
+      }
+    })
   }, [])
 
   const setActive = useCallback((id) => {
@@ -122,6 +136,92 @@ export default function App() {
   useEffect(() => {
     stateRef.current = state
   }, [state])
+
+  /* ------------------------------------------------------------------ */
+  /* 클라우드 자동 동기화                                                */
+  /*   앱을 열면 서버의 최신 작업을 먼저 받고, 고칠 때마다 조용히 올린다.   */
+  /*   샘플 하나뿐인 빈 기기로 열어도 서버의 진짜 캠페인을 지우지 않는다.   */
+  /* ------------------------------------------------------------------ */
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const remote = await pullWorkspace(wsId)
+        if (!alive) return
+        if (remote.empty || !remote.doc) {
+          setSync({ phase: 'saved', at: null, error: '' })
+          return
+        }
+        // 받은 서버 내용을 지금 화면 상태에 얹는다. (이 기기의 API 키·샘플은 그대로)
+        setState((prev) => ({
+          ...applyRemoteDoc(prev, remote.doc),
+          cloud: { rev: remote.rev, at: remote.updatedAt },
+        }))
+        pushedRef.current = stableStringify(sanitizeDoc(remote.doc))
+        setSync({ phase: 'saved', at: remote.updatedAt, error: '' })
+      } catch (err) {
+        if (!alive) return
+        setSync({ phase: 'offline', at: null, error: err.message })
+      } finally {
+        if (alive) readyRef.current = true
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [wsId])
+
+  // 자동 저장 — 고칠 때마다 0.9초 쉬었다가 서버에 올린다. (연타해도 요청은 한 번)
+  useEffect(() => {
+    if (!readyRef.current || pushingRef.current) return
+    const sent = sanitizeDoc(stateRef.current)
+    if (!sent) return
+    const sentKey = stableStringify(sent)
+    if (sentKey === pushedRef.current) return
+    const timer = setTimeout(async () => {
+      if (pushingRef.current) return
+      pushingRef.current = true
+      setSync((s) => ({ ...s, phase: 'saving', error: '' }))
+      try {
+        const res = await pushWorkspace(stateRef.current, wsId)
+        const current = sanitizeDoc(stateRef.current)
+        if (hasNewer(res.doc, current)) {
+          // 다른 기기에서 더 새로 쓴 게 있다 → 그쪽을 화면에 반영
+          const next = applyRemoteDoc(stateRef.current, res.doc)
+          pushedRef.current = stableStringify(sanitizeDoc(next))
+          setState({ ...next, cloud: { rev: res.rev, at: res.updatedAt } })
+        } else {
+          pushedRef.current = sentKey
+        }
+        setSync({ phase: 'saved', at: res.updatedAt, error: '' })
+      } catch (err) {
+        setSync({ phase: 'offline', at: null, error: err.message })
+      } finally {
+        pushingRef.current = false
+      }
+    }, 900)
+    return () => clearTimeout(timer)
+  }, [state, wsId])
+
+  const syncNow = useCallback(async () => {
+    setSync({ phase: 'loading', at: null, error: '' })
+    try {
+      const res = await pushWorkspace(stateRef.current, wsId)
+      const current = sanitizeDoc(stateRef.current)
+      if (hasNewer(res.doc, current)) {
+        const next = applyRemoteDoc(stateRef.current, res.doc)
+        pushedRef.current = stableStringify(sanitizeDoc(next))
+        setState({ ...next, cloud: { rev: res.rev, at: res.updatedAt } })
+      } else {
+        pushedRef.current = stableStringify(current)
+      }
+      setSync({ phase: 'saved', at: res.updatedAt, error: '' })
+      showToast('동기화했어요.')
+    } catch (err) {
+      setSync({ phase: 'offline', at: null, error: err.message })
+      showToast(err.message, 'danger')
+    }
+  }, [wsId, showToast])
 
   // 확장이 알려 준 플레이스 링크로 가게 정보까지 채운다. (실패해도 조건은 그대로)
   const fillPlaceFor = useCallback(
@@ -312,14 +412,18 @@ export default function App() {
   const deleteCampaign = useCallback(
     (id) => {
       setState((prev) => {
+        const now = new Date().toISOString()
+        // 지운 사실을 남겨 둔다. 다른 기기(서버)에서 이 캠페인이 되실아나지 않게.
+        const tombstones = { ...(prev.tombstones || {}), [id]: now }
         const campaigns = prev.campaigns.filter((c) => c.id !== id)
         if (campaigns.length === 0) {
           const fresh = newCampaign()
-          return { ...prev, campaigns: [fresh], activeId: fresh.id }
+          return { ...prev, campaigns: [fresh], activeId: fresh.id, tombstones }
         }
         return {
           ...prev,
           campaigns,
+          tombstones,
           activeId: prev.activeId === id ? campaigns[0].id : prev.activeId,
         }
       })
@@ -332,11 +436,17 @@ export default function App() {
     setState((prev) => ({
       ...prev,
       settings: { ...prev.settings, [key]: value },
+      // 동기화는 이 시각을 보고 기기 간 설정 중 더 새로운 쪽을 고른다.
+      settingsUpdatedAt: new Date().toISOString(),
     }))
   }, [])
 
   const setVoice = useCallback((key, value) => {
-    setState((prev) => ({ ...prev, voice: { ...prev.voice, [key]: value } }))
+    setState((prev) => ({
+      ...prev,
+      voice: { ...prev.voice, [key]: value },
+      voiceUpdatedAt: new Date().toISOString(),
+    }))
   }, [])
 
   const saveVersion = useCallback(() => {
@@ -465,7 +575,13 @@ export default function App() {
   }, [copy, promptText])
 
   const resetAll = useCallback(() => {
-    setState(defaultState())
+    setState((prev) => {
+      const now = new Date().toISOString()
+      const tombstones = { ...(prev.tombstones || {}) }
+      for (const c of prev.campaigns || []) tombstones[c.id] = now
+      const fresh = defaultState()
+      return { ...fresh, tombstones, voiceUpdatedAt: now, settingsUpdatedAt: now }
+    })
     showToast('처음 상태로 되돌렸어요.')
     go('dashboard')
   }, [go, showToast])
@@ -521,6 +637,8 @@ export default function App() {
     resetAll,
     importState,
     setCheckOpen,
+    sync,
+    syncNow,
   }
 
   return (
@@ -638,9 +756,12 @@ function Sidebar({ page, go, open, onClose }) {
           </nav>
 
           <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] px-3 py-2.5">
-            <p className="text-[13.5px] font-semibold text-[#4e5968]">이 브라우저에만 저장돼요</p>
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[13.5px] font-semibold text-[#4e5968]">어느 기기에서든 이어서</p>
+              <SyncBadge />
+            </div>
             <p className="hint mt-1">
-              API 키도 이 기기 밖으로 나가지 않아요. 보관함에서 JSON으로 백업할 수 있어요.
+              폰·PC·원격 브라우저가 자동으로 맞춰져요. API 키는 이 기기에만 남습니다.
             </p>
           </div>
 
@@ -653,7 +774,7 @@ function Sidebar({ page, go, open, onClose }) {
                 <p className="truncate text-[14px] font-semibold text-[#333d4b]">
                   {state.settings.workspaceName || '내 작업공간'}
                 </p>
-                <p className="hint">무료 · 로컬 저장</p>
+                <p className="hint">무료 · 클라우드 자동 저장</p>
               </div>
             </div>
             <p className="mt-2 px-1 pb-1 text-[12.5px] leading-relaxed text-[#b0b8c1]">
@@ -667,7 +788,7 @@ function Sidebar({ page, go, open, onClose }) {
 }
 
 function TopBar({ onMenu }) {
-  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go, mode } = useApp()
+  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go, mode, syncNow } = useApp()
   const promo = mode === 'promo'
   const subtitle = promo
     ? `홍보 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '상호를 넣어 주세요'}`
@@ -712,6 +833,17 @@ function TopBar({ onMenu }) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            className="btn btn-soft btn-sm !px-2 sm:hidden"
+            onClick={syncNow}
+            aria-label="지금 동기화"
+          >
+            <SyncDot />
+          </button>
+          <span className="hidden sm:inline-flex">
+            <SyncBadge onClick={syncNow} />
+          </span>
+          <button
+            type="button"
             className="btn btn-line btn-sm hidden sm:inline-flex"
             onClick={copyPrompt}
           >
@@ -735,6 +867,43 @@ function TopBar({ onMenu }) {
       </div>
     </header>
   )
+}
+
+function syncLabel(sync) {
+  if (sync?.phase === 'loading') return '불러오는 중'
+  if (sync?.phase === 'saving') return '저장 중'
+  if (sync?.phase === 'offline') return '오프라인 저장'
+  return '동기화됨'
+}
+
+/* 상단·사이드바 공통 동기화 표시. 누르면 지금 한 번 맞춘다. */
+function SyncBadge({ onClick }) {
+  const { sync, syncNow } = useApp()
+  const label = syncLabel(sync)
+  const tone = sync?.phase === 'offline' ? 'warn' : sync?.phase === 'saved' ? 'ok' : 'brand'
+  return (
+    <button
+      type="button"
+      onClick={onClick || syncNow}
+      title={sync?.error || `${label} · 눌러서 지금 맞추기`}
+      className="flex-none"
+    >
+      <Badge tone={tone} dot>
+        {label}
+      </Badge>
+    </button>
+  )
+}
+
+function SyncDot() {
+  const { sync } = useApp()
+  const tone =
+    sync?.phase === 'offline'
+      ? 'bg-[#c08a2e]'
+      : sync?.phase === 'saved'
+      ? 'bg-[#2f855a]'
+      : 'bg-[#3182f6]'
+  return <span className={`h-[8px] w-[8px] rounded-full ${tone}`} aria-hidden="true" />
 }
 
 function MobileNav({ page, go }) {

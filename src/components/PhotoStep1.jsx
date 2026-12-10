@@ -621,8 +621,8 @@ export default function PhotoStep1() {
         <section className="card bg-[#f9fafb] p-4">
           <p className="text-[14px] font-semibold text-[#4e5968]">사진은 어디에 저장되나요?</p>
           <p className="hint mt-1">
-            이 브라우저 안에만 작은 미리보기로 저장돼요. 서버로 올리지 않고, 다른 기기와도 섞이지 않아요.
-            기기 저장 공간을 아끼려고 긴 쪽 {THUMB.max}px로 줄여 둡니다.
+            기기에 작은 미리보기로 저장되고, 다른 기기에서 이어 쓰도록 그 미리보기만 클라우드에 함께 올라가요.
+            원본 파일은 올라가지 않고, 기기 저장 공간을 아끼려고 긴 쪽 {THUMB.max}px로 줄여 둡니다.
           </p>
         </section>
 

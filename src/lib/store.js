@@ -173,6 +173,12 @@ export const defaultState = () => {
     campaigns: [sample],
     activeId: sample.id,
     lastIds: {}, // 모드별로 마지막에 보던 캠페인 id (모드 전환 시 되돌아오기)
+    // 클라우드 동기화 — 지운 캠페인의 흔적(tombstone)과 설정·말투를 바꾼 시각.
+    // 빈 기기에서 처음 열었을 때 서버의 금지어·말투를 덮어쓰지 않도록 빈 값으로 둔다.
+    tombstones: {},
+    settingsUpdatedAt: '',
+    voiceUpdatedAt: '',
+    cloud: { rev: 0, at: '' },
     settings: {
       provider: 'none', // none | anthropic | openai
       anthropicKey: '',

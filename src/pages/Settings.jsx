@@ -9,7 +9,7 @@ const PROVIDERS = [
 ]
 
 export default function Settings() {
-  const { state, setSetting, go, resetAll, showToast } = useApp()
+  const { state, setSetting, go, resetAll, showToast, sync, syncNow } = useApp()
   const settings = state.settings
   const [showKey, setShowKey] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
@@ -26,7 +26,7 @@ export default function Settings() {
       <div className="px-1">
         <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">설정</h1>
         <p className="hint mt-1">
-          API 키와 백업, 앞으로 열릴 기능을 여기서 관리해요. 키는 이 브라우저에만 저장됩니다.
+          API 키와 백업, 앞으로 열릴 기능을 여기서 관리해요. 글·캠페인은 어느 기기에서든 자동으로 맞춰집니다.
         </p>
       </div>
 
@@ -138,9 +138,51 @@ export default function Settings() {
           </section>
 
           <section className="card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">클라우드 동기화</h2>
+              <Badge tone={sync?.phase === 'offline' ? 'warn' : 'ok'}>
+                {sync?.phase === 'saving'
+                  ? '저장 중'
+                  : sync?.phase === 'offline'
+                  ? '오프라인'
+                  : '켜져 있음'}
+              </Badge>
+            </div>
+            <p className="hint mt-1">
+              폰·집 PC·원격 브라우저에서 같은 캠페인과 글이 보입니다. 고칠 때마다 자동으로
+              맞춰지고, 새 기기로 열어도 서버에 있던 작업을 먼저 불러옵니다.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <button type="button" className="btn btn-line btn-sm" onClick={syncNow}>
+                <Icon name="refresh" className="h-3.5 w-3.5" />
+                지금 동기화
+              </button>
+              <span className="hint">
+                마지막 맞춤:{' '}
+                {sync?.at
+                  ? new Date(sync.at).toLocaleString('ko-KR', {
+                      month: 'numeric',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : '아직 없음'}
+              </span>
+            </div>
+            {sync?.error && <p className="hint mt-2 text-[#b9473f]">{sync.error}</p>}
+            <div className="mt-3 rounded-xl bg-[#f9fafb] px-3 py-2.5">
+              <p className="text-[13.5px] leading-relaxed text-[#6b7684]">
+                AI API 키만 이 기기에 남습니다. 사진은 작은 미리보기만 함께 저장되고 원본 파일은
+                올라가지 않아요.
+              </p>
+            </div>
+          </section>
+
+          <section className="card p-4">
             <h2 className="text-[16.5px] font-bold text-[#191f28]">데이터</h2>
             <p className="hint mt-1">
-              모든 글·조건·금지어는 이 브라우저에만 저장돼요. 기기를 바꾸려면 JSON으로 백업하세요.
+              글과 조건은 클라우드와 이 브라우저에 함께 저장돼요. 기기를 바꿔도 그대로 이어집니다.
+              JSON 백업은 보관함에서 받을 수 있어요.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <button type="button" className="btn btn-line btn-sm" onClick={() => go('archive')}>
@@ -187,7 +229,7 @@ export default function Settings() {
             <ul className="mt-2.5 space-y-2">
               {[
                 ['버전', '1.0.0'],
-                ['저장 위치', '이 브라우저 (localStorage)'],
+                ['저장 위치', '클라우드 + 이 브라우저'],
                 ['만든 목적', '체험단 글 작성·검수'],
                 ['배포', 'GitHub Pages'],
               ].map(([k, v]) => (

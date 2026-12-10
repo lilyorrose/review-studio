@@ -24,14 +24,14 @@ export { polite, splitClauses }
 const TITLE_MAX = 25
 const TITLE_NOISE = /[“”"'‘’!?~^*_=+|/\\<>[\]{}:;,.·…]/g
 
-export const tidyTitle = (text) =>
+const tidyTitle = (text) =>
   String(text || '')
     .replace(TITLE_NOISE, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 
 // 앞에서부터 남기고 뒤의 꼬리를 덜어 25자에 맞춘다. 키워드·상호는 최대한 살린다.
-export const fitTitle = (...parts) => {
+const fitTitle = (...parts) => {
   const words = parts.filter(Boolean).map((p) => String(p).trim()).filter(Boolean)
   let title = tidyTitle(words.join(' '))
   while (title.length > TITLE_MAX && words.length > 2) {
@@ -177,19 +177,15 @@ const KIND = {
   },
 }
 
-export const kindOf = (industry) => KIND[industry] || KIND.shop
+const kindOf = (industry) => KIND[industry] || KIND.shop
 
 // 분량이 모자랄 때 쓰는 '안내 문장' — 업체에 대한 사실은 말하지 않고, 방문 방법만 안내한다.
 // 업종과 상관없이 쓸 수 있는 안내 문장
-export const GUIDE_COMMON = [
-  '사람 얼굴이 나오는 사진은 모자이크해서 올려 주세요.',
+const GUIDE_COMMON = [
   '주차는 도착하기 전에 지도로 한 번 확인하시면 좋아요.',
   '예약이 되는 곳이면 시간을 미리 잡아 두시면 편해요.',
   '영업시간과 휴무는 방문 전에 한 번 더 확인하시면 좋아요.',
   '붐비는 시간대는 피해서 가면 여유롭게 이용할 수 있어요.',
-  '영수증은 결제할 때 챙겨 두면 리뷰 쓸 때 도움이 돼요.',
-  '함께 간 사람과의 사진은 얼굴이 크게 나오지 않게 골라 주세요.',
-  '다녀온 순서대로 한 줄씩 적어 두면 글이 훨씬 수월해져요.',
   '예약 시간에 늦을 것 같으면 미리 연락해 두세요.',
 ]
 
@@ -222,6 +218,12 @@ const VOICE_SWAP = [
 ]
 
 const VOICE_END = [
+  [/([았었였했겠])음$/, '$1어요'],
+  [/줌$/, '줬어요'],
+  [/봄$/, '봤어요'],
+  [/함$/, '했어요'],
+  [/됨$/, '됐어요'],
+  [/씀$/, '썼어요'],
   [/더라고(?=[,.])/g, '더라고요'],
   [/거든(?=[,.])/g, '거든요'],
   [/더라$/g, '더라고요'],
@@ -386,11 +388,12 @@ export function flowLines(text) {
   let target = 3
   units.forEach((unit) => {
     line.push(unit)
-    if (line.length >= target) {
+    const curLen = line.join(' ').replace(/\u0002/g, ' ').length
+    if (curLen >= 16) {
       lines.push(line.join(' '))
       line = []
       target = target === 3 ? 4 : 3
-    } else if (/,$/.test(unit) && line.length >= 2) {
+    } else if (/,$/.test(unit) && curLen >= 10) {
       lines.push(line.join(' '))
       line = []
     }
@@ -467,7 +470,7 @@ export function paragraphs(sentences, { max = 6 } = {}) {
 
 const unique = (list) => Array.from(new Set((list || []).filter(Boolean)))
 
-export function buildingName(address) {
+function buildingName(address) {
   const m = String(address || '').match(/([가-힣A-Za-z0-9]+(?:호텔|빌딩|타워|프라자|센터|상가|몰|스퀘어))/)
   return m ? m[1] : ''
 }
@@ -549,7 +552,7 @@ function companionWord(memo) {
 
 const REGION_RE = /(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/
 
-export function regionOf(address, fallback = '') {
+function regionOf(address, fallback = '') {
   const hit = String(address || '').match(REGION_RE)
   if (hit) return hit[1]
   const wide = String(address || '').match(/(경북|경남|전북|전남|충북|충남|강원|제주)/)
@@ -562,7 +565,7 @@ export function regionOf(address, fallback = '') {
 
 const josaWith = (word) => josa(word, '과', '와')
 
-export function addressLines(address) {
+function addressLines(address) {
   const clean = String(address || '').replace(/\s+/g, ' ').trim()
   if (!clean) return []
   const lines = flowLines(clean)
@@ -573,7 +576,7 @@ export function addressLines(address) {
   return out
 }
 
-export function infoRows(campaign) {
+function infoRows(campaign) {
   const c = campaign || {}
   const cond = c.conditions || {}
   const biz = c.business || {}
@@ -589,19 +592,10 @@ export function infoRows(campaign) {
   rows.push(['영업시간', pick(biz.hours || place?.hours, '')])
   if (biz.holiday || place?.holiday) rows.push(['휴무', biz.holiday || place.holiday])
   rows.push(['주차', pick(biz.parking || place?.parking, '')])
-  const ICON = { 상호: '🏠', 주소: '📍', 전화번호: '☎️', 영업시간: '⏰', 휴무: '🔒', 주차: '🅿️', 예약: '📌' }
-  const now = new Date()
-  const out = rows.filter(([label]) => label).map(([label, value]) => {
-    const v = value || '[확인 필요]'
-    if (ICON[label]) return ICON[label] + ' ' + v
-    return (label === '체험 가능 요일' ? '📅 ' : '🕒 ') + label + ' : ' + v
-  })
-  out.push('(네이버 플레이스 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 조회)')
-  out.push('👉 가게 플레이스')
-  return out
+  return rows.filter(([label]) => label).map(([label, value]) => `${label} : ${value || '[확인 필요]'}`)
 }
 
-export function missingFields(campaign) {
+function missingFields(campaign) {
   const c = campaign || {}
   const cond = c.conditions || {}
   const biz = c.business || {}
@@ -1093,7 +1087,7 @@ export function quickExtras(q) {
 /* 9. 채우기·부가 산출물                                                */
 /* ------------------------------------------------------------------ */
 
-export function charsNoSpace(text) {
+function charsNoSpace(text) {
   return String(text || '')
     .replace(/^\[(사진|동영상|지도|배너)[^\]]*\]\s*.*$/gm, '')
     .replace(/^\s*■\s*\d*\.?[^\n]*$/gm, '')
@@ -1140,7 +1134,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
   return out.filter(Boolean)
 }
 
-export function hashtagsOf({ campaign, region, kind, mainKeyword, autoKeywords, nameShort }) {
+function hashtagsOf({ campaign, region, kind, mainKeyword, autoKeywords, nameShort }) {
   const cond = campaign.conditions || {}
   if (cond.hashtags?.length) return cond.hashtags.join(' ')
   const list = [

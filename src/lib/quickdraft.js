@@ -244,6 +244,8 @@ export function toVoice(text) {
     t = t.replace(re, rep)
   })
   t = t.replace(/[.!?]+$/, '')
+  t = t.replace(/같음$/, '같아요').replace(/좋음$/, '좋아요').replace(/있음$/, '있어요').replace(/없음$/, '없어요')
+  t = t.replace(/([가-힣])음$/, (m, p) => ((p.charCodeAt(0) - 0xac00) % 28 === 20 ? p + '어요' : m))
   PHRASE_FIX.forEach(([re, rep]) => {
     t = t.replace(re, rep)
   })
@@ -320,6 +322,7 @@ export function splitMemo(memo) {
     .split(/(?<=[.!?])\s+|\n+/)
     .map((s) => s.replace(/^[\s\-•·*]+/, '').trim())
     .filter(Boolean)
+    .filter((s) => !/아쉬운\s*(점|부분)[은는이가]?\s*(따로\s*)?(없|딱히\s*없)/.test(s))
   const parts = []
   base.forEach((chunk) => {
     chunk
@@ -771,7 +774,7 @@ export function buildQuickDraft(campaign) {
   }
   introBits(intro).forEach((b) => placeParas.push(b))
   if (!placeParas.length) {
-    placeParas.push(`${name}은 ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾는 분들이 한 번쯤 들러 볼 만한 ${kind.place}이에요.`)
+    placeParas.push(`${name}${josa(name, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾는 분들이 한 번쯤 들러 볼 만한 ${kind.place}이에요.`)
   }
   paragraphs(placeParas).forEach((p) => {
     push(p)
@@ -820,7 +823,7 @@ export function buildQuickDraft(campaign) {
     if (!scaleParas.length) scaleParas.push(`메뉴와 가격은 방문 전에 매장 안내로 한 번 더 확인하시면 좋아요.`)
   }
   if (!scaleParas.length) {
-    scaleParas.push(`${nameShort}은 ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾는 분들이 한 번쯤 들러 볼 만한 ${kind.place}이에요.`)
+    scaleParas.push(`${nameShort}${josa(nameShort, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾는 분들이 한 번쯤 들러 볼 만한 ${kind.place}이에요.`)
   }
   // 처음 방문했던 이야기 — 메모에 있을 때만
   analysis.buckets.past.forEach((s) => {
@@ -942,7 +945,7 @@ export function buildQuickDraft(campaign) {
     recParas.push('아이들과 팀을 나눠 하면 어른도 아이도 같이 웃을 수 있어요.')
   }
   if (!recParas.length) {
-    recParas.push(`${nameShort}은 ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 먼저 떠오르는 곳이에요. 다음에도 또 들러 보고 싶어요.`)
+    recParas.push(`${nameShort}${josa(nameShort, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 먼저 떠오르는 곳이에요. 다음에도 또 들러 보고 싶어요.`)
   }
   paragraphs(recParas).forEach((p) => {
     push(p)
@@ -951,9 +954,9 @@ export function buildQuickDraft(campaign) {
   const recList = [
     `- ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾고 있는 분`,
     companion ? `- ${companion}${josaWith(companion)} 가볍게 다녀오고 싶은 분` : '- 가볍게 다녀오고 싶은 분',
-    kind.indoor ? '- 날씨 상관없이 실내에서 놀 곳을 찾는 분' : '- 사진 남기기 좋은 곳을 찾는 분',
-    analysis.hasCrowd ? '- 여럿이 모여 팀을 나눠 즐기고 싶은 분' : '- 조용히 시간을 보내고 싶은 분',
-  ]
+    industry === 'activity' || industry === 'party' ? '- 날씨 상관없이 실내에서 놀 곳을 찾는 분' : '',
+    analysis.hasCrowd ? '- 여럿이 모여 팀을 나눠 즐기고 싶은 분' : '',
+  ].filter(Boolean)
   push(...recList)
   gap()
   photoSlots(2)
@@ -1114,7 +1117,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
   if (first.length) out.push(paragraphs(first)[0])
   if (only === 'info') {
     if (biz.parking) out.push(`주차는 ${biz.parking}${josa(biz.parking, '이라고', '라고')} 안내되어 있어요.`)
-    if (biz.menus) out.push(`가격은 ${biz.menus}로 안내되어 있어요.`)
+    if (biz.menus) out.push(`가격은 ${biz.menus}${josa(biz.menus, '으로', '로')} 안내되어 있어요.`)
     return out.filter(Boolean)
   }
 
@@ -1125,7 +1128,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
   }
   if (biz.menus) {
     out.push(
-      paragraphs([`가격은 ${biz.menus}로 안내되어 있어요. 자세한 금액은 현장에서 한 번 더 확인해 주세요.`])[0]
+      paragraphs([`가격은 ${biz.menus}${josa(biz.menus, '으로', '로')} 안내되어 있어요. 자세한 금액은 현장에서 한 번 더 확인해 주세요.`])[0]
     )
   }
   out.push(paragraphs([kind.guide])[0])

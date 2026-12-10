@@ -6,7 +6,21 @@ import { lengthChars } from './length.js'
 
 // AI 결과 정리: 본문에 섞인 '게시 전 확인'·중복 매장 정보 블록을 지우고, 앞 내용과 거의 같은 소제목 구간을 덜어 낸다.
 function tidyAiBody(input) {
-  let t = String(input || '')
+  let t = String(input || '').replace(/물물회/g, '물회')
+  // 공정위 문구의 제공 내역에서 가격·합계 같은 안내문 찌꺼기를 걷어 낸다.
+  t = t.replace(/^(이 포스팅은 .+?에서 )(.+?)(을|를) 제공받아 작성했습니다\.?/m, (m, head, prov) => {
+    const items = prov
+      .replace(/\d[\d,]*\s*원/g, ' ')
+      .replace(/합\s*\S*\s*이용권/g, ' ')
+      .replace(/음료\s*(\d+)\s*(개)?/g, '음료$1개')
+      .split(/[\s,+·]+/)
+      .filter(Boolean)
+    const last = items[items.length - 1] || ''
+    const code = last.charCodeAt(last.length - 1) - 0xac00
+    const jo = code >= 0 && code < 11172 && code % 28 !== 0 ? '을' : '를'
+    const fixed = items.map((x) => x.replace(/^음료(\d+)개$/, '음료 $1개'))
+    return head + fixed.join(', ') + jo + ' 제공받아 작성했습니다.'
+  })
   t = t.replace(/\n[ \t]*(\[구분선\][ \t]*\n)?[ \t]*■[^\n]*게시 전 확인[\s\S]*?(?=\n[ \t]*\[구분선\]|\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
   t = t.replace(/\n[ \t]*\[매장 정보\][\s\S]*?(?=\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
   const tagAt = t.search(/\n[ \t]*\[해시태그\]/)
@@ -50,11 +64,11 @@ export function useGeneration() {
   const apply = useCallback(
     (text, { goComplete = true } = {}) => {
       // 작성 과정 설명·사진 교체 안내처럼 글에 남으면 안 되는 줄은 지우고, 줄 끝 공백을 정리한다.
-      const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|직접 겪은 일이 아니/
+      const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|직접 겪은 일이 아니|메모에 (남기지|없)|덧붙이지|다듬을 부분/
       text = String(text || '')
         .split('\n')
         .map((l) => l.replace(/[ \t]+$/, ''))
-        .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|겪은 일이/.test(l)))
+        .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
         .join('\n')
       text = tidyAiBody(text)
       const parts = splitDraft(text)

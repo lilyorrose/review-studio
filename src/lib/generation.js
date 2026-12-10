@@ -19,6 +19,13 @@ export function useGeneration() {
   // AI 결과를 제목·본문·해시태그(+부가 산출물)로 나눠 담는다.
   const apply = useCallback(
     (text, { goComplete = true } = {}) => {
+      // 작성 과정 설명·사진 교체 안내처럼 글에 남으면 안 되는 줄은 지우고, 줄 끝 공백을 정리한다.
+      const META = /(교체해|배치해|골라|확인해)\s*주세요\.?$|적지 않았어요|적지 않을게요|본문에는 적지|확인하지 못해|영업시간으로 적지/
+      text = String(text || '')
+        .split('\n')
+        .map((l) => l.replace(/[ \t]+$/, ''))
+        .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로/.test(l)))
+        .join('\n')
       const parts = splitDraft(text)
       if (!parts.body && !parts.title) {
         showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')

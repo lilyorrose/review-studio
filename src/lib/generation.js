@@ -28,14 +28,24 @@ function tidyAiBody(input, campaign) {
   {
     const kws = ((campaign && campaign.conditions && campaign.conditions.keywords) || []).map((k) => String(k).trim()).filter(Boolean)
     if (kws.length) {
-      t = t
-        .split(/\n[ \t]*\n/)
-        .filter((blk) => {
-          const ls1 = blk.split('\n')
-          if (ls1.length > 5 || ls1.some((l) => /^\s*(■|\[|[\p{Extended_Pictographic}])/u.test(l))) return true
-          return !(kws.some((k) => blk.replace(/\s+/g, ' ').includes(k)) && /찾는 분|찾아보는|찾으시는|참고할|궁금해 방문|방문하신 분|접하고|표현을/.test(blk))
-        })
-        .join('\n\n')
+      const TRIG = /찾는 분|찾아보는|찾으시는|참고할|참고가|궁금해 방문|방문하신 분|접하고|표현을|분이라면|살펴보며/
+      const SENT_END = /[요다죠까네!?.~)\]]$/
+      const src = t.split('\n')
+      const keep = []
+      for (let i = 0; i < src.length; i += 1) {
+        const l = src[i]
+        const flat = l.replace(/\s+/g, ' ')
+        if (!/^\s*(■|\[|[\p{Extended_Pictographic}])/u.test(l) && kws.some((k) => flat.includes(k)) && TRIG.test(flat)) {
+          // 이 문장이 끝날 때까지(요·다로 끝나는 줄까지) 함께 지운다.
+          let j = i
+          while (j < src.length && src[j].trim() !== '' && !SENT_END.test(src[j].trim())) j += 1
+          i = j
+          continue
+        }
+        keep.push(l)
+      }
+      t = keep.join('\n')
+      t = t.replace(/\n[^\n]*표현을 접하고[^\n]*\n[^\n]*\n[^\n]*(?=\n)/g, '')
     }
   }
   t = t.replace(/\n[ \t]*(\[구분선\][ \t]*\n)?[ \t]*■[^\n]*게시 전 확인[\s\S]*?(?=\n[ \t]*\[구분선\]|\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
@@ -50,10 +60,16 @@ function tidyAiBody(input, campaign) {
         if (!endOfPara) return true
         const s = l.trim()
         if (s.length < 6 || /^[\[■#(\-]/.test(s) || /^[\p{Extended_Pictographic}]/u.test(s)) return true
-        return !/[은는이가을를의에와과도]$/.test(s)
+        return !(/[은는이가을를의에와과도]$/.test(s) || /(이나|거나|하며|으며|는데|지만|하고|해서)$/.test(s))
       })
       .join('\n')
   }
+  // 본문 문장 안에 남은 [확인 필요] 표시는 지우고(아이콘 정보 줄은 그대로), 확인 안내는 문장으로만 남긴다.
+  t = t
+    .split('\n')
+    .map((l) => (/^\s*[\p{Extended_Pictographic}]/u.test(l) ? l : l.replace(/\s*\[확인 필요\]라?\s*/g, ' ').replace(/[ \t]+$/, '')))
+    .join('\n')
+  t = t.replace(/\n\[구분선\]\n\n■ [^\n]*이런 분[^\n]*\n[\s\S]*?(?=\n\[구분선\]\n)/, '')
   const tagAt = t.search(/\n[ \t]*\[해시태그\]/)
   const head = tagAt >= 0 ? t.slice(0, tagAt) : t
   const tail = tagAt >= 0 ? t.slice(tagAt) : ''

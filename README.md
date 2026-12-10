@@ -1,10 +1,19 @@
 # 리뷰 스튜디오 (Review Studio)
 
 체험단(리뷰노트·디너의여왕) 블로그 글과 **가게·학원 홍보 글**을 **말하고 → 바로 글 → 검수**까지 한 화면에서 끝내는 웹앱입니다.
-서버도, 회원가입도, 결제도 없습니다. 모든 글과 설정은 사용하는 브라우저(localStorage)에만 저장됩니다.
+서버도, 회원가입도, 결제도 없습니다. 글과 설정은 클라우드(써니랩 `/api/review-sync`)와 브라우저(localStorage)에 함께 저장되어, 폰·PC·원격 브라우저에서 같은 작업실이 이어집니다.
 
 - 라이브: https://lilyorrose.github.io/review-studio/
-- 기술: Vite + React + Tailwind CSS (정적 사이트, GitHub Pages)
+- 기술: Vite + React + Tailwind CSS (정적 사이트, GitHub Pages) + 작업공간 동기화 API(`sunnylab-site`)
+
+## 클라우드 자동 동기화 (2026-12-11 추가)
+
+- 앱을 열면 서버에서 최신 작업공간을 먼저 받고(상단 `동기화됨` 표시), 고칠 때마다 0.9초 디바운스로 조용히 올립니다.
+- **덮어쓰기 방지**: 캠페인마다 `updatedAt`(없으면 `savedAt`)을 비교해 더 새로운 쪽만 남깁니다. 샘플 캠페인은 서버로 보내지 않아, 새 기기의 빈 기본 상태가 진짜 작업을 지울 수 없습니다. 지운 캠페인은 `tombstones`로 남겨 다른 기기에서 되살아나지 않습니다.
+- **개인 API 키(OpenAI·Claude)는 서버로 보내지 않고**, 서버 값으로 덮어쓰지도 않습니다.
+- 저장 위치: `sunnylab-site`의 Supabase Storage 비공개 버킷 `review-sync`의 `ws/<작업공간 id>.json`. 작업공간 id는 `src/lib/sync.js`의 `DEFAULT_WORKSPACE`(주소에 `?ws=ws_...`로 바꿀 수 있음).
+- 시험: `node scripts/test-sync.mjs`(앱 규칙), 서버는 `sunnylab-site`의 `node scripts/test-review-sync.mjs`.
+- 백업 JSON을 클라우드에 처음 올릴 때: `node scripts/seed-cloud.mjs <백업.json>`
 
 ## 2026 상위 맛집 블로그 장치 (2026-12-10 추가)
 

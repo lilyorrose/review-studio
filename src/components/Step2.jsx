@@ -270,7 +270,7 @@ export default function Step2() {
               <textarea
                 className="input thin-scroll min-h-[460px] resize-y rounded-none border-0 px-4 py-4 text-[16px] leading-[1.9] focus:shadow-none"
                 value={draft.body}
-                placeholder={'## 소제목 (필수 키워드)\n본문…\n[사진] 사진 설명\n[지도] 네이버 지도'}
+                placeholder={'■ 📍 소제목 (필수 키워드)\n본문…\n[사진] 사진 설명\n[지도] 네이버 지도'}
                 onChange={(e) => patch((c) => ({ draft: { ...c.draft, body: e.target.value } }))}
               />
 
@@ -289,7 +289,7 @@ export default function Step2() {
                 <Badge tone="gray">사진 자리 {analysis.counts.photos}</Badge>
                 <Badge tone="gray">소제목 {analysis.counts.headings}</Badge>
                 <span className="hint ml-auto">
-                  소제목은 <b className="font-semibold">## </b>로 표시해요. 복사할 때는 빠집니다.
+                  소제목은 <b className="font-semibold">■ 📍 </b>처럼 표시해요. 서식 복사하면 네이버 <b className="font-semibold">인용구</b>로 들어갑니다.
                 </span>
               </div>
             </div>

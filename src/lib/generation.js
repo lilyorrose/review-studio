@@ -5,22 +5,39 @@ import { buildPrompt, splitDraft } from './prompt.js'
 import { lengthChars } from './length.js'
 
 // AI 결과 정리: 본문에 섞인 '게시 전 확인'·중복 매장 정보 블록을 지우고, 앞 내용과 거의 같은 소제목 구간을 덜어 낸다.
-function tidyAiBody(input) {
+function tidyAiBody(input, campaign) {
   let t = String(input || '').replace(/물물회/g, '물회')
-  // 공정위 문구의 제공 내역에서 가격·합계 같은 안내문 찌꺼기를 걷어 낸다.
-  t = t.replace(/^(이 포스팅은 .+?에서 )(.+?)(?:을\(를\)|을|를) 제공받아 작성했습니다\.?/m, (m, head, prov) => {
-    const items = prov
+  // 공정위 문구는 AI가 쓴 문장을 믿지 않고, 업체명과 정리한 제공 내역으로 코드가 다시 만든다.
+  {
+    const biz = String((campaign && campaign.business && campaign.business.name) || (campaign && campaign.name) || '').trim()
+    const items = String((campaign && campaign.conditions && campaign.conditions.provide) || '')
       .replace(/\d[\d,]*\s*원/g, ' ')
       .replace(/합\s*\S*\s*이용권/g, ' ')
       .replace(/음료\s*(\d+)\s*(개)?/g, '음료$1개')
-      .split(/[\s,+·]+/)
+      .split(/[\s,+·★]+/)
       .filter(Boolean)
-    const last = items[items.length - 1] || ''
-    const code = last.charCodeAt(last.length - 1) - 0xac00
-    const jo = code >= 0 && code < 11172 && code % 28 !== 0 ? '을' : '를'
-    const fixed = items.map((x) => x.replace(/^음료(\d+)개$/, '음료 $1개'))
-    return head + fixed.join(', ') + jo + ' 제공받아 작성했습니다.'
-  })
+      .map((x) => x.replace(/^음료(\d+)개$/, '음료 $1개'))
+    if (biz && items.length) {
+      const prov = items.join(', ')
+      const code = prov.charCodeAt(prov.length - 1) - 0xac00
+      const jo = code >= 0 && code < 11172 && code % 28 !== 0 ? '을' : '를'
+      t = t.replace(/^이 포스팅은 .*$/m, '이 포스팅은 ' + biz + '에서 ' + prov + jo + ' 제공받아 작성했습니다.')
+    }
+  }
+  // 필수 키워드를 \"찾는 분\"처럼 말하는 검색 광고투 문장은 지운다.
+  {
+    const kws = ((campaign && campaign.conditions && campaign.conditions.keywords) || []).map((k) => String(k).trim()).filter(Boolean)
+    if (kws.length) {
+      t = t
+        .split(/\n[ \t]*\n/)
+        .filter((blk) => {
+          const ls1 = blk.split('\n')
+          if (ls1.length > 5 || ls1.some((l) => /^\s*(■|\[|[\p{Extended_Pictographic}])/u.test(l))) return true
+          return !(kws.some((k) => blk.replace(/\s+/g, ' ').includes(k)) && /찾는 분|찾아보는|찾으시는|참고할|궁금해 방문|방문하신 분|접하고|표현을/.test(blk))
+        })
+        .join('\n\n')
+    }
+  }
   t = t.replace(/\n[ \t]*(\[구분선\][ \t]*\n)?[ \t]*■[^\n]*게시 전 확인[\s\S]*?(?=\n[ \t]*\[구분선\]|\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
   t = t.replace(/\n[ \t]*\[매장 정보\][\s\S]*?(?=\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
   // 문단 끝이 조사로 끊긴 미완성 줄("맛과 식감에 대한 자세한 평가는")은 지운다.
@@ -59,7 +76,39 @@ function tidyAiBody(input) {
     if (!dup) seen.push(g)
     return !dup
   })
-  return kept.join('\n[구분선]\n').replace(/\n{3,}/g, '\n\n') + tail
+  return finishFormat(kept.join('\n[구분선]\n')) + tail
+}
+
+// 소제목 앞 구분선, 소제목 뒤 빈 줄, 지도는 글 맨 끝 — AI가 빠뜨려도 코드가 맞춘다.
+function finishFormat(input) {
+  const lines = String(input || '').split('\n')
+  let map = ''
+  const body = lines.filter((l) => {
+    if (/^\s*\[지도\]/.test(l)) {
+      map = map || l.trim()
+      return false
+    }
+    return true
+  })
+  const out = []
+  body.forEach((l, i) => {
+    if (/^\s*■/.test(l)) {
+      let j = out.length - 1
+      while (j >= 0 && out[j].trim() === '') j -= 1
+      if (!(j >= 0 && /^\s*\[구분선\]/.test(out[j]))) {
+        if (out.length && out[out.length - 1].trim() !== '') out.push('')
+        out.push('[구분선]')
+        out.push('')
+      }
+      out.push(l)
+      if ((body[i + 1] || '').trim() !== '') out.push('')
+      return
+    }
+    out.push(l)
+  })
+  let text = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
+  if (map) text += '\n\n' + map
+  return text
 }
 
 // 1단계 '바로 만들기'와 2단계 '다시 쓰기'가 같은 규칙으로 초안을 담도록 모아 둔다.
@@ -78,13 +127,13 @@ export function useGeneration() {
   const apply = useCallback(
     (text, { goComplete = true } = {}) => {
       // 작성 과정 설명·사진 교체 안내처럼 글에 남으면 안 되는 줄은 지우고, 줄 끝 공백을 정리한다.
-      const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|직접 겪은 일이 아니|메모에 (남기지|없)|덧붙이지|다듬을 부분/
+      const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|기록하지|옮기지 않|적어둘게요|제 경험으로만|직접 겪은 일이 아니|메모에 (남기지|없)|덧붙이지|다듬을 부분/
       text = String(text || '')
         .split('\n')
         .map((l) => l.replace(/[ \t]+$/, ''))
-        .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
+        .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|기록하지|옮기지|적어둘게요|제 경험으로만|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
         .join('\n')
-      text = tidyAiBody(text)
+      text = tidyAiBody(text, campaign)
       const parts = splitDraft(text)
       if (!parts.body && !parts.title) {
         showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')
@@ -111,7 +160,7 @@ export function useGeneration() {
       }))
       return true
     },
-    [patch, showToast]
+    [patch, showToast, campaign]
   )
 
   const generate = useCallback(

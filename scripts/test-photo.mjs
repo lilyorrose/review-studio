@@ -13,7 +13,7 @@ import {
   newPhoto,
   MAX_PHOTOS,
 } from '../src/lib/photo.js'
-import { countChars, countHeadings, paragraphStats, titleInfo, photoSlots } from '../src/lib/checks.js'
+import { countChars, countHeadings, paragraphStats, titleInfo, photoSlots, longTailFirstLine, introSummary, prosConsCheck, hashtagLayersCheck } from '../src/lib/checks.js'
 
 let pass = 0
 const results = []
@@ -213,17 +213,40 @@ check('생성: 공백 제외 2,000자 목표를 채운다 (자료가 충분할 �
   assert.ok(chars >= PHOTO_TARGET_CHARS, `${chars}자 · 목표 ${PHOTO_TARGET_CHARS}자`)
 })
 
-check('생성: 한 문단 3줄 이상 · 10줄 이하 (폰에서 읽기 좋게)', () => {
+check('생성: 한 문단 1~6줄 — 1~2줄 짧은 문단을 허용', () => {
   const stats = paragraphStats(buildPhotoDraft(richCampaign()).body)
-  assert.equal(stats.short, 0, `3줄 미만 ${stats.short}개`)
-  assert.equal(stats.long, 0, `10줄 초과 ${stats.long}개`)
+  assert.equal(stats.long, 0, `6줄 초과 ${stats.long}개`)
+  assert.ok(stats.max <= 6, `최대 ${stats.max}줄`)
 })
 
-check('생성: 본문에 이모지를 쓰지 않는다 (소제목 ■ 한 줄만 예외)', () => {
+check('생성: 롱테일 첫 줄 + 3줄 요약·✔ 정보 + 좋은 점/아쉬운 점', () => {
+  const q = buildPhotoDraft(richCampaign())
+  const long = longTailFirstLine(q.body, { region: '포항', keyword: '포항 이자카야' })
+  assert.ok(long.ok, long.line)
+  assert.ok(introSummary(q.body).ok, JSON.stringify(introSummary(q.body)))
+  assert.ok(prosConsCheck(q.body).ok, JSON.stringify(prosConsCheck(q.body)))
+  assert.match(q.body, /✔ 라스트오더\.\./)
+})
+
+check('생성: 메뉴 이름 전수 + 가격 병기 + 해시태그 3층', () => {
+  const q = buildPhotoDraft(richCampaign())
+  assert.match(q.body, /데이트 전용 2인 코스 73,500원/)
+  assert.match(q.body, /참치\+연어 볏짚타다끼 34,500원/)
+  const layers = hashtagLayersCheck(q.hashtags.split(' '))
+  assert.ok(layers.ok, `${q.hashtags}`)
+})
+
+check('생성: 먹는 순서를 첫 입·마무리로 드러낸다', () => {
+  const q = buildPhotoDraft(richCampaign())
+  assert.match(q.body, /첫 입은 이랬어요/)
+  assert.match(q.body, /마무리는 이렇게 했어요/)
+})
+
+check('생성: 본문에 이모지를 쓰지 않는다 (소제목 ■, 요약 ・·✔ 줄만 예외)', () => {
   const q = buildPhotoDraft(richCampaign())
   q.body
     .split('\n')
-    .filter((line) => line.trim() && !/^■/.test(line.trim()))
+    .filter((line) => line.trim() && !/^\s*(■|[・✔])/.test(line.trim()))
     .forEach((line) => {
       assert.doesNotMatch(line, /\p{Extended_Pictographic}/u, `이모지: ${line}`)
     })
@@ -352,7 +375,11 @@ check('프롬프트: 사진 순서·캡션과 사진 분석 지침이 들어간�
 check('프롬프트: 문체·분량·제목 규칙이 지침 그대로 들어간다', () => {
   const p = buildPhotoPrompt({ campaign: richCampaign(), settings: {}, voice: {} })
   assert.match(p, /8~15자/)
-  assert.match(p, /2~4줄/)
+  assert.match(p, /1~3줄/)
+  assert.match(p, /1~2줄 짧은 문단/)
+  assert.match(p, /3줄 요약 \+ ✔ 매장 정보/)
+  assert.match(p, /좋은 점 1·2·3 \/ 아쉬운 점 1/)
+  assert.match(p, /롱테일 첫 줄/)
   assert.match(p, /2,000자/)
   assert.match(p, /지역명 \+ 동네명 \+ 업종\/필수 키워드 \+ 업체명/)
   assert.match(p, /\[제목 후보\]/)

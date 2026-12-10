@@ -58,9 +58,13 @@ export function titleInfo(title) {
   }
 }
 
-// 문단 리듬 — 한 문단 3~10줄. 제목·목록·사진 자리·공정위 문구는 문단 줄 수에서 뺀다.
+// 문단 리듬 — 2026 상위 맛집 블로그(꼬마식빵·냠냠 모음집)는 1~2줄 짧은 문단이 기본이다.
+//  · 짧은 문단(1줄)은 short 로 세기만 하고 문제로 보지 않는다.
+//  · 6줄을 넘는 문단만 long 으로 경고한다(폰에서 한 화면을 넘긴다).
+// 목록(・ 메뉴 줄, ✔ 정보 줄), 소제목, 사진 자리, 공정위 문구는 문단 줄 수에서 뺀다.
+const PARAGRAPH_MAX = 6
 const isSkippableLine = (line) =>
-  /^\s*(#{2,3}\s|■\s|[-•*]\s|\[사진|\[지도|\[배너|\[동영상)/.test(line) ||
+  /^\s*(#{2,3}\s|■\s|[-•*・✔◇◆▪▫]\s?|\[사진|\[지도|\[배너|\[동영상|\p{Extended_Pictographic})/u.test(line) ||
   /(제공받|경제적\s*이해관계).{0,30}작성/.test(line)
 
 export function paragraphStats(body) {
@@ -72,14 +76,17 @@ export function paragraphStats(body) {
   const counts = blocks.map((lines) => lines.length)
   return {
     count: counts.length,
-    short: counts.filter((n) => n < 3).length,
-    long: counts.filter((n) => n > 10).length,
+    short: counts.filter((n) => n === 1).length,
+    twoLine: counts.filter((n) => n === 2).length,
+    long: counts.filter((n) => n > PARAGRAPH_MAX).length,
+    maxLine: PARAGRAPH_MAX,
     min: counts.length ? Math.min(...counts) : 0,
     max: counts.length ? Math.max(...counts) : 0,
   }
 }
 
-// "사진-한 줄-사진" 반복 — 사진 자리 사이에 설명이 한 줄뿐인 구간을 센다.
+// "사진-한 줄-사진" 반복 — 사진 사이 설명이 아주 짧은 한 줄뿐인 구간을 센다.
+// (사진 1~3장 + 설명 2~3줄 반복은 2026 상위 글의 기본 리듬이라 문제로 보지 않는다.)
 export function photoRhythm(body) {
   const lines = String(body || '').split('\n')
   const slots = []
@@ -91,10 +98,10 @@ export function photoRhythm(body) {
     const between = lines
       .slice(slots[k] + 1, slots[k + 1])
       .filter((line) => line.trim())
-      .filter((line) => !/^\s*(#{2,3}\s|\[지도|\[배너|\[동영상)/.test(line))
+      .filter((line) => !/^\s*(#{2,3}\s|■\s|\[지도|\[배너|\[동영상)/.test(line))
     const chars = between.join('').replace(/\s/g, '').length
-    // 사진만 이어 붙인 묶음(0줄)은 정상이고, 설명이 딱 한 줄인 구간만 센다.
-    if (between.length === 1 && chars < 80) oneLine += 1
+    // 사진만 이어 붙인 묶음(0줄)은 정상이고, 설명이 딱 한 줄(40자 미만)인 구간만 센다.
+    if (between.length === 1 && chars < 40) oneLine += 1
   }
   return {
     slots: slots.length,
@@ -103,11 +110,93 @@ export function photoRhythm(body) {
   }
 }
 
+/* ------------------------------------------------------------------
+ * 2026 상위 맛집 블로그 장치 검수
+ *  · 본문 첫 줄 롱테일 문장 · 도입 직후 3줄 요약+✔ 정보 · 좋은 점/아쉬운 점 · 해시태그 3층
+ *  (근거: work/2026-naver-food-bloggers-benchmark.md)
+ * ------------------------------------------------------------------ */
+
+const META_LINE =
+  /^\s*(\[(사진|지도|배너|동영상|영상|GIF)|■|#{2,3}\s)/i
+const isMetaLine = (line) =>
+  !line.trim() || META_LINE.test(line) || /(제공받|경제적\s*이해관계).{0,40}작성/.test(line)
+
+/** 본문 첫 줄(인사 다음 줄)이 지역+키워드가 들어간 롱테일 문장인지. */
+export function longTailFirstLine(body, { region = '', keyword = '' } = {}) {
+  const lines = String(body || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !isMetaLine(l))
+  // 인사말은 첫 줄에서 건너뛰고 두 번째 줄을 롱테일 문장으로 본다.
+  const greeting = /^(안녕하세요|반갑습니다|이 글에서는|결론부터\s*말하면)/
+  const line = (lines[0] && greeting.test(lines[0]) ? lines[1] : lines[0]) || ''
+  const regionWords = region || (line.match(/(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/) || [''])[0]
+  const hasRegion = Boolean(regionWords) && line.includes(regionWords)
+  const hasKeyword = keyword ? String(keyword).split(/\s+/).filter(Boolean).every((t) => line.includes(t)) : true
+  return {
+    line,
+    length: line.length,
+    hasRegion,
+    hasKeyword,
+    ok: Boolean(line) && line.length >= 25 && hasRegion && hasKeyword,
+  }
+}
+
+/** 도입 직후에 3줄 요약(・ 3줄)과 ✔ 매장 정보(3줄 이상)가 있는지. */
+export function introSummary(body) {
+  const lines = String(body || '').split('\n')
+  const idx = lines.findIndex((l) => /3\s*줄\s*요약/.test(l))
+  const scope = idx >= 0 ? lines.slice(idx, idx + 16) : lines.slice(0, 30)
+  const bullets = scope.filter((l) => /^\s*[・·•]\s+/.test(l)).length
+  const checks = scope.filter((l) => /^\s*✔/.test(l)).length
+  return { found: idx >= 0, bullets, checks, ok: bullets >= 3 && checks >= 3 }
+}
+
+/** 마무리에 '좋은 점' 3개 + '아쉬운 점' 1개가 나란히 있는지. */
+export function prosConsCheck(body) {
+  const lines = String(body || '').split('\n')
+  const countNumbered = (labelRe) => {
+    const start = lines.findIndex((l) => labelRe.test(l.trim()))
+    if (start < 0) return 0
+    let n = 0
+    for (let i = start + 1; i < Math.min(lines.length, start + 9); i += 1) {
+      const l = lines[i].trim()
+      if (!l) continue
+      if (/^(좋은\s*점|아쉬운\s*점|아쉬웠던\s*점|■)/.test(l)) break
+      if (/^\d+\.\s+/.test(l)) n += 1
+      else break
+    }
+    return n
+  }
+  const pros = countNumbered(/^좋은\s*점$/)
+  const cons = countNumbered(/^(아쉬운\s*점|아쉬웠던\s*점)$/)
+  return { pros, cons, ok: pros >= 3 && cons >= 1 }
+}
+
+/** 해시태그가 지역+업종 / 지역+메뉴 / 상황 3층으로 붙어 있는지. */
+export const TAG_LAYERS = {
+  region: /(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/,
+  industry: /(맛집|맛집추천|카페|이자카야|술집|놀거리|파티룸|숙소|펜션|네일|뷰티|학원|체험|베이커리|디저트)/,
+  situation: /(데이트|모임|회식|가족|친구|혼밥|혼술|주차|가성비|단체|아이|부모|기념일|소개팅|실내|나들이|카페투어)/,
+}
+
+export function hashtagLayersCheck(tags = []) {
+  const joined = (tags || []).join(' ')
+  const region = TAG_LAYERS.region.test(joined)
+  const industry = TAG_LAYERS.industry.test(joined)
+  const situation = TAG_LAYERS.situation.test(joined)
+  return { region, industry, situation, ok: region && industry && situation }
+}
+
 export const CHECKLIST = [
   { id: 'title_kw', label: '제목에 필수 키워드 포함' },
   { id: 'title_len', label: '제목 25자 이내 · 특수문자 없음' },
+  { id: 'longtail', label: '본문 첫 줄에 지역+메뉴·업종 롱테일 문장' },
+  { id: 'summary3', label: '도입 직후 3줄 요약 + ✔ 매장 정보(주소·영업시간·라스트오더·주차)' },
   { id: 'subheads', label: '인용구 소주제 4개 이상' },
   { id: 'body_kw', label: '본문에 필수 키워드 모두 포함' },
+  { id: 'pros_cons', label: '마무리에 좋은 점 3 · 아쉬운 점 1' },
+  { id: 'menu_price', label: '메뉴 이름·가격을 본문에 함께 표기' },
   { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
   { id: 'chars', label: '최소 글자 수 충족' },
   { id: 'photos', label: '사진 장수 조건 충족' },
@@ -120,6 +209,7 @@ export const CHECKLIST = [
   { id: 'banner', label: '배너 삽입 — 코드복사 주소를 링크로 (사진·글자 링크 X)' },
   { id: 'mosaic', label: '손님 얼굴이 나온 사진은 모자이크' },
   { id: 'hashtags', label: '필수 해시태그 삽입' },
+  { id: 'tag_layers', label: '해시태그 3층 — 지역+업종 / 지역+메뉴 / 상황' },
   { id: 'owner_req', label: '사장님 요청 사항 본문에 반영' },
   { id: 'tip_amount', label: '주차비 등 방문 팁은 실제 금액으로' },
   { id: 'confirm_left', label: '[확인 필요]·(확인) 표시 모두 정리' },
@@ -459,6 +549,16 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const titleCheck = titleInfo(title)
   const paragraphs = paragraphStats(body)
   const rhythm = photoRhythm(body)
+  const regionText =
+    String(business?.address || conditions?.place || '').match(
+      /(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/
+    )?.[0] || ''
+  const longTail = body.trim()
+    ? longTailFirstLine(body, { region: regionText, keyword: (conditions?.keywords || [])[0] || '' })
+    : null
+  const summary = body.trim() ? introSummary(body) : null
+  const prosCons = body.trim() ? prosConsCheck(body) : null
+  const tagLayers = tags.length ? hashtagLayersCheck(tags) : null
 
   const keywordHits = (conditions?.keywords || []).map((kw) => ({
     kw,
@@ -484,7 +584,12 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const auto = {
     title_kw: (conditions?.keywords || []).some((kw) => countOccurrences(title, kw) > 0),
     title_len: title ? titleCheck.ok : null,
+    longtail: longTail ? longTail.ok : null,
+    summary3: summary ? summary.ok : null,
     subheads: countHeadings(body) >= 4,
+    pros_cons: prosCons ? prosCons.ok : null,
+    menu_price: String(business?.menus || '').trim() ? /[0-9][0-9,]*\s*원/.test(body) : null,
+    tag_layers: tagLayers ? tagLayers.ok : null,
     body_kw:
       (conditions?.keywords || []).length > 0 &&
       (conditions?.keywords || []).every((kw) => countOccurrences(body, kw) > 0),
@@ -523,6 +628,10 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     titleInfo: titleCheck,
     paragraphs,
     photoRhythm: rhythm,
+    longTail,
+    summary,
+    prosCons,
+    tagLayers,
     chars,
     tier: charTier(chars.noSpace),
     tiers: CHAR_TIERS,

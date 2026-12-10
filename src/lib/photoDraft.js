@@ -28,6 +28,19 @@ import { sectionHeading, headingLine } from './headings.js'
 import { toneStyle } from './blogTone.js'
 import { suggestKeywords } from './placeInfo.js'
 import { captionOf, groupPhotos } from './photo.js'
+import {
+  spotPhrase,
+  situationOf,
+  dongOf,
+  longTailLine,
+  summaryBlock,
+  checkInfoLines,
+  prosConsBlock,
+  clipSentence,
+  orderNarration,
+  menuItems,
+  menuLines,
+} from './postBlocks.js'
 
 export const PHOTO_TARGET_CHARS = 2000
 
@@ -275,6 +288,48 @@ function buildThread({ companion, nameShort, kind, scenes }) {
 /* 5. 본문                                                              */
 /* ------------------------------------------------------------------ */
 
+// 도입 직후 3줄 요약 — 확인된 사실에서만.
+function photoSummaryBullets({ spot, region, keyword, nameShort, kind, scenes, menuNames = [], biz = {}, place = null }) {
+  const out = []
+  const kw =
+    region && spot.includes(region)
+      ? String(keyword).split(region).join(' ').replace(/\s+/g, ' ').trim() || keyword
+      : keyword
+  out.push([spot, kw, nameShort].filter(Boolean).join(' ').trim())
+  const first = scenes.taste[0] || scenes.space[0] || scenes.service[0]
+  if (first) out.push(clipSentence(first))
+  if (menuNames[0]) out.push(`대표 메뉴는 ${clipSentence(menuNames[0], 30)}`)
+  else if (String(biz.hours || place?.hoursText || '').trim()) {
+    out.push(`영업시간은 ${String(biz.hours || place?.hoursText).trim()}`)
+  }
+  return out.filter(Boolean)
+}
+
+// 좋은 점 3개 — 소감·확인된 정보 순서로.
+function photoPros({ scenes, menuNames = [], biz = {}, place = null, kind }) {
+  const out = []
+  if (scenes.taste[0]) out.push(clipSentence(scenes.taste[0]))
+  const space = scenes.space[0] || scenes.service[0]
+  if (space) out.push(clipSentence(space))
+  const parking = String(biz.parking || place?.parking || '').trim()
+  if (out.length < 3 && parking) out.push(`주차는 ${parking}`)
+  const hours = String(biz.hours || place?.hoursText || '').trim()
+  if (out.length < 3 && hours) out.push(`영업시간은 ${hours}`)
+  if (out.length < 3 && menuNames[0]) out.push(`대표 메뉴는 ${clipSentence(menuNames[0], 30)}`)
+  return out
+}
+
+// 아쉬운 점 1개 — 소감에 있으면 그대로, 없으면 소감의 주의 문장, 그것도 없으면 사실대로.
+function photoCons({ scenes, biz = {}, place = null }) {
+  if (scenes.issue[0]) return [clipSentence(scenes.issue[0], 60)]
+  const caution = scenes.sentences.find((t) => /예약|웨이팅|대기|주말|붐비|혼잡|늦게/.test(t))
+  if (caution) return [clipSentence(caution, 60)]
+  if (!String(biz.parking || place?.parking || '').trim()) {
+    return ['주차 정보가 확인되지 않아 방문 전에 한 번 확인이 필요해요.']
+  }
+  return []
+}
+
 export function buildPhotoDraft(campaign) {
   const c = campaign || {}
   const cond = c.conditions || {}
@@ -304,6 +359,17 @@ export function buildPhotoDraft(campaign) {
   const sponsored = cond.needFairTrade !== false
   const keywordHasRegion = Boolean(region) && mainKeyword.includes(region)
   const menuText = pick(biz.menus || place?.menuText, '')
+  const menuNames = menuItems({ place, menusText: menuText })
+  const spot = spotPhrase({ region, address })
+  const situation = situationOf({ companion, weather: scenes.weather })
+  const longTail = longTailLine({
+    spot,
+    keyword: mainKeyword,
+    region,
+    name,
+    kindLabel: kind.label,
+    situation,
+  })
 
   /* ---------- 제목 후보 3개 ---------- */
   const hook = companion
@@ -363,15 +429,18 @@ export function buildPhotoDraft(campaign) {
   }
 
   /* ② 도입부 */
+  para([tone.greeting || '안녕하세요!'])
+  // 인사 다음 줄 — 지역+메뉴·업종+방문 상황이 들어간 롱테일 문장.
+  push(longTail)
+  gap()
   const intro = []
-  intro.push(tone.greeting || '안녕하세요!')
   intro.push(
     companion
-      ? `오늘은 ${companion}${josaWith(companion)} 함께 ${name}에 다녀온 이야기를 남겨 볼게요.`
-      : `오늘은 ${name}에 다녀온 이야기를 사진과 함께 남겨 볼게요.`
+      ? `${companion}${josaWith(companion)} 다녀온 날 사진을 순서대로 정리해 봤어요.`
+      : `${name}에서 찍은 사진을 순서대로 정리해 봤어요.`
   )
   if (photos.length) {
-    intro.push(`사진은 ${photos.length}장 챙겼고, 다녀온 순서대로 하나씩 붙여 볼게요.`)
+    intro.push(`사진은 ${photos.length}장이고, 글에도 같은 순서로 넣었어요.`)
   }
   if (scenes.weather) {
     intro.push(
@@ -384,6 +453,20 @@ export function buildPhotoDraft(campaign) {
     intro.push(`결론부터 말하면 다시 한 번 들러 보고 싶은 곳이에요.`)
   }
   para(intro)
+
+  /* ②-1 도입 직후 — 3줄 요약 + ✔ 매장 정보 */
+  push(
+    ...summaryBlock({
+      bullets: photoSummaryBullets({ spot, region, keyword: mainKeyword, nameShort, kind, scenes, menuNames, biz, place }),
+      info: checkInfoLines({
+        address,
+        hours: biz.hours || place?.hoursText,
+        parking: biz.parking || place?.parking,
+        parkingSaid: scenes.place.find((line) => /주차/.test(line)) || '',
+      }),
+    })
+  )
+  gap()
 
   /* ③ 업체 기본 정보 */
   push(sectionHeading(industry, 'check', `${nameShort} 기본 정보`))
@@ -468,7 +551,13 @@ export function buildPhotoDraft(campaign) {
   push(sectionHeading(industry, 'menu', menuTitle))
   gap()
   usedSections.add('menu')
-  if (menuText) {
+  if (menuNames.length >= 2) {
+    // 메뉴 이름은 빠짐없이, 가격은 본문에 함께. (꼬마식빵·남군식)
+    push(industry === 'cafe' ? '메뉴는 이렇게 준비되어 있어요.' : '메뉴는 이렇게 나와 있어요.')
+    push(...menuLines(menuNames))
+    gap()
+    para(['가격은 매장 안내 기준이라 방문 전에 한 번 더 확인하시면 좋아요.'], { max: 3 })
+  } else if (menuText) {
     para(
       [
         '메뉴와 가격은 이렇게 안내되어 있어요.',
@@ -478,11 +567,16 @@ export function buildPhotoDraft(campaign) {
       { max: 4 }
     )
   }
-  if (scenes.taste.length) {
+  if (scenes.taste.length >= 2 && (industry === 'food' || industry === 'cafe')) {
+    // 먹는 순서 서술 — 첫 입 → 곁들임 → 조화 → 마무리
+    const ordered = []
+    orderNarration(scenes.taste).forEach(({ lead, text }) => ordered.push(lead, text))
+    para(['직접 먹어 보고 느낀 점을 먹은 순서대로 적어 둘게요.', ...ordered, ...photoLegend(groups.menu, '찍어 두었어요')], { max: 4 })
+  } else if (scenes.taste.length) {
     para(['직접 먹어 보고 느낀 점도 적어 둘게요.', ...scenes.taste, ...photoLegend(groups.menu, '찍어 두었어요')], {
       max: 6,
     })
-  } else if (!menuText) {
+  } else if (!menuText && !menuNames.length) {
     para(
       [
         '먹어 본 메뉴는 사진과 함께 하나씩 적어 둘게요.',
@@ -515,9 +609,8 @@ export function buildPhotoDraft(campaign) {
     )
   }
   if (scenes.issue.length) {
-    para(['아쉬웠던 점도 하나 있었어요.', ...scenes.issue, '이 부분은 한 번 점검해 주시면 더 좋을 것 같아요.'], {
-      max: 5,
-    })
+    // 아쉬운 점은 마무리 '좋은 점/아쉬운 점' 블록에 한 번만 적는다.
+    para(['아쉬웠던 점은 글 마지막에 따로 적어 둘게요.'], { max: 3 })
   }
   slots(groups.experience)
 
@@ -552,6 +645,15 @@ export function buildPhotoDraft(campaign) {
     companion ? `- ${companion}${josaWith(companion)} 함께 가고 싶은 분` : '- 가볍게 다녀오고 싶은 분',
     kind.indoor ? '- 날씨 상관없이 실내에서 시간을 보내고 싶은 분' : '- 사진 남기기 좋은 곳을 찾는 분',
     '- 방문 전에 정보를 미리 확인하고 싶은 분'
+  )
+  gap()
+
+  /* ⑧-1 좋은 점 1·2·3 / 아쉬운 점 1 (마무리 앞) */
+  push(
+    ...prosConsBlock({
+      pros: photoPros({ scenes, menuNames, biz, place, kind }),
+      cons: photoCons({ scenes, biz, place }),
+    })
   )
   gap()
 

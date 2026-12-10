@@ -18,6 +18,11 @@ import {
   paragraphStats,
   titleInfo,
   stripMarkers,
+  longTailFirstLine,
+  introSummary,
+  prosConsCheck,
+  hashtagLayersCheck,
+  analyze,
 } from '../src/lib/checks.js'
 import { newCampaign } from '../src/lib/store.js'
 import { parseNotice } from '../src/lib/parse.js'
@@ -178,12 +183,71 @@ check('규칙: 인용구 소주제 4개 이상', () => {
   })
 })
 
-check('규칙: 문단 3~10줄', () => {
+check('규칙: 문단 1~6줄 — 1~2줄 짧은 문단을 허용한다', () => {
   ;['short', 'normal', 'long'].forEach((length) => {
     const stats = paragraphStats(buildQuickDraft(makeCampaign({ length })).body)
-    assert.equal(stats.short, 0, `${length}: 3줄 미만 ${stats.short}개`)
-    assert.equal(stats.long, 0, `${length}: 10줄 초과 ${stats.long}개`)
+    assert.equal(stats.long, 0, `${length}: 6줄 초과 ${stats.long}개`)
+    assert.ok(stats.max <= stats.maxLine, `${length}: 최대 ${stats.max}줄`)
   })
+})
+
+check('규칙: 본문 첫 줄 롱테일 문장 (지역+키워드+상황)', () => {
+  const q = buildQuickDraft(makeCampaign())
+  const long = longTailFirstLine(q.body, { region: '포항', keyword: '포항 이자카야' })
+  assert.ok(long.ok, `${long.line} (${long.length}자)`)
+  assert.match(long.line, /오빠|남자친구|다녀와서/)
+})
+
+check('규칙: 도입 직후 3줄 요약 + ✔ 매장 정보 블록', () => {
+  const q = buildQuickDraft(makeCampaign())
+  const sum = introSummary(q.body)
+  assert.ok(sum.ok, JSON.stringify(sum))
+  assert.match(q.body, /✔ 주소\.\./)
+  assert.match(q.body, /✔ 영업시간\.\./)
+  assert.match(q.body, /✔ 라스트오더\.\./)
+  assert.match(q.body, /✔ 주차\.\./)
+  // 도입(첫 소제목) 앞에 와야 한다
+  assert.ok(q.body.indexOf('3줄 요약') < q.body.indexOf('■ 📍'))
+})
+
+check('규칙: 마무리에 좋은 점 1·2·3 / 아쉬운 점 1', () => {
+  const q = buildQuickDraft(makeCampaign())
+  const pc = prosConsCheck(q.body)
+  assert.ok(pc.ok, JSON.stringify(pc))
+  assert.match(q.body, /■ ✅ 좋은 점과 아쉬운 점/)
+})
+
+check('규칙: 메뉴 이름과 가격을 본문에 함께 적는다', () => {
+  const q = buildQuickDraft(makeCampaign())
+  assert.match(q.body, /데이트 전용 2인 코스 73,500원/)
+  assert.match(q.body, /참치\+연어 볏짚타다끼 34,500원/)
+})
+
+check('규칙: 해시태그 3층 (지역·업종 / 지역·메뉴 / 상황)', () => {
+  const c = makeCampaign()
+  const q = buildQuickDraft({ ...c, conditions: { ...c.conditions, hashtags: [] } })
+  const tags = q.hashtags.split(' ')
+  const layers = hashtagLayersCheck(tags)
+  assert.ok(layers.ok, JSON.stringify(layers) + ' ' + q.hashtags)
+  assert.ok(tags.length >= 8, `태그 ${tags.length}개`)
+})
+
+check('검수: 새 장치가 체크리스트 자동 항목으로 잡힌다', () => {
+  const q = buildQuickDraft(makeCampaign())
+  const c = makeCampaign()
+  const a = analyze({
+    draft: { title: q.title, body: q.body, hashtags: q.hashtags },
+    conditions: c.conditions,
+    checklist: {},
+    settings: {},
+    tone: c.tone,
+    business: c.business,
+  })
+  ;['longtail', 'summary3', 'pros_cons', 'tag_layers', 'menu_price'].forEach((id) => {
+    assert.ok(a.checklist.some((i) => i.id === id), `${id} 항목 없음`)
+  })
+  assert.equal(a.checklist.find((i) => i.id === 'summary3').checked, true)
+  assert.equal(a.checklist.find((i) => i.id === 'pros_cons').checked, true)
 })
 
 check('규칙: 공정위 문구가 본문 맨 위', () => {
@@ -194,7 +258,9 @@ check('규칙: 공정위 문구가 본문 맨 위', () => {
 check('규칙: 필수 키워드·해시태그가 그대로 들어간다', () => {
   const q = buildQuickDraft(makeCampaign())
   assert.match(q.body, /포항 이자카야/)
-  assert.equal(q.hashtags, '#포항이자카야')
+  // 필수 해시태그는 한 글자도 바꾸지 않고 맨 앞에 두고, 뒤에 3층 태그를 붓는다.
+  assert.ok(q.hashtags.startsWith('#포항이자카야'), q.hashtags)
+  assert.ok(q.hashtags.split(' ').length >= 8, q.hashtags)
 })
 
 /* 4. 플레이스 자동 채움 */
@@ -309,8 +375,8 @@ check('실전: 번호 없는 ■ 📍 소제목 6개', () => {
   assert.match(q.body, /■ 📍 포항놀거리 레이저아레나 포항점 위치/)
   assert.match(q.body, /■ 🙌 포항놀거리로 추천하는 이유/)
   const headings = q.body.split('\n').filter((l) => /^■ /.test(l))
-  assert.ok(headings.length >= 6 && headings.length <= 7, `소제목 6~7개여야 함 (지금 ${headings.length}개)`)
-  // 소제목마다 이모지는 1개까지만
+  assert.ok(headings.length >= 6 && headings.length <= 10, `소제목 6~10개여야 함 (지금 ${headings.length}개)`)
+  // 소제목마다 이모지는 1개까지만 (✔ 요약·정보 줄은 소제목이 아니다)
   headings.forEach((h) => {
     const emoji = h.match(/\p{Extended_Pictographic}/gu) || []
     assert.ok(emoji.length <= 1, `이모지 여러 개: ${h}`)
@@ -346,7 +412,8 @@ check('실전: 짧은 메모도 구조는 그대로 유지된다', () => {
   assert.match(q.body, /■ 📍/)
   assert.match(q.body, /■ 💬/)
   assert.ok(countHeadings(q.body) >= 4)
-  assert.equal(paragraphStats(q.body).short, 0)
+  assert.equal(paragraphStats(q.body).long, 0)
+  assert.match(q.body, /■ ✅ 3줄 요약/)
 })
 
 console.log(results.join('\n'))

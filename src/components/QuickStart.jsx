@@ -843,7 +843,9 @@ export default function QuickStart() {
                 제목 {draft.title.length}자
               </span>
               <span className="chip">소주제 {headings}개</span>
-              <span className="chip">짧은 문단 {stats.short}개</span>
+              <span className={`chip ${stats.long > 0 ? 'bg-[#fdf9ef] text-[#8f6623]' : ''}`}>
+                긴 문단 {stats.long}개
+              </span>
             </div>
           </div>
 
@@ -905,9 +907,9 @@ export default function QuickStart() {
                     ))}
                   </div>
                 )}
-                {stats.short > 0 && (
+                {stats.long > 0 && (
                   <p className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#8f6623]">
-                    한 줄짜리 문단이 {stats.short}개 있어요. 완성본에서 문장을 붙여 주세요.
+                    6줄을 넘는 문단이 {stats.long}개 있어요. 완성본에서 둘로 나눠 주세요.
                   </p>
                 )}
               </>

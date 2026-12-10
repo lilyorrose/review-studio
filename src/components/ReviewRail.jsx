@@ -28,6 +28,9 @@ export default function ReviewRail({ campaign, analysis }) {
   const titleInfo = analysis.titleInfo || { length: 0, noSpace: 0, max: 25, over: 0, specials: [], empty: true, ok: false }
   const paras = analysis.paragraphs || { count: 0, short: 0, long: 0 }
   const rhythm = analysis.photoRhythm || { slots: 0, oneLine: 0, isPattern: false }
+  const structureRows = [analysis.longTail?.ok, analysis.summary?.ok, analysis.prosCons?.ok, analysis.tagLayers?.ok]
+  const structureDone = structureRows.filter(Boolean).length
+  const structureOk = structureDone === structureRows.length
 
   const replacePhrase = (find, suggest) => {
     if (!find) return
@@ -475,18 +478,45 @@ export default function ReviewRail({ campaign, analysis }) {
           </p>
         ) : null}
         <div className="mt-2 space-y-1 border-t border-[#f2f4f6] pt-2">
-          <p className={`text-[13px] leading-[1.55] ${paras.short > 0 ? 'text-[#8f6623]' : 'text-[#6b7684]'}`}>
-            문단 {paras.count}개 · 3줄 미만 {paras.short}개
+          <p className={`text-[13px] leading-[1.55] ${paras.long > 0 ? 'text-[#8f6623]' : 'text-[#6b7684]'}`}>
+            문단 {paras.count}개 · 1줄 {paras.short}개 · 6줄 초과 {paras.long}개
           </p>
-          {paras.short > 0 && (
-            <p className="hint">한 문단은 3~10줄이 좋아요. 한 줄짜리 문단은 앞뒤 문장과 붙여 주세요.</p>
+          {paras.long > 0 && (
+            <p className="hint">6줄을 넘는 문단은 둘로 나누면 폰에서 읽기 좋아요.</p>
           )}
+          <p className="hint">1~2줄 짧은 문단은 그대로 두세요. 2026 상위 맛집 블로그의 기본 리듬이에요.</p>
           {rhythm.isPattern && (
             <p className="hint text-[#8f6623]">
-              사진-한 줄-사진이 반복돼요. 사진 뒤에는 3줄 이상 설명을 붙여 주세요.
+              사진-한 줄-사진이 반복돼요. 사진 1~3장 뒤에 설명 2~3줄을 붙여 주세요.
             </p>
           )}
         </div>
+      </RailCard>
+
+      <RailCard title="2026 글 구조 장치" right={<Badge tone={structureOk ? 'ok' : 'warn'}>{structureDone}/4</Badge>}>
+        <ul className="space-y-1.5">
+          {[
+            { key: 'longtail', label: '본문 첫 줄 롱테일 문장', ok: analysis.longTail?.ok, hint: analysis.longTail?.line },
+            { key: 'summary3', label: '3줄 요약 + ✔ 매장 정보', ok: analysis.summary?.ok },
+            { key: 'pros_cons', label: '좋은 점 1·2·3 / 아쉬운 점 1', ok: analysis.prosCons?.ok },
+            { key: 'tag_layers', label: '해시태그 3층 (지역·업종 / 지역·메뉴 / 상황)', ok: analysis.tagLayers?.ok },
+          ].map((row) => (
+            <li key={row.key} className="flex items-start gap-2 text-[13.5px] leading-[1.5]">
+              <span className={`mt-[2px] flex h-4 w-4 flex-none items-center justify-center rounded-full text-[11px] font-bold ${row.ok ? 'bg-[#e8f6ee] text-[#2f855a]' : 'bg-[#f2f4f6] text-[#8b95a1]'}`}>
+                {row.ok ? '✓' : '·'}
+              </span>
+              <span className="flex-1 text-[#333d4b]">
+                {row.label}
+                {!row.ok && row.hint ? (
+                  <span className="mt-0.5 block break-words text-[12.5px] text-[#8b95a1]">{row.hint}</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="hint mt-2">
+          네이버 2026 올해의 블로그 맛집·카페 상위 글 5인에서 확인한 구조예요. 완성본을 다시 뽑으면 모두 채워집니다.
+        </p>
       </RailCard>
     </div>
   )

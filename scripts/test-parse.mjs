@@ -144,7 +144,9 @@ check('리뷰노트 실제 양식: 매장 소개 블록을 잡는다', () => {
 check('리뷰노트 실제 양식: 업종은 놀거리(activity)', () => assert.equal(laser.industry, 'activity'))
 check('리뷰노트 실제 양식: 주소·전화·미션', () => {
   assert.match(laser.business.address, /해안로 131/)
-  assert.equal(laser.business.phone, '010-4949-9595')
+  // 안내문의 '담당자 연락처'는 가게 전화가 아니라서 비워 둔다(확인 필요로 남김).
+  assert.notEqual(laser.business.phone, '010-4949-9595')
+  assert.equal(laser.business.phone, '')
   assert.equal(laser.conditions.photoMin, 15)
   assert.equal(laser.conditions.minChars, 1000)
   assert.equal(laser.conditions.needVideo, true)

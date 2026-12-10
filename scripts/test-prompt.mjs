@@ -195,7 +195,8 @@ check('내장 생성기: 확인 안 된 값은 [확인 필요]', () => {
   assert.match(q.body, /🅿️ \[확인 필요\]/)
 })
 check('내장 생성기: 필수 해시태그 그대로 + 팁·게시 전 확인', () => {
-  assert.equal(quick.hashtags, '#포항추어탕 #전주추어탕')
+  // 필수 태그는 그대로 앞에 두고, 뒤에 3층 태그를 덧붙인다.
+  assert.ok(quick.hashtags.startsWith('#포항추어탕 #전주추어탕'), quick.hashtags)
   assert.match(quick.tips, /썸네일/)
   assert.match(quick.postCheck, /마감일 2026-12-09/)
 })
@@ -277,11 +278,22 @@ check('문단: 3줄 미만 문단과 사진-한 줄-사진을 센다', () => {
   )
   assert.equal(ok.short, 0)
 })
-check('내장 생성기: 본문 문단이 3~10줄로 묶인다', () => {
+check('내장 생성기: 본문 문단이 1~6줄 리듬으로 나온다', () => {
   const q = buildQuickDraft(baseCampaign())
   const stats = paragraphStats(q.body)
-  assert.equal(stats.short, 0, `3줄 미만 ${stats.short}개`)
+  assert.equal(stats.long, 0, `6줄 초과 ${stats.long}개`)
+  assert.ok(stats.max <= 6, `최대 ${stats.max}줄`)
   assert.equal(photoRhythm(q.body).isPattern, false)
+})
+check('프롬프트: 2026 상위 블로그 장치 4가지가 지시로 들어간다', () => {
+  assert.match(p, /## 2026 상위 맛집 블로그 장치/)
+  assert.match(p, /본문 첫 줄 롱테일 문장/)
+  assert.match(p, /3줄 요약 \+ ✔ 매장 정보/)
+  assert.match(p, /좋은 점 1·2·3 \/ 아쉬운 점 1/)
+  assert.match(p, /먹는 순서와 메뉴 정보/)
+  assert.match(p, /해시태그 3층/)
+  assert.match(p, /✔ 라스트오더/)
+  assert.match(p, /한 문단은 1~6줄/)
 })
 check('검수: 긴 제목은 제목 검사 항목에서 걸린다', () => {
   const campaign = baseCampaign()
@@ -300,10 +312,11 @@ check('검수: 긴 제목은 제목 검사 항목에서 걸린다', () => {
   assert.equal(a.titleInfo.ok, false)
   assert.equal(a.checklist.find((i) => i.id === 'title_len').checked, false)
 })
-check('프롬프트: 제목 25자·소주제 4개·문단 3~10줄 규칙', () => {
+check('프롬프트: 제목 25자·소주제 4개·문단 1~6줄 규칙', () => {
   assert.match(p, /공백 포함 25자 이내/)
   assert.match(p, /인용구 소주제\) 4개 이상/)
-  assert.match(p, /한 문단 3~10줄/)
+  assert.match(p, /한 문단은 1~6줄/)
+  assert.doesNotMatch(p, /한 문단 3~10줄/)
 })
 
 check('프롬프트: 자료가 적을 때 · 구술 메모 · 사장님 요청 · 출력 구성', () => {

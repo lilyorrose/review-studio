@@ -122,18 +122,55 @@ export function ensureDevices(body, campaign) {
   if (photoMin > 0) {
     const have = new Set((out.match(/^\[사진\]\s*(.+)$/gm) || []).map((l) => l.replace(/^\[사진\]\s*/, '').trim()))
     const pool = (builtin.match(/^\[사진\]\s*(.+)$/gm) || []).map((l) => l.replace(/^\[사진\]\s*/, '').trim())
-    const need = pool.filter((label) => !have.has(label))
-    let count = have.size
+    let count = (out.match(/^\[사진\]/gm) || []).length
     const add = []
-    for (const label of need) {
+    for (const label of pool) {
       if (count >= photoMin) break
+      if (have.has(label)) continue
       add.push(`[사진] ${label}`)
       count += 1
     }
-    if (add.length) out = insertBeforeClosing(out, add.join('\n'))
+    // 모자란 사진 자리는 글 끝에 몰아넣지 않고 소제목 사이에 하나씩 나눠 둔다.
+    if (add.length) out = spreadPhotos(out, add)
   }
 
+  // 6) 분량 — 목표 글자에 못 미치면 '방문 전에 알면 좋은 점' 블록으로 확인된 정보를 더한다.
+  const target = q.target || 0
+  const chars = out.replace(/^\[(사진|동영상|지도|배너)[^\]]*\]\s*.*$/gm, '').replace(/\s/g, '').length
+  if (target && chars < target && !/방문 전에 알면 좋은 점/.test(out)) {
+    const block = blockFrom(builtin, /^■\s*✅?\s*방문 전에 알면 좋은 점/)
+    if (block) out = insertBeforeClosing(out, block)
+  }
+
+  // 7) [구분선] 표시는 화면·복사본에 글자로 남기지 않는다. (소제목 자체가 구분선 역할)
+  out = out
+    .split('\n')
+    .filter((l) => !/^\s*\[구분선\]\s*$/.test(l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
   return out
+}
+
+// 모자란 [사진] 자리를 ■ 소제목 뒤에 하나씩 끼워 넣는다.
+function spreadPhotos(body, add) {
+  const blocks = String(body || '').split(/\n\s*\n/)
+  const out = []
+  let k = 0
+  blocks.forEach((block) => {
+    out.push(block)
+    if (k < add.length && /^\s*■/.test(block.trim())) {
+      out.push(add[k])
+      k += 1
+    }
+  })
+  // 소제목이 모자라 남은 자리는 마무리(지도) 앞에 둔다.
+  while (k < add.length) {
+    out.push(add[k])
+    k += 1
+  }
+  return out.join('\n\n')
 }
 
 // 필수 해시태그(없으면 필수 키워드)를 결과 해시태그에 빠짐없이 채운다.

@@ -114,7 +114,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">대시보드</h1>
           <p className="hint mt-1">
-            맨 위에서 [🍽️ 체험단 리뷰] / [🏪 가게·학원 홍보]를 골라 써요. 오늘 손댈 글과 마감을 한눈에 봐요.
+            맨 위에서 [🍽️ 체험단 리뷰] / [📸 사진 넣고 쓰기] / [🏪 가게·학원 홍보]를 골라 써요. 오늘 손댈 글과 마감을 한눈에 봐요.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => addCampaign()}>

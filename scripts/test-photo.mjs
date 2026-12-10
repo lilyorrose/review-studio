@@ -249,6 +249,23 @@ check('생성: 소감이 없으면 맛·응대를 지어내지 않고, 모르는
   assert.match(q.checkList, /영업시간|주소/)
 })
 
+check('생성: 말한 문장의 끝을 존댓말로 다듬는다', () => {
+  const c = richCampaign({ memo: '자리가 넓어서 편했어. 주차는 건물 뒤에 했는데 자리가 몇 개 없어서 일찍 가는 게 좋을 것 같아.' })
+  const q = buildPhotoDraft(c)
+  assert.match(q.body, /좋을 것 같아요/)
+  assert.doesNotMatch(q.body, /같아\.$/m)
+})
+
+check('생성: 주차 이야기는 내부가 아니라 위치 자리로 간다', () => {
+  const c = richCampaign({
+    memo: '안으로 들어가니까 자리가 넓고 조용했어. 주차는 건물 뒤에 했는데 자리가 몇 개 없어서 일찍 가는 게 좋을 것 같아.',
+  })
+  const q = buildPhotoDraft(c)
+  const at = q.body.indexOf('주차는 건물 뒤에')
+  assert.ok(at > 0, '주차 문장이 본문에 없음')
+  assert.ok(at < q.body.indexOf('내부 분위기'), '주차 문장이 내부 분위기 뒤에 있음')
+})
+
 check('생성: 영수증 리뷰는 3~4문장 200자 이내', () => {
   const q = buildPhotoDraft(richCampaign())
   assert.ok(q.receipt.length <= 200, `${q.receipt.length}자`)

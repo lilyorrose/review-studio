@@ -47,6 +47,11 @@ export default function PhotoStep1() {
 
   const setCond = (key, value) => patch((c) => ({ conditions: { ...c.conditions, [key]: value } }))
 
+  // '사진 넣고 쓰기'처럼 임시 이름이면 읽어 온 업체명으로 바꿔 준다. (내가 정한 이름은 그대로)
+  const KEEP_NAME = ['사진 넣고 쓰기', '새 캠페인']
+  const nameAfter = (c, next) =>
+    KEEP_NAME.includes(String(c.name || '').trim()) ? next.business?.name || next.name || c.name : c.name
+
   /* ------------------------------------------------------------------ */
   /* 사진 올리기                                                          */
   /* ------------------------------------------------------------------ */
@@ -104,7 +109,7 @@ export default function PhotoStep1() {
           conditions: next.conditions,
           industry: next.industry,
           placeInfo: { ...next.placeInfo, link },
-          name: next.name,
+          name: nameAfter(c, next),
           placeLink: link,
         }
       })
@@ -133,7 +138,7 @@ export default function PhotoStep1() {
           business: next.business,
           conditions: next.conditions,
           industry: next.industry,
-          name: next.name,
+          name: nameAfter(c, next),
           parsed: next.parsed,
           placeLink: next.placeLink || c.placeLink,
         }
@@ -158,7 +163,10 @@ export default function PhotoStep1() {
       return
     }
     const result = parseNotice(pasteText)
-    patch((c) => noticeToPatch(c, result, pasteText))
+    patch((c) => {
+      const next = noticeToPatch(c, result, pasteText)
+      return { ...next, name: nameAfter(c, next) }
+    })
     showToast(
       result.recognized === 0
         ? '조건을 찾지 못했어요. 키워드 칸에 직접 적어 주세요.'

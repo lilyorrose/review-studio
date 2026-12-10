@@ -62,17 +62,35 @@ const unique = (list) => Array.from(new Set((list || []).filter(Boolean)))
 const MEMO_TAGS = [
   ['issue', /아쉬|불편|고장|안\s*먹히|먹히질|안\s*돼|안됐|별로|실망|점검|문제가/],
   ['taste', /맛|향|식감|국물|쫄깃|바삭|고소|담백|달|메뉴|주문|밥|면|탕|찌개|고기|생선|회|해물|재료|반찬|소스|양이|커피|음료|디저트|빵|케이크|술|시술|제품|교재/],
+  ['place', /주차|주차장|위치|찾아|지도|역|버스|골목|건물|엘리베이터/],
   ['space', /분위기|인테리어|조명|자리|넓|조용|시끄|깔끔|청결|화장실|룸|테이블|의자|창가/],
   ['service', /친절|사장|직원|응대|설명|추천해|안내해/],
   ['revisit', /또\s*가|다시\s*가|재방문|또\s*방문|다음에\s*또/],
-  ['place', /주차|위치|찾아|지도|역|버스|골목|건물|엘리베이터/],
   ['weather', /비가|비도|비\s*오|눈이|더워|추워|날씨/],
   ['companion', /오빠|남자친구|여자친구|친구|가족|엄마|아빠|언니|동생|남편|와이프|아이들|학생/],
 ]
 
 const CONNECT = /^(근데|그런데|그래서|그리고|그러고|결국엔|결국|다만)\s+/
 
-const cleanSentence = (text) => toVoice(String(text || '').replace(CONNECT, ''))
+// 말한 마지막을 살짝 다듬는다 ('~같아' → '~같아요'). 사실은 바꾸지 않는다.
+const VOICE_TAIL = [
+  [/같아\.$/, '같아요.'],
+  [/싶어\.$/, '싶어요.'],
+  [/좋아\.$/, '좋아요.'],
+  [/편해\.$/, '편해요.'],
+  [/많아\.$/, '많아요.'],
+  [/없어\.$/, '없어요.'],
+  [/있어\.$/, '있어요.'],
+  [/데\.$/, '는데요.'],
+]
+
+const cleanSentence = (text) => {
+  let out = toVoice(String(text || '').replace(CONNECT, ''))
+  VOICE_TAIL.forEach(([re, rep]) => {
+    out = out.replace(re, rep)
+  })
+  return out
+}
 
 function readMemo(memo) {
   const bins = { taste: [], space: [], service: [], issue: [], revisit: [], place: [], weather: [], other: [] }
@@ -442,9 +460,9 @@ export function buildPhotoDraft(campaign) {
 
   /* ⑥ 메뉴 및 서비스 */
   const menuTitle = menuText
-    ? `${nameShort} ${kind.second}`
-    : groups.menu.length
     ? `${nameShort} 메뉴와 가격`
+    : groups.menu.length
+    ? `${nameShort} 메뉴와 서비스`
     : `${nameShort} 이용 안내`
   push(sectionHeading(industry, 'menu', menuTitle))
   gap()

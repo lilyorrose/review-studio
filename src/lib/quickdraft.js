@@ -589,7 +589,16 @@ function infoRows(campaign) {
   rows.push(['영업시간', pick(biz.hours || place?.hours, '')])
   if (biz.holiday || place?.holiday) rows.push(['휴무', biz.holiday || place.holiday])
   rows.push(['주차', pick(biz.parking || place?.parking, '')])
-  return rows.filter(([label]) => label).map(([label, value]) => `${label} : ${value || '[확인 필요]'}`)
+  const ICON = { 상호: '🏠', 주소: '📍', 전화번호: '☎️', 영업시간: '⏰', 휴무: '🔒', 주차: '🅿️', 예약: '📌' }
+  const now = new Date()
+  const out = rows.filter(([label]) => label).map(([label, value]) => {
+    const v = value || '[확인 필요]'
+    if (ICON[label]) return ICON[label] + ' ' + v
+    return (label === '체험 가능 요일' ? '📅 ' : '🕒 ') + label + ' : ' + v
+  })
+  out.push('(네이버 플레이스 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 조회)')
+  out.push('👉 가게 플레이스')
+  return out
 }
 
 function missingFields(campaign) {

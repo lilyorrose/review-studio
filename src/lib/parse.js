@@ -183,6 +183,11 @@ function extractOwnerRequests(lines) {
  * ------------------------------------------------------------------ */
 
 // 전화번호: 010-1234-5678 / 054.123.4567 / 0541234567 모두 인식
+// 광고대행사·담당자 연락처는 가게 전화번호가 아니므로 전화번호 찾기에서 뺀다.
+export function withoutManager(text) {
+  return String(text || '').replace(/담당자\s*연락처[\s\S]{0,40}?0\d{1,2}[-.\s)]?\d{3,4}[-.\s]?\d{4}/g, '담당자 연락처')
+}
+
 export function findPhone(text) {
   const m = String(text || '').match(/(^|[^\d])(0\d{1,2})[-.\s)]?(\d{3,4})[-.\s]?(\d{4})(?!\d)/)
   return m ? `${m[2]}-${m[3]}-${m[4]}` : ''
@@ -496,7 +501,7 @@ export function parsePlacePaste(text) {
   fields.address = extractAddress(lines)
 
   // 3) 전화
-  fields.phone = findPhone(raw)
+  fields.phone = findPhone(withoutManager(raw))
 
   // 4) 영업시간
   fields.hours = extractHours(lines)
@@ -684,7 +689,7 @@ export function parseNotice(text, year = new Date().getFullYear()) {
 
   // 매장 정보
   const address = extractAddress(lines) || place
-  const phone = findPhone(raw)
+  const phone = findPhone(withoutManager(raw))
   const hours = extractHours(lines)
   const holiday = extractHoliday(lines)
   const parking = extractParking(lines)

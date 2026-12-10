@@ -537,6 +537,14 @@ export function buildPhotoDraft(campaign) {
   if (scenes.positive) likes.push('직접 다녀와 보니 다시 찾고 싶은 곳이라는 생각이 들었어요.')
   if (companion) likes.push(`${companion}${josaWith(companion)} 가볍게 다녀오기에도 부담이 없어요.`)
   if (groups.menu.length) likes.push('사진을 남기기 좋은 메뉴가 많아서 기록하기에도 좋았어요.')
+  // 필수 키워드가 여러 개면 나머지도 본문에 한 번씩 자연스럽게 둔다 (검수 키워드 누락 방지)
+  const otherKeywords = autoKeywords.slice(1, 3).filter(Boolean)
+  if (otherKeywords.length) {
+    const lastKeyword = otherKeywords[otherKeywords.length - 1]
+    likes.push(
+      `${otherKeywords.join(', ')}${josa(lastKeyword, '을', '를')} 찾으시는 분께도 참고가 될 거예요.`
+    )
+  }
   if (!likes.length) likes.push(`${nameShort}은 ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 한 번쯤 들러 볼 만한 곳이에요.`)
   para(likes, { max: 4 })
   push(

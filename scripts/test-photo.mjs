@@ -266,6 +266,13 @@ check('생성: 주차 이야기는 내부가 아니라 위치 자리로 간다',
   assert.ok(at < q.body.indexOf('내부 분위기'), '주차 문장이 내부 분위기 뒤에 있음')
 })
 
+check('생성: 필수 키워드가 본문에 모두 들어간다', () => {
+  const q = buildPhotoDraft(richCampaign())
+  ;['포항 이자카야', '영일대 술집'].forEach((kw) => {
+    assert.ok(q.body.includes(kw), `${kw} 없음`)
+  })
+})
+
 check('생성: 영수증 리뷰는 3~4문장 200자 이내', () => {
   const q = buildPhotoDraft(richCampaign())
   assert.ok(q.receipt.length <= 200, `${q.receipt.length}자`)

@@ -228,17 +228,17 @@ check('플레이스: 확인 안 된 값은 [확인 필요]', () => {
 })
 
 /* 5. 서식 복사 */
-check('서식: 소제목은 인용구, 사진 자리는 회색 안내로 복사된다', () => {
+check('서식: 소제목은 가운데 굵은 한 줄, 사진 자리는 회색 안내로 복사된다', () => {
   const html = buildPostHtml('## 메뉴와 가격\n\n첫 줄\n둘째 줄\n셋째 줄\n\n[사진] 메뉴판')
-  assert.match(html, /<blockquote>메뉴와 가격<\/blockquote>/)
+  assert.match(html, /<hr><p style="[^"]*"><b>■ 메뉴와 가격<\/b><\/p>/)
   assert.match(html, /첫 줄<br>둘째 줄<br>셋째 줄/)
   assert.match(html, /color:#8b95a1/)
 })
 
-check('서식: "■ 📍 위치" 소제목도 인용구로 복사된다', () => {
+check('서식: "■ 📍 위치" 소제목도 가운데 굵은 한 줄로 복사된다', () => {
   const html = buildPostHtml('■ 📍 위치와 주차\n\n첫 줄\n둘째 줄\n셋째 줄')
-  assert.match(html, /<blockquote>📍 위치와 주차<\/blockquote>/)
-  assert.doesNotMatch(html, /■/)
+  assert.match(html, /<b>■ 📍 위치와 주차<\/b>/)
+  assert.doesNotMatch(html, /<blockquote>/)
 })
 
 check('서식: 일반 텍스트로 떨어져도 소제목 표시는 빠진다', () => {
@@ -288,11 +288,12 @@ const laserCampaign = () => {
 
 check('실전: 안내문에서 읽은 값이 그대로 초안에 들어간다', () => {
   const q = buildQuickDraft(laserCampaign())
-  assert.match(q.body, /상호 : 레이저아레나 포항점/)
-  assert.match(q.body, /체험 가능 요일 : 토 \/ 일/)
-  assert.match(q.body, /체험 가능 시간 : 오후 1시 ~ 오후 4시 30분/)
-  assert.match(q.body, /예약 : 당일 예약 및 방문 가능/)
-  assert.match(q.body, /주차 : \[확인 필요\]/)
+  // 2026-12-10 매장 정보 블록: 이모지 + 값 (🏠 상호 / 🅿️ 주차 / 📅 체험 요일)
+  assert.match(q.body, /🏠 레이저아레나 포항점/)
+  assert.match(q.body, /📅 체험 가능 요일 : 토 \/ 일/)
+  assert.match(q.body, /🕒 체험 가능 시간 : 오후 1시 ~ 오후 4시 30분/)
+  assert.match(q.body, /📌 당일 예약 및 방문 가능/)
+  assert.match(q.body, /🅿️ \[확인 필요\]/)
   assert.match(q.body, /\[지도\] 네이버 지도/)
   assert.match(q.body, /\[동영상\]/)
   assert.ok(q.body.split('\n').filter((l) => /^\[사진\]/.test(l)).length >= 15, '사진 자리 15곳 이상')

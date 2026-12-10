@@ -23,6 +23,20 @@ function tidyAiBody(input) {
   })
   t = t.replace(/\n[ \t]*(\[구분선\][ \t]*\n)?[ \t]*■[^\n]*게시 전 확인[\s\S]*?(?=\n[ \t]*\[구분선\]|\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
   t = t.replace(/\n[ \t]*\[매장 정보\][\s\S]*?(?=\n[ \t]*\[해시태그\]|\n[ \t]*확인 필요\s*:|$)/, '\n')
+  // 문단 끝이 조사로 끊긴 미완성 줄("맛과 식감에 대한 자세한 평가는")은 지운다.
+  {
+    const ls0 = t.split('\n')
+    t = ls0
+      .filter((l, i) => {
+        const next = ls0[i + 1]
+        const endOfPara = next === undefined || next.trim() === ''
+        if (!endOfPara) return true
+        const s = l.trim()
+        if (s.length < 6 || /^[\[■#(\-]/.test(s) || /^[\p{Extended_Pictographic}]/u.test(s)) return true
+        return !/[은는이가을를의에와과도]$/.test(s)
+      })
+      .join('\n')
+  }
   const tagAt = t.search(/\n[ \t]*\[해시태그\]/)
   const head = tagAt >= 0 ? t.slice(0, tagAt) : t
   const tail = tagAt >= 0 ? t.slice(tagAt) : ''

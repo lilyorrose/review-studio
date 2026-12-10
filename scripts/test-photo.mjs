@@ -225,7 +225,7 @@ check('생성: 롱테일 첫 줄 + 3줄 요약·✔ 정보 + 좋은 점/아쉬�
   assert.ok(long.ok, long.line)
   assert.ok(introSummary(q.body).ok, JSON.stringify(introSummary(q.body)))
   assert.ok(prosConsCheck(q.body).ok, JSON.stringify(prosConsCheck(q.body)))
-  assert.match(q.body, /✔ 라스트오더\.\./)
+  assert.match(q.body, /✔ 라스트오더 : /)
 })
 
 check('생성: 메뉴 이름 전수 + 가격 병기 + 해시태그 3층', () => {

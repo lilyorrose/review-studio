@@ -98,22 +98,64 @@ export function lastOrderOf(hours) {
 }
 
 /** 주소·영업시간·라스트오더·주차를 ✔ 한 줄씩. 모르는 값은 [확인 필요]. */
-export function checkInfoLines({ address = '', hours = '', parking = '', parkingSaid = '' } = {}) {
+export function checkInfoLines({
+  address = '',
+  hours = '',
+  parking = '',
+  parkingSaid = '',
+  industry = '',
+  phone = '',
+  reservation = '',
+  price = '',
+} = {}) {
   const lo = lastOrderOf(hours)
   // 내가 말한 주차 문장은 "주차는 ~"로 시작하므로 라벨과 겹치지 않게 다듬는다.
   const said = String(parkingSaid || '')
     .replace(/^주차는\s*/, '')
     .replace(/^주차\s*/, '')
     .trim()
-  const parked = said || String(parking || '').trim()
-  return [
-    `✔ 주소.. ${String(address || '').trim() || '[확인 필요]'}`,
-    `✔ 영업시간.. ${String(hours || '').trim() || '[확인 필요]'}`,
-    `✔ 라스트오더.. ${lo || '[확인 필요]'}`,
-    `✔ 주차.. ${parked || '[확인 필요] — 실제로 주차해 보고 한 줄'}`,
+  const parked = said || String(parking || '').trim() || '[확인 필요]'
+  const foodLike = ['food', 'cafe', 'beauty', 'product', 'edu', 'shop', ''].includes(industry)
+  const rows = [
+    `✔ 주소 : ${String(address || '').trim() || '[확인 필요]'}`,
+    `✔ 영업시간 : ${String(hours || '').trim() || '[확인 필요]'}`,
   ]
+  if (foodLike) rows.push(`✔ 라스트오더 : ${lo || '[확인 필요]'}`)
+  else if (String(reservation || '').trim()) rows.push(`✔ 예약 : ${String(reservation).trim()}`)
+  else if (String(price || '').trim()) rows.push(`✔ 이용 요금 : ${String(price).trim()}`)
+  rows.push(`✔ 주차 : ${parked}`)
+  if (String(phone || '').trim()) rows.push(`✔ 문의 : ${String(phone).trim()}`)
+  return rows
 }
 
+/**
+ * 제공 내역 원문을 공정위 문장에 넣을 수 있는 자연스러운 말로 다듬는다.
+ * 예) '1인2게임.3명까지(42,000원)' → '1인 2게임 체험(3명까지, 42,000원 상당)'
+ * 원문 숫자·구성은 바꾸지 않는다.
+ */
+export function normalizeProvide(raw) {
+  let t = String(raw || '').replace(/\s+/g, ' ').trim()
+  if (!t) return ''
+  // 여러 개를 '+'로 준 경우 첫 항목만 쓴다. (공정위 문구가 너무 길어지지 않게)
+  t = t.split(/\s*\+\s*|\s*·\s*/)[0].trim()
+  if (!t) return ''
+  // '1인2게임'처럼 붙은 숫자·단위를 띄운다. ('1인'처럼 붙는 단위는 그대로 둔다)
+  t = t
+    .replace(/(\d+\s*인)\s*(?=\d)/g, '$1 ')
+    .replace(/\.\s*(?=\d)/g, ' ')
+    .replace(/☆|★|!!+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // '1인 2게임 3명까지' → '1인 2게임, 3명까지'
+  t = t.replace(/(게임|판|회|시간)\s+(?=\d+\s*명)/, '$1, ')
+  // '(42,000원)' / '(42,000원 상당)' → '42,000원 상당' (괄호를 풀어 문장에 잇는다)
+  t = t.replace(/(\S)\s*\(\s*([0-9][0-9,]*\s*원)(?:\s*상당)?\s*\)/g, '$1 $2 상당')
+  t = t.replace(/^\s*\(\s*([0-9][0-9,]*\s*원)(?:\s*상당)?\s*\)/g, '$1 상당')
+  t = t.replace(/\s+/g, ' ').trim()
+  // '3명까지', '42,000원 상당' 처럼 사물이 아닌 말로 끝나면 '체험'을 붙여 문장을 완성한다.
+  if (/(상당|까지)$/.test(t)) t = `${t} 체험`
+  return t
+}
 /**
  * 도입 직후 3줄 요약 + ✔ 정보 블록.
  * bullets 는 확인된 사실에서 만든 문장 3개(모자라면 [직접 보완]).
@@ -235,8 +277,17 @@ export function hashtagLayers({
   const situation = SITUATION_TAGS.find(([, re]) => re.test(pool))
   if (situation) add(situation[0])
   if (regionPrefix) add(`${regionPrefix}${indoor ? '실내' : '맛집추천'}`)
-  if (regionPrefix && situation) add(`${regionPrefix}${situation[0]}`)
-  if (regionPrefix && nameShort) add(`${regionPrefix}${String(nameShort).replace(/\s+/g, '')}`)
+  // 지역+상황 태그는 바로 위 지역+실내(또는 지역+맛집추천)와 겹치면 넣지 않는다.
+  if (regionPrefix && situation && !(indoor && situation[0] === '실내')) {
+    add(`${regionPrefix}${situation[0]}`)
+  }
+  // 상호에 이미 지역 이름이 들어 있으면 '포항레이저아레나포항점' 같은 어색한 태그를 만들지 않는다.
+  if (regionPrefix && nameShort && !String(nameShort).includes(regionPrefix)) {
+    add(`${regionPrefix}${String(nameShort).replace(/\s+/g, '')}`)
+  }
+  // 상호 그대로 + 동네+업종 — 같은 말을 겹쳐 늘리지 않고 태그 수를 채운다.
+  if (nameShort) add(String(nameShort).replace(/\s+/g, ''))
+  if (dong && kindLabel) add(`${dong}${String(kindLabel).replace(/\s+/g, '')}`)
   if (parking) add('주차편한')
   return Array.from(new Set(out))
 }

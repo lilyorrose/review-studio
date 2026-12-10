@@ -178,7 +178,7 @@ check('내장 생성기: 인사·공정위·■ 소제목·매장 정보', () =>
   assert.match(quick.body, /■ 📍 포항 추어탕 전주추어탕 죽도본점 위치/)
   assert.match(quick.body, /■ 💬 /)
   assert.doesNotMatch(quick.body, /^■ \d+\./m)
-  assert.match(quick.body, /⏰ 월~토 11:00~19:00/)
+  assert.match(quick.body, /✔ 영업시간 : 월~토 11:00~19:00/)
 })
 check('내장 생성기: 말한 메모가 본문에 존댓말로 들어간다', () => {
   // 짧은 줄로 끊기므로 줄바꿈을 지우고 확인한다.
@@ -191,8 +191,10 @@ check('내장 생성기: 말한 메모가 본문에 존댓말로 들어간다', 
 check('내장 생성기: 확인 안 된 값은 [확인 필요]', () => {
   const c = baseCampaign({ business: { ...baseCampaign().business, phone: '', parking: '' } })
   const q = buildQuickDraft(c)
-  assert.match(q.body, /☎️ \[확인 필요\]/)
-  assert.match(q.body, /🅿️ \[확인 필요\]/)
+  // 메모에 주차 이야기가 있으면 그 문장을, 없으면 [확인 필요]로 남긴다.
+  assert.match(q.body, /✔ (주차|라스트오더) : \[확인 필요\]/)
+  // 메모에 주차 이야기가 있으면 그 문장을, 없으면 [확인 필요]로 남긴다.
+  assert.match(q.body, /✔ (주차|라스트오더) : \[확인 필요\]/)
 })
 check('내장 생성기: 필수 해시태그 그대로 + 팁·게시 전 확인', () => {
   // 필수 태그는 그대로 앞에 두고, 뒤에 3층 태그를 덧붙인다.

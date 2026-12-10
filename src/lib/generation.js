@@ -2,7 +2,151 @@ import { useCallback, useState } from 'react'
 import { useApp } from '../context.js'
 import { generateDraft, generateFree } from './api.js'
 import { buildPrompt, splitDraft } from './prompt.js'
+import { buildFreePrompt } from './freePrompt.js'
+import { buildQuickDraft } from './quickdraft.js'
+import { longTailFirstLine } from './checks.js'
 import { lengthChars } from './length.js'
+
+/* ------------------------------------------------------------------ */
+/* AI 결과 보정 — 형식 장치(3줄 요약·쳌 정보·좋은 점/아쉬운 점)는           */
+/* AI가 빠뜨려도 코드가 내장 생성기의 블록으로 채운다.                      */
+/* ------------------------------------------------------------------ */
+
+// 내장 생성기 결과에서 '■ 제목'부터 다음 ■·[사진] 전까지 한 블록만 떼어 낸다.
+function blockFrom(text, startRe) {
+  const lines = String(text || '').split('\n')
+  const i = lines.findIndex((l) => startRe.test(l))
+  if (i < 0) return ''
+  const out = [lines[i]]
+  for (let j = i + 1; j < lines.length; j += 1) {
+    const l = lines[j]
+    if (/^\s*■/.test(l)) break
+    if (/^\s*\[(사진|동영상|지도|해시태그|배너)/.test(l)) break
+    out.push(l)
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+// 도입(인사 + 롱테일) 뒤에 블록을 끼워 넣는다.
+function insertAfterIntro(body, block) {
+  const paras = String(body || '').split(/\n\s*\n/)
+  if (paras.length <= 1) return `${String(body || '').trim()}\n\n${block}`
+  const at = Math.min(2, paras.length)
+  paras.splice(at, 0, block)
+  return paras.join('\n\n')
+}
+
+// 마무리 소제목·지도 바로 앞에 블록을 끼워 넣는다.
+function insertBeforeClosing(body, block) {
+  const text = String(body || '')
+  const m = text.match(/\n(?=\s*(■\s*[^\n]*총평|\[지도\]|\[해시태그\]))/)
+  if (m && m.index !== undefined) {
+    return `${text.slice(0, m.index).replace(/\s+$/, '')}\n\n${block}\n${text.slice(m.index)}`
+  }
+  return `${text.replace(/\s+$/, '')}\n\n${block}`
+}
+
+// 인사 문단 바로 뒤에 한 문단을 끼워 넣는다.
+function insertAfterGreeting(body, block) {
+  const paras = String(body || '').split(/\n\s*\n/)
+  const i = paras.findIndex((p) => /^\s*(안녕하세요|반갑습니다|이 글에서는)/.test(p.trim()))
+  const at = i >= 0 ? i + 1 : Math.min(2, paras.length)
+  paras.splice(at, 0, block)
+  return paras.join('\n\n')
+}
+
+// 인사 뒤 첫 문단이 롱테일 문장이면 그 문단을 바꾸고, 아니면 한 줄 끼워 넣는다.
+function replaceLongtail(body, line) {
+  const paras = String(body || '').split(/\n\s*\n/)
+  const i = paras.findIndex((p) => /^\s*(안녕하세요|반갑습니다|이 글에서는)/.test(p.trim()))
+  const target = i >= 0 ? i + 1 : Math.min(2, paras.length)
+  const cur = (paras[target] || '').trim()
+  if (cur && cur.length < 120 && /(다녀|후기|방문)/.test(cur) && !cur.startsWith('■')) {
+    paras[target] = line
+    return paras.join('\n\n')
+  }
+  paras.splice(target, 0, line)
+  return paras.join('\n\n')
+}
+
+export function ensureDevices(body, campaign) {
+  let out = String(body || '')
+  if (!out.trim()) return out
+  const q = buildQuickDraft(campaign)
+  const builtin = q.body || ''
+  const cond = campaign?.conditions || {}
+
+  // 1) 공정위 문구 — AI가 원문을 그대로 붙였거나 빠뜨렸으면 코드가 다시 만든 문장으로 바꾼다.
+  if (cond.needFairTrade !== false) {
+    const fairLine = (builtin.split('\n')[0] || '').trim()
+    if (/제공받아 작성했습니다/.test(fairLine)) {
+      const lines = out.split('\n')
+      const at = lines.findIndex((l) => /제공받아\s*작성했습니다/.test(l))
+      if (at < 0) out = `${fairLine}\n\n${out}`
+      else lines[at] = fairLine
+      if (at >= 0) out = lines.join('\n')
+    }
+  }
+
+  // 2) 3줄 요약 + ✔ 매장 정보
+  const checks = (out.match(/^\s*✔/gm) || []).length
+  if (!/3\s*줄\s*요약/.test(out) || checks < 3) {
+    const block = blockFrom(builtin, /^■\s*✅?\s*3\s*줄\s*요약/)
+    if (block) out = insertAfterIntro(out, block)
+  }
+
+  // 3) 좋은 점 1·2·3 / 아쉬운 점 1
+  if (!/좋은\s*점과\s*아쉬운\s*점/.test(out)) {
+    const block = blockFrom(builtin, /^■\s*✅?\s*좋은\s*점/)
+    if (block) out = insertBeforeClosing(out, block)
+  }
+
+  // 4) 본문 첫 줄 롱테일 문장 — 지역+업종 키워드가 없으면 내장 문장으로 바꾼다.
+  if (!longTailFirstLine(out, { region: '', keyword: (cond.keywords || [])[0] || '' }).ok) {
+    const line = (builtin.split('\n').find((l) => /다녀와서/.test(l)) || '').trim()
+    if (line) out = replaceLongtail(out, line)
+  }
+
+  // 5) 동영상·사진 자리 — 조건을 채우지 못했으면 내장 초안의 자리로 채운다.
+  if (cond.needVideo && !/^\s*\[(동영상|영상|GIF)/im.test(out)) {
+    const video = (builtin.match(/^\[동영상\].*$/m) || [])[0]
+    if (video) {
+      // 인사 → 롱테일 문장 다음에 영상 자리를 둔다.
+      const paras = out.split(/\n\s*\n/)
+      const i = paras.findIndex((p) => /^\s*(안녕하세요|반갑습니다|이 글에서는)/.test(p.trim()))
+      paras.splice(Math.min(i >= 0 ? i + 2 : 3, paras.length), 0, video)
+      out = paras.join('\n\n')
+    }
+  }
+  const photoMin = Number(cond.photoMin) || 0
+  if (photoMin > 0) {
+    const have = new Set((out.match(/^\[사진\]\s*(.+)$/gm) || []).map((l) => l.replace(/^\[사진\]\s*/, '').trim()))
+    const pool = (builtin.match(/^\[사진\]\s*(.+)$/gm) || []).map((l) => l.replace(/^\[사진\]\s*/, '').trim())
+    const need = pool.filter((label) => !have.has(label))
+    let count = have.size
+    const add = []
+    for (const label of need) {
+      if (count >= photoMin) break
+      add.push(`[사진] ${label}`)
+      count += 1
+    }
+    if (add.length) out = insertBeforeClosing(out, add.join('\n'))
+  }
+
+  return out
+}
+
+// 필수 해시태그(없으면 필수 키워드)를 결과 해시태그에 빠짐없이 채운다.
+function ensureHashtags(hashtags, campaign) {
+  const cond = campaign?.conditions || {}
+  const required = (cond.hashtags || []).length
+    ? cond.hashtags.map((h) => String(h).replace(/^#/, ''))
+    : (cond.keywords || []).map((k) => String(k).replace(/\s+/g, ''))
+  const current = String(hashtags || '')
+  const missing = required.filter((r) => r && !current.includes(`#${r}`))
+  if (!missing.length) return current
+  return [current, ...missing.map((m) => `#${m}`)].filter(Boolean).join(' ').trim()
+}
 
 // AI 결과 정리: 본문에 섞인 '게시 전 확인'·중복 매장 정보 블록을 지우고, 앞 내용과 거의 같은 소제목 구간을 덜어 낸다.
 function tidyAiBody(input, campaign) {
@@ -150,6 +294,7 @@ export function useGeneration() {
         .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|기록하지|옮기지|적어둘게요|제 경험으로만|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
         .join('\n')
       text = tidyAiBody(text, campaign)
+      text = ensureDevices(text, campaign)
       const parts = splitDraft(text)
       if (!parts.body && !parts.title) {
         showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')
@@ -160,7 +305,7 @@ export function useGeneration() {
           ...c.draft,
           title: parts.title || c.draft.title,
           body: parts.body || c.draft.body,
-          hashtags: parts.hashtags || c.draft.hashtags,
+          hashtags: parts.hashtags ? ensureHashtags(parts.hashtags, campaign) : c.draft.hashtags,
           titleCandidates: parts.titleCandidates?.length ? parts.titleCandidates : c.draft.titleCandidates,
         },
         extras: {
@@ -184,17 +329,21 @@ export function useGeneration() {
       setError('')
       setLoading(true)
       try {
+        // 내 키가 있으면 전체 프롬프트, 없으면 무료 AI용 짧은 지시문을 쓴다.
         const usePrompt =
           typeof promptOverride === 'string'
             ? promptOverride
-            : buildPrompt({ campaign, settings: state.settings, voice: state.voice })
-        const minChars = Math.max(
-          Number(campaign.conditions?.minChars) || 0,
-          campaign.mode === 'promo' ? 1200 : lengthChars(campaign.length)
-        )
+            : canGenerate
+            ? buildPrompt({ campaign, settings: state.settings, voice: state.voice })
+            : buildFreePrompt(campaign)
         const { text } = canGenerate
           ? await generateDraft({ provider, key, model, prompt: usePrompt })
-          : await generateFree({ prompt: usePrompt, mode: campaign.mode, minChars })
+          : await generateFree({
+              prompt: usePrompt,
+              maxTokens: 3200,
+              onWait: (sec) =>
+                showToast(`무료 AI가 쉬는 시간이에요. ${sec}초 뒤 자동으로 다시 시도해요.`, 'info'),
+            })
         const ok = apply(text, { goComplete })
         if (ok) showToast('초안을 만들었어요. 2단계에서 검수하고 썸네일까지 마무리하세요.')
         return ok

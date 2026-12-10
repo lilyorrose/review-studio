@@ -80,85 +80,74 @@ export async function generateDraft({ provider, key, model, prompt, maxTokens = 
   }
 }
 
-const FREE_URL = 'https://text.pollinations.ai/openai'
+/* ------------------------------------------------------------------ */
+/* 키 없이 0원으로 쓰는 무료 AI 경로 — 써니랩 Vercel(/api/review-draft)    */
+/* ------------------------------------------------------------------ */
 
-// 무료 AI는 'IP당 45초에 답변 1개' 제한이 있어서, 한도에 걸리면 기다렸다가 다시 시도한다.
-async function callFree(messages) {
-  let res
-  for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(FREE_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages }),
-    })
-    if (res.ok || ![402, 429, 500, 502, 503, 504].includes(res.status)) break
-    await new Promise((r) => setTimeout(r, 46000))
+// 브라우저에서 text.pollinations.ai 를 직접 부르면 CORS·요청 거절로 실패한다.
+// 써니랩 서버가 대신 불러 주고, 서버는 Vercel AI Gateway 무료 모델 → pollinations 순서로 시도한다.
+export const DRAFT_API = 'https://sunnylab-site.vercel.app/api/review-draft'
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const friendly = (status, data, raw) => {
+  if (status === 429) {
+    const sec = Number(data?.retryAfter) || 45
+    return `무료 AI가 쉬는 시간이에요. ${sec}초 뒤에 다시 눌러 주세요. (같은 인터넷에서 45초에 1번만 답해요)`
   }
-  if (!res.ok) throw new Error('무료 AI가 잠시 바빠요 (' + res.status + '). 1분 뒤에 다시 눌러 주세요.')
-  const data = await res.json()
-  return String(data.choices?.[0]?.message?.content || '').trim()
+  if (status === 502) return data?.error || '무료 AI가 지금 답하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+  if (status === 413) return data?.error || '지시문이 너무 길어요.'
+  if (status >= 500) return `무료 AI 서버에 문제가 생겼어요 (${status}). 잠시 뒤 다시 시도해 주세요.`
+  const detail = data?.error || (raw ? String(raw).slice(0, 160) : '')
+  return `무료 AI가 답하지 못했어요 (${status}). ${detail}`.trim()
 }
 
-const clean = (t, marks) =>
-  String(t || '')
-    .replace(new RegExp('^\\s*\\[(' + marks + ')\\]\\s*$', 'gm'), '')
-    .replace(/^\s*```.*$/gm, '')
-    .trim()
-
-// 키 없이 0원으로 바로 초안을 만드는 경로.
-// 무료 AI는 한 번에 길게 못 쓰므로 '제목+본문 앞쪽 / 본문 뒤쪽+해시태그' 2번으로 나눠 받아 합친다.
-export async function generateFree({ prompt, mode }) {
-  const promo = mode === 'promo'
+async function callDraft({ prompt, maxTokens }) {
+  let res
   try {
-    const refHint = promo
-      ? '반드시 홍보 글 규칙을 따라 사장님·원장님 1인칭으로 써 줘. 공정위·체험단·배너 문구는 넣지 말고, 근거 없는 구체 경험 문장 끝에는 " (확인)"을 붙여 줘. "확인되지 않았어요" 같은 문장은 반복하지 마.'
-      : '반드시 "후기 모드" 규칙을 따라 1인칭 방문 체험담으로 써 줘. 레퍼런스에 나온 시설·구성·흐름을 뼈대로 쓰되 문장은 베끼지 말고, 근거 없는 구체 경험 문장 끝에는 " (확인)"을 붙여 줘. "확인되지 않았어요" 같은 문장은 반복하지 마.'
-
-    const partA = clean(
-      await callFree([
-        {
-          role: 'user',
-          content:
-            prompt +
-            `\n\n[이번 요청] 먼저 [제목]을 한 줄로 쓰고, 이어서 [본문]의 앞쪽 절반만 써 줘: ${
-              promo ? '인사·도입 문단' : '공정위 문구, 도입 문단'
-            }, 소제목 2~3개까지. 해시태그·안내 블록·마무리 인사는 쓰지 마. 본문은 공백 제외 900자 이상. ` +
-            refHint +
-            '\n형식:\n[제목]\n(한 줄)\n\n[본문]\n(앞쪽 절반)',
-        },
-      ]),
-      '해시태그'
-    )
-    if (!partA) throw new Error('응답이 비어 있어요. 다시 시도해 주세요.')
-    const bodyA = partA.split(/\[본문\]/)[1] || partA
-
-    let partB = ''
-    try {
-      partB = clean(
-        await callFree([
-          {
-            role: 'user',
-            content:
-              prompt +
-              `\n\n[이번 요청] 아래는 이미 쓴 본문 앞쪽 절반이에요(내용 반복 금지). 그 바로 뒤에 이어서 나머지 소제목들, ${
-                promo ? '이용 안내 블록' : '매장 정보 블록'
-              }만 쓰고(마지막 소제목은 '다녀온 소감'으로 닫기, 소제목은 2개까지), 그 다음 [해시태그] 한 줄, 마지막으로 "확인 필요: …" 한 줄을 써 줘. 제목은 쓰지 마. 이어 쓰는 본문은 공백 제외 900자 안팎. 앞에서 이미 쓴 이야기(샴푸 느낌, 결제 이유 등)는 다시 쓰지 말고, 예약 안내·게시 전 확인·사진 장수 안내·[매장 정보] 블록은 쓰지 마. ` +
-              refHint +
-              '\n\n앞쪽 절반:\n"""\n' +
-              bodyA.slice(-1800) +
-              '\n"""',
-          },
-        ]),
-        '제목|본문'
-      )
-    } catch (e) {
-      partB = ''
-    }
-    const text = partA + (partB ? '\n\n' + partB : '')
-    return { text }
+    res = await fetch(DRAFT_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt, maxTokens }),
+    })
   } catch (err) {
-    if (err instanceof TypeError) {
-      throw new Error('무료 AI에 연결하지 못했어요. 인터넷을 확인하거나 프롬프트 복사를 써 주세요.')
+    const e = new Error('무료 AI 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.')
+    e.cause = err
+    throw e
+  }
+  const raw = await res.text()
+  let data = null
+  try {
+    data = raw ? JSON.parse(raw) : null
+  } catch {
+    data = null
+  }
+  if (!res.ok || !data?.ok || !data?.text) {
+    const e = new Error(friendly(res.status, data, raw))
+    e.status = res.status
+    e.retryAfter = Number(data?.retryAfter) || 0
+    e.detail = data
+    throw e
+  }
+  return data
+}
+
+/**
+ * 무료 AI로 원고 텍스트를 받는다.
+ * - 지시문은 buildFreePrompt(짧은 판)을 쓴다. (긴 프롬프트는 무료 경로에서 잘린다)
+ * - IP당 45초 제한에 걸리면(429) 한 번은 기다렸다가 다시 시도한다.
+ */
+export async function generateFree({ prompt, maxTokens = 3200, autoRetry = true, onWait }) {
+  try {
+    const data = await callDraft({ prompt, maxTokens })
+    return { text: data.text, model: data.model || '무료 AI', chars: data.chars, ms: data.ms }
+  } catch (err) {
+    const wait = (Number(err.retryAfter) || (err.status === 429 ? 45 : 0)) + 1
+    if (autoRetry && wait > 0 && wait <= 60) {
+      if (onWait) onWait(wait)
+      await sleep(wait * 1000)
+      const data = await callDraft({ prompt, maxTokens })
+      return { text: data.text, model: data.model || '무료 AI', chars: data.chars, ms: data.ms }
     }
     throw err
   }

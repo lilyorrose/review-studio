@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { useGeneration } from '../lib/generation.js'
-import { buildPrompt } from '../lib/prompt.js'
 import { Icon } from '../ui.jsx'
 import { BLOG_PRESETS, blogPreset } from '../lib/blogTone.js'
 import { LENGTH_PRESETS } from '../lib/length.js'
@@ -178,7 +177,7 @@ function CampaignSummary({ info }) {
 
 export default function QuickStart() {
   const { campaign, state, patch, showToast, copy } = useApp()
-  const { canGenerate, generate } = useGeneration()
+  const { canGenerate, generate, error: aiError, setError: setAiError } = useGeneration()
   const [kwText, setKwText] = useState((campaign.conditions.keywords || []).join(', '))
   const [placeBusy, setPlaceBusy] = useState(false)
   const [placeError, setPlaceError] = useState('')
@@ -437,11 +436,11 @@ export default function QuickStart() {
       setKwText((working.conditions.keywords || []).join(', '))
       if (useAi) {
         // 4) 빠른 틀 초안은 먼저 보여 주고, 무료 AI(또는 내 키)가 소감을 읽고 사람 말투로 다시 쓴다.
-        showToast('빠른 초안을 먼저 보여 드려요. AI가 사람 말투로 다시 쓰는 중이에요(1~2분).')
-        const prompt = buildPrompt({ campaign: working, settings: state.settings, voice: state.voice })
-        const ok = await generate(prompt, { goComplete: false })
+        showToast('빠른 초안을 먼저 보여 드려요. AI가 사람 말투로 다시 쓰는 중이에요(30초~1분).')
+        // 지시문은 generation 이 고른다(무료 AI면 짧은 판, 내 키가 있으면 전체 프롬프트).
+        const ok = await generate(undefined, { goComplete: false })
         if (!ok) {
-          showToast('AI가 지금 바빠서 빠른 틀 초안을 남겨 뒀어요. 1분 뒤 다시 누르면 AI 글로 바뀌어요.')
+          showToast('AI가 지금 답하지 못해서 빠른 틀 초안을 남겨 뒀어요. 아래 이유를 확인해 주세요.', 'danger')
         }
       } else {
         showToast(
@@ -801,6 +800,26 @@ export default function QuickStart() {
         <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
           제목 25자·■ 📍 위치처럼 번호 없는 소제목·짧은 모바일 줄·공정위 문구 맨 위까지 한 번에. 키·가입 없이 무료 AI가 쓰고, 안 되면 빠른 틀 초안이 남아요.
         </p>
+        {aiError && (
+          <div className="mt-2 rounded-xl border border-[#f0d7d4] bg-[#fbf3f2] px-3 py-2.5">
+            <p className="text-[13.5px] font-bold text-[#b9473f]">AI가 사람 말투로 다듬지 못했어요</p>
+            <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#4e5968]">{aiError}</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#6b7684]">
+              아래 빠른 틀 초안은 그대로 남아 있어요. 잠시 뒤 다시 시도하거나, 설정에서 내 Claude·OpenAI 키를 넣어 쓸 수도 있어요.
+            </p>
+            <button
+              type="button"
+              className="btn btn-line btn-xs mt-1.5"
+              onClick={() => {
+                setAiError('')
+                runOneClick()
+              }}
+              disabled={busy}
+            >
+              다시 시도
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="btn btn-line btn-sm mt-2 w-full"

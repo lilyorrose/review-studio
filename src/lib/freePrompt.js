@@ -1,0 +1,87 @@
+// 무료 AI(써니랩 /api/review-draft → pollinations)에 보내는 '짧은 지시문'.
+// 무료 경로는 IP당 45초에 1번만 답하고 아주 긴 지시문은 잘리기 때문에,
+// 규칙 전체(buildPrompt, 15,000자) 대신 꼭 필요한 조건과 내 소감만 추려 3,000자 안쪽으로 보낸다.
+// 형식 장치(3줄 요약·✔ 정보·좋은 점/아쉬운 점·해시태그)는 AI가 빠뜨려도 코드가 다시 채운다(generation.js ensureDevices).
+import { industryLabel } from './templates.js'
+import { lengthChars } from './length.js'
+
+const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim()
+
+export function buildFreePrompt(campaign) {
+  const c = campaign || {}
+  const cond = c.conditions || {}
+  const biz = c.business || {}
+  const place = c.placeInfo || {}
+  const name = clean(biz.name || place.name || c.name)
+  const memo = String(c.memo || '').trim()
+  const target = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
+  const keywords = (cond.keywords || []).filter(Boolean)
+  const style = c.tone?.referenceStyle || 'custom-gpt'
+  const numbered = style === 'gpts'
+  const intro = clean(cond.intro || place.description)
+  const address = clean(biz.address || cond.place || place.address)
+  const phone = clean(biz.phone || place.phone)
+  const hours = clean(biz.hours || place.hoursText)
+  const parking = clean(biz.parking || place.parking)
+  const menu = clean(biz.menus)
+  const companionMatch = memo.match(/(남자친구|오빠|여자친구|친구|남편|와이프|엄마|아빠|언니|동생|가족)/)
+  const companion = companionMatch ? companionMatch[1] : ''
+  const provide = clean(cond.provide)
+  const fair =
+    cond.needFairTrade === false
+      ? ''
+      : `${name}에서 ${provide || '제공받은 체험'}을 제공받아 작성했습니다.`
+
+  const headingRule = numbered
+    ? '소제목은 "■ 1. 위치", "■ 2. 규모와 시설"처럼 ■ + 번호 + 짧은 한 줄. 총 6개.'
+    : '소제목은 "■ 📍 위치", "■ 🎯 직접 해 본 게임"처럼 ■ + 이모지 1개 + 짧은 한 줄. 총 5~7개. 번호는 쓰지 않는다.'
+
+  const lines = [
+    `너는 네이버 블로그 체험단 후기를 쓰는 한국어 작가다. 아래 [업체 정보]와 [내 소감]만 사실로 쓰고, 없는 사실은 지어내지 마라.`,
+    '',
+    `[규칙]`,
+    `- 존댓말 구어체(~했어요/~더라고요). 반말·"자~"·"ㅋㅋ" 금지.`,
+    `- 한 줄은 2~4어절로 짧게 끊고, 한 문단은 1~5줄. 폰에서 읽기 좋게.`,
+    `- 소감 원문을 그대로 베끼지 말고, 말버릇·중복을 덜어 자연스러운 문장으로 다듬어라. 문장을 중간에서 자르지 마라.`,
+    `- 소감에 없는 가격·영업시간·주차·전화·메뉴는 쓰지 말고 [확인 필요]로 둔다.`,
+    `- ${headingRule}`,
+    `- 사진 자리는 문단 사이에 "[사진] 설명" 한 줄로 ${Math.max(12, Number(cond.photoMin) || 15)}곳 넣는다.`,
+    '',
+    `[업체 정보]`,
+    `- 상호: ${name}`,
+    `- 업종: ${industryLabel(c.industry)}`,
+    address ? `- 주소: ${address}` : null,
+    phone ? `- 전화: ${phone}` : null,
+    hours ? `- 영업시간: ${hours}` : `- 영업시간: 확인 안 됨([확인 필요])`,
+    parking ? `- 주차: ${parking}` : `- 주차: 확인 안 됨([확인 필요])`,
+    menu ? `- 메뉴·이용 요금: ${menu}` : null,
+    intro ? `- 업체 소개(인용 가능): ${intro.slice(0, 400)}` : null,
+    keywords.length ? `- 필수 키워드(제목 1회, 본문 2회 이상 그대로): ${keywords.join(', ')}` : null,
+    companion ? `- 함께 간 사람: ${companion}` : null,
+    `- 글자 수: 공백 제외 ${target}자 이상`,
+    '',
+    `[내 소감]`,
+    memo ? memo.slice(0, 1200) : '(없음) 방문은 했고 소감은 짧다. 확인된 정보 위주로 써라.',
+    '',
+    `[글 순서]`,
+    fair ? `1. 맨 위에 공정위 문구 한 줄: "${fair}" → 빈 줄` : null,
+    `2. "안녕하세요!" 인사 → 빈 줄`,
+    `3. 지역+업종+동행이 들어간 롱테일 문장 한 줄(30~60자). 필수 키워드 첫 번째(${keywords[0] || '지역+업종'})를 글자 그대로 넣는다`,
+    `4. 빈 줄 → "■ ✅ 3줄 요약" 아래 "・ "로 시작하는 3줄(① 어디에 있는 무엇 ② 확인된 사실 ③ 소감 요약)`,
+    `   바로 이어서 "✔ 주소 : ..." "✔ 영업시간 : ..." "✔ 주차 : ..." 3줄(모르면 [확인 필요])`,
+    `5. 소제목과 본문 — 소감을 장면 순서대로. 아쉬운 점은 여기서 길게 쓰지 말고 마무리 블록에 1줄.`,
+    `6. "■ ✅ 좋은 점과 아쉬운 점" → "좋은 점" 아래 "1. " "2. " "3. ", "아쉬운 점" 아래 "1. " (완결된 존댓말 문장)`,
+    `7. "■ 💬 총평" — 이번 방문 요약 + 재방문 의사 한두 문장`,
+    `8. "[지도] 네이버 지도 ${name} 첨부" 한 줄`,
+    `9. "[해시태그]" 한 줄 — ${keywords.length ? keywords.map((k) => `#${k.replace(/\\s+/g, '')}`).join(' ') + ' 를 반드시 포함하고, ' : ''}지역+업종·지역+메뉴·상황 태그를 합쳐 8~12개`,
+    '',
+    `[출력 형식] 설명 없이 아래 두 칸만.`,
+    `[제목] 공백 포함 25자 이내 한 줄`,
+    `[본문] 위 순서대로 쓴 본문 전체`,
+  ]
+    .filter((l) => l !== null && l !== false)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return lines.slice(0, 3600)
+}

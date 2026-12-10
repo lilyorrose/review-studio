@@ -132,7 +132,17 @@ export function longTailFirstLine(body, { region = '', keyword = '' } = {}) {
   const line = (lines[0] && greeting.test(lines[0]) ? lines[1] : lines[0]) || ''
   const regionWords = region || (line.match(/(포항|경주|대구|부산|울산|서울|경산|영천|구미|안동|김천|창원|전주|광주|대전|인천|수원)/) || [''])[0]
   const hasRegion = Boolean(regionWords) && line.includes(regionWords)
-  const hasKeyword = keyword ? String(keyword).split(/\s+/).filter(Boolean).every((t) => line.includes(t)) : true
+  // '포항놀거리'가 본문에 '놀거리'로 풀려 써도 통과시킨다. (지역+업종/핵심 키워드가 들어 있으면 OK)
+  const kw = String(keyword || '').trim()
+  const core = kw && regionWords && kw.includes(regionWords) ? kw.split(regionWords).join(' ').trim() : kw
+  const whole = Boolean(kw) && line.includes(kw)
+  const coreOk =
+    Boolean(core) &&
+    core
+      .split(/\s+/)
+      .filter((t) => t.length >= 2)
+      .every((t) => line.includes(t))
+  const hasKeyword = kw ? whole || coreOk : true
   return {
     line,
     length: line.length,
@@ -188,13 +198,12 @@ export function hashtagLayersCheck(tags = []) {
   return { region, industry, situation, ok: region && industry && situation }
 }
 
-export const CHECKLIST = [
-  { id: 'title_kw', label: '제목에 필수 키워드 포함' },
+export const CHECKLIST = [  { id: 'title_kw', label: '제목에 필수 키워드 포함' },
   { id: 'title_len', label: '제목 25자 이내 · 특수문자 없음' },
   { id: 'longtail', label: '본문 첫 줄에 지역+메뉴·업종 롱테일 문장' },
   { id: 'summary3', label: '도입 직후 3줄 요약 + ✔ 매장 정보(주소·영업시간·라스트오더·주차)' },
   { id: 'subheads', label: '인용구 소주제 4개 이상' },
-  { id: 'body_kw', label: '본문에 필수 키워드 모두 포함' },
+  { id: 'body_kw', label: '본문·해시태그에 필수 키워드 모두 포함' },
   { id: 'pros_cons', label: '마무리에 좋은 점 3 · 아쉬운 점 1' },
   { id: 'menu_price', label: '메뉴 이름·가격을 본문에 함께 표기' },
   { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
@@ -203,8 +212,7 @@ export const CHECKLIST = [
   { id: 'photo_outside', label: '외관·간판 사진' },
   { id: 'photo_inside', label: '내부·시설 사진' },
   { id: 'photo_menu', label: '메뉴판·가격 사진' },
-  { id: 'photo_closeup', label: '음식·제품 근접 사진' },
-  { id: 'video', label: '동영상 또는 GIF 첨부' },
+  { id: 'photo_closeup', label: '음식·제품 근접 사진' },  { id: 'video', label: '동영상 또는 GIF 첨부' },
   { id: 'map', label: '네이버 지도 첨부 · 위치 추가는 모바일 앱에서만' },
   { id: 'banner', label: '배너 삽입 — 코드복사 주소를 링크로 (사진·글자 링크 X)' },
   { id: 'mosaic', label: '손님 얼굴이 나온 사진은 모자이크' },
@@ -234,8 +242,48 @@ export const PROMO_CHECKLIST = [
   { id: 'public', label: '전체 공개' },
 ]
 
-export const stripMarkers = (body) =>
-  String(body || '')
+// 업종별 사진 점검 — 놀거리·체험에 '메뉴판·음식 근접'을 요구하지 않는다.
+export const PHOTO_LABELS = {
+  activity: { photo_menu: '이용 안내·장비 사진', photo_closeup: '게임·체험 장면 사진' },
+  party: { photo_menu: '공간·이용 안내 사진', photo_closeup: '음식·데코 세팅 사진' },
+  beauty: { photo_menu: '시술 메뉴·가격 사진', photo_closeup: '시술 전후·디테일 사진' },
+  edu: { photo_menu: '시간표·교재 사진', photo_closeup: '수업·교실 장면 사진' },
+  product: { photo_menu: '구성·가격 안내 사진', photo_closeup: '제품 근접 사진' },
+  shop: { photo_menu: '가격·안내 표지 사진', photo_closeup: '대표 상품·작업 사진' },
+  food: { photo_menu: '메뉴판·가격 사진', photo_closeup: '음식·제품 근접 사진' },
+  cafe: { photo_menu: '메뉴판·가격 사진', photo_closeup: '음료·디저트 근접 사진' },
+}
+
+export const photoLabels = (industry) => PHOTO_LABELS[industry] || PHOTO_LABELS.food
+
+const PHOTO_MATCH = {
+  activity: { menu: /안내|장비|가격|요금|시간표|시설|층|안내문/, closeup: /게임|경기|체험|장비|조준|팀전|장면|경기장/ },
+  party: { menu: /공간|시설|요금|안내|가격|메뉴/, closeup: /음식|케이크|데코|세팅|뷰|디저트/ },
+  beauty: { menu: /메뉴|가격|시술|안내|표지/, closeup: /시술|전후|디테일|근접|완성/ },
+  edu: { menu: /시간표|수강료|교재|안내|표지/, closeup: /교재|학습지|수업|칠판|교실/ },
+  product: { menu: /가격|구성|설명서|박스|안내/, closeup: /근접|제품|질감|디테일/ },
+  shop: { menu: /가격|안내|표지|영업시간/, closeup: /대표|상품|작업|근접/ },
+  food: { menu: /메뉴판|메뉴|가격|요금|시간표|수강료|안내 ?표지/, closeup: /근접|클로즈업|음식|음료|디저트|케이크|제품|교재|학습지|작업|시술/ },
+  cafe: { menu: /메뉴판|메뉴|가격|요금|안내 ?표지/, closeup: /근접|음료|디저트|케이크|커피|제품/ },
+}
+
+export const photoMatch = (industry) => PHOTO_MATCH[industry] || PHOTO_MATCH.food
+
+// 필수 키워드가 글 어디엔가(제목·본문·해시태그) 들어 있는지 — '포항놀거리'를 '놀거리'로 써도 인정한다.
+export function keywordInText(text, keyword, region = '') {
+  const t = String(text || '')
+  const kw = String(keyword || '').trim()
+  if (!kw) return true
+  if (t.includes(kw)) return true
+  const core = region && kw.includes(region) ? kw.split(region).join(' ').trim() : ''
+  if (!core) return false
+  return core
+    .split(/\s+/)
+    .filter((x) => x.length >= 2)
+    .every((x) => t.includes(x))
+}
+
+export const stripMarkers = (body) =>  String(body || '')
     .split('\n')
     .map((l) => l.replace(/^\s*#{2,3}\s*/, ''))
     .join('\n')
@@ -533,14 +581,21 @@ export function tipAmountCheck(body) {
   return lines.every((l) => /([0-9][0-9,]*\s*원|무료|\[확인 필요\])/.test(l))
 }
 
-export function analyze({ draft, conditions, checklist, settings, tone, business, mode, memo }) {
+export function analyze({ draft, conditions, checklist, settings, tone, business, mode, memo, industry }) {
   const promo = mode === 'promo'
+  const ind = industry || 'food'
+  const photoLabelSet = photoLabels(ind)
+  const photoRe = photoMatch(ind)
   const body = draft?.body || ''
   const title = draft?.title || ''
   const hashtags = draft?.hashtags || ''
   const chars = countChars(body)
   const photos = photoSlots(body)
   const tags = countHashtags(body, hashtags)
+  // 필수 해시태그 칸이 비어 있으면(리뷰노트처럼 키워드만 준 경우) 키워드를 필수 태그로 본다.
+  const requiredTags = (conditions?.hashtags || []).length
+    ? (conditions?.hashtags || []).map((h) => (String(h).startsWith('#') ? String(h) : `#${h}`))
+    : (conditions?.keywords || []).map((k) => `#${String(k).replace(/\s+/g, '')}`)
   const hasMap = /^\s*\[지도/m.test(body) || /(네이버\s*지도)/.test(body)
   const hasFairTrade = /(제공받아\s*작성|제공\s*받아\s*작성|경제적\s*이해관계|공정위)/.test(body)
   const hasVideo = /^\s*\[(동영상|영상|GIF|움짤)/im.test(body)
@@ -592,26 +647,30 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     tag_layers: tagLayers ? tagLayers.ok : null,
     body_kw:
       (conditions?.keywords || []).length > 0 &&
-      (conditions?.keywords || []).every((kw) => countOccurrences(body, kw) > 0),
+      (conditions?.keywords || []).every((kw) => keywordInText([title, body, hashtags].join('\n'), kw, regionText)),
     fair_trade: hasFairTrade,
     chars: conditions?.minChars ? chars.noSpace >= conditions.minChars : null,
     photos: conditions?.photoMin ? photos.length >= conditions.photoMin : null,
     photo_outside: photos.some((p) => /외관|간판|입구|건물/.test(p.desc)),
     photo_inside: photos.some((p) => /내부|룸|시설|인테리어|테이블|홀|교실|매장|수업/.test(p.desc)),
-    photo_menu: photos.some((p) => /메뉴판|메뉴|가격|요금|시간표|수강료|안내 ?표지/.test(p.desc)),
-    photo_closeup: photos.some((p) =>
-      /근접|클로즈업|음식|음료|디저트|케이크|제품|교재|학습지|작업|시술/.test(p.desc)
-    ),
+    photo_menu: photos.some((p) => photoRe.menu.test(p.desc)),
+    photo_closeup: photos.some((p) => photoRe.closeup.test(p.desc)),
     map: hasMap,
     video: conditions?.needVideo === false ? null : hasVideo,
     owner_req: ownerHits.length ? ownerHits.every((h) => h.ok) : null,
     tip_amount: tipAmountCheck(body),
     confirm_left: body.trim() ? confirmLeft === 0 : null,
     // 홍보 모드는 필수 해시태그가 없어도 글에 태그가 있으면 통과로 본다.
+    // 리뷰노트처럼 '키워드'만 주고 필수 해시태그 칸이 비어 있으면 키워드를 필수 태그로 본다.
     hashtags: promo
       ? tags.length > 0
-      : (conditions?.hashtags || []).length > 0 &&
-        (conditions?.hashtags || []).every((h) => tags.includes(h)),
+      : (requiredTags.length > 0 && requiredTags.every((h) => tags.some((t) => t === h || t.includes(h.replace('#', ''))))),
+  }
+
+  // 업종에 맞는 사진 항목 이름 (놀거리·체험에는 '메뉴판·음식 근접'을 요구하지 않는다)
+  const labelOverrides = {
+    photo_menu: photoLabelSet.photo_menu,
+    photo_closeup: photoLabelSet.photo_closeup,
   }
 
   const items = (promo ? PROMO_CHECKLIST : CHECKLIST).map((item) => {
@@ -619,7 +678,7 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     const autoValue = auto[item.id]
     const hasAuto = autoValue !== undefined && autoValue !== null
     const checked = manual === true ? true : manual === false ? false : Boolean(autoValue)
-    return { ...item, checked, auto: hasAuto ? autoValue : null, manual: manual === true || manual === false }
+    return { ...item, label: labelOverrides[item.id] || item.label, checked, auto: hasAuto ? autoValue : null, manual: manual === true || manual === false }
   })
 
   const done = items.filter((i) => i.checked).length

@@ -422,6 +422,7 @@ export default function App() {
         business: campaign?.business,
         mode: campaignMode(campaign),
         memo: campaign?.memo,
+        industry: campaign?.industry,
       }),
     [campaign, state.settings]
   )

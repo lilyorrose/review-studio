@@ -689,14 +689,24 @@ export function parseNotice(text, year = new Date().getFullYear()) {
 
   // 매장 정보
   const address = extractAddress(lines) || place
-  const phone = findPhone(withoutManager(raw))
+  // 담당자 연락처만 적힌 안내문(방문형 체험단)은 그 번호를 매장 문의처로 쓴다.
+  // (광고대행사 번호를 가게 번호로 쓰지 않으려고 withoutManager 를 먼저 보되, 없으면 담당자 번호를 쓴다)
+  const phone = findPhone(withoutManager(raw)) || findPhone(raw)
   const hours = extractHours(lines)
   const holiday = extractHoliday(lines)
   const parking = extractParking(lines)
   const { days: visitDays, time: visitTime } = extractVisitTime(lines)
   const reservation = extractReservation(lines)
   const intro = extractIntro(lines)
-  const menus = extractMenus(lines).join(' · ')
+  // 제공 내역 줄에 가격만 있어 메뉴로 잘못 잡히는 것을 막는다. (예: '1인2게임.3명까지(42,000원)')
+  const menus = extractMenus(lines)
+    .filter((m) => {
+      const item = String(m || '').trim()
+      if (!item) return false
+      if (!provide) return true
+      return !(provide.includes(item) || item.includes(provide) || provide.replace(/\s/g, '').includes(item.replace(/\s/g, '')))
+    })
+    .join(' · ')
   const ownerRequests = extractOwnerRequests(lines).join(' / ')
 
   Object.assign(conditions, {

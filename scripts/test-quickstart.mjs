@@ -127,7 +127,7 @@ check('공정위 문장: 제공 내역의 천 단위 쉼표는 자르지 않는�
   const q = buildQuickDraft(
     makeCampaign({ conditions: { ...makeCampaign().conditions, provide: '대게 회 2인 (95,000원 상당)' } })
   )
-  assert.match(q.body, /대게 회 2인 \(95,000원 상당\)을 제공받아 작성했습니다/)
+  assert.match(q.body, /대게 회 2인 95,000원 상당 체험을 제공받아 작성했습니다/)
   const two = buildQuickDraft(
     makeCampaign({ conditions: { ...makeCampaign().conditions, provide: '물회 2인 세트 + 음료 2잔' } })
   )
@@ -202,10 +202,10 @@ check('규칙: 도입 직후 3줄 요약 + ✔ 매장 정보 블록', () => {
   const q = buildQuickDraft(makeCampaign())
   const sum = introSummary(q.body)
   assert.ok(sum.ok, JSON.stringify(sum))
-  assert.match(q.body, /✔ 주소\.\./)
-  assert.match(q.body, /✔ 영업시간\.\./)
-  assert.match(q.body, /✔ 라스트오더\.\./)
-  assert.match(q.body, /✔ 주차\.\./)
+  assert.match(q.body, /✔ 주소 : /)
+  assert.match(q.body, /✔ 영업시간 : /)
+  assert.match(q.body, /✔ 라스트오더 : /)
+  assert.match(q.body, /✔ 주차 : /)
   // 도입(첫 소제목) 앞에 와야 한다
   assert.ok(q.body.indexOf('3줄 요약') < q.body.indexOf('■ 📍'))
 })
@@ -355,11 +355,12 @@ const laserCampaign = () => {
 check('실전: 안내문에서 읽은 값이 그대로 초안에 들어간다', () => {
   const q = buildQuickDraft(laserCampaign())
   // 2026-12-10 매장 정보 블록: 이모지 + 값 (🏠 상호 / 🅿️ 주차 / 📅 체험 요일)
-  assert.match(q.body, /🏠 레이저아레나 포항점/)
-  assert.match(q.body, /📅 체험 가능 요일 : 토 \/ 일/)
-  assert.match(q.body, /🕒 체험 가능 시간 : 오후 1시 ~ 오후 4시 30분/)
-  assert.match(q.body, /📌 당일 예약 및 방문 가능/)
-  assert.match(q.body, /🅿️ \[확인 필요\]/)
+  assert.match(q.body, /✔ 주소 : 경북 포항시 북구 해안로 131/)
+  // 매장 정보는 ✔ 블록 한 번만 둔다(중복 블록 제거). 체험단 방문 시간은 영업시간 자리에 넣지 않는다.
+  assert.match(q.body, /✔ 예약 : 당일 예약 및 방문 가능/)
+  assert.match(q.body, /✔ 주차 : \[확인 필요\]/)
+  assert.match(q.body, /✔ 문의 : 010-4949-9595/)
+  assert.doesNotMatch(q.body, /체험 가능 시간 : 오후 1시/)
   assert.match(q.body, /\[지도\] 네이버 지도/)
   assert.match(q.body, /\[동영상\]/)
   assert.ok(q.body.split('\n').filter((l) => /^\[사진\]/.test(l)).length >= 15, '사진 자리 15곳 이상')
@@ -391,7 +392,7 @@ check('실전: 음성 소감의 장면이 빠지지 않고 살아 있다', () =>
   assert.match(flat, /비명|심장이 뛰/) // 무서웠던 장면
   assert.match(flat, /70점/) // 두 번째 게임
   assert.match(flat, /일부러/) // 일부러 맞아 준 장면
-  assert.match(flat, /총이 먹히질|먹히질 않/) // 총 고장
+  assert.match(flat, /총.{0,6}(작동하지 않|먹히질 않)/) // 총 고장
   assert.match(flat, /사람이 많을수록|사람이 더 많이/) // 사람이 많아야 재밌다
 })
 

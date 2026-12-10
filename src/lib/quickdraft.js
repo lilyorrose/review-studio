@@ -21,6 +21,7 @@ import {
   longTailLine,
   summaryBlock,
   checkInfoLines,
+  normalizeProvide,
   prosConsBlock,
   clipSentence,
   orderNarration,
@@ -101,7 +102,7 @@ const KIND = {
     opening: '직접 즐겨 본 게임',
     guide:
       '사람이 많을 때 가면 팀전이 더 재미있어요. 장비는 시작 전에 한 번 확인해 보세요. 예약 시간에 맞춰 도착하면 대기 없이 시작할 수 있어요.',
-    epOpen: { first: '자~ 이제 본격적으로 게임을 시작해 볼까요?', next: '첫 게임을 마치고 두 번째 게임도 이어서 진행했어요.' },
+    epOpen: { first: '이제 본격적으로 게임을 시작해 볼까요?', next: '첫 게임을 마치고 두 번째 게임도 이어서 진행했어요.' },
     closingDay: '색다른 시간을 보내고 온 날이었어요.',
     video: '게임하는 장면',
     unit: '게임',
@@ -226,6 +227,11 @@ const VOICE_SWAP = [
   [/(^|\s)내(\s|$)/g, '$1제$2'],
   [/(^|\s)나\s+(?=(쏘|맞|하|가|보|싶|좋|웃|먹|앉|서|걷|있|없|하러|처럼))/g, '$1저 '],
   [/(^|\s)걔네들(이|은|는|을|를|과|랑|이랑)?/g, '$1아이들$2'],
+  [/(^|\s)얘네들(이|은|는|을|를|과|랑|이랑)?/g, '$1아이들$2'],
+  [/애들이랑/g, '아이들이랑'],
+  [/애들(은|는|이|가|을|를|과|랑|에게|한테|도|만)/g, '아이들$1'],
+  [/애들(?=\s|[,.]|$)/g, '아이들'],
+  [/^자\s*[~,]+\s*/g, ''],
   [/(^|\s)이제\s+/g, '$1'],
   [/(^|\s)막\s+/g, '$1'],
   [/이거\s*(맨\s*처음|처음|는|가|를|에)/g, '이곳 $1'],
@@ -234,6 +240,11 @@ const VOICE_SWAP = [
 ]
 
 const VOICE_END = [
+  // '재밌어야 돼' 같은 반말 명령·구어체를 존댓말로
+  [/([가-힣]+어야)\s*돼$/g, '$1 돼요'],
+  [/되어야\s*돼$/g, '되어야 돼요'],
+  [/[가-힣]돼$/g, (m) => `${m}요`],
+  [/둘이가(?=\s|[,.]|$)/g, '둘이'],
   [/([았었였했겠])음$/, '$1어요'],
   [/줌$/, '줬어요'],
   [/봄$/, '봤어요'],
@@ -632,18 +643,23 @@ export function missingFields(campaign) {
 /* ---------- 2026 상위 블로그 장치 — 요약·좋은 점·아쉬운 점 ---------- */
 
 // 소감 문장 하나를 요약 한 줄로 쓸 수 있는 길이로 고른다.
-// 문장 중간에서 자르면 말이 안 되므로, 짧은 문장을 우선하고 없으면 끝맺음(요·다)까지만 쓴다.
+// 문장 중간에서 자르지 않는다 — 마디(쉼표·연결어) 단위로 끊어 완결된 문장만 쓴다.
 function memoLine(list, max = 40) {
   const texts = (list || [])
     .map((s) => toVoice(String(s.text || s).replace(CONNECT, '')))
     .filter(Boolean)
   const fit = texts.find((t) => t.length <= max)
   if (fit) return fit.replace(/[.]+$/, '')
-  const shortest = [...texts].sort((a, b) => a.length - b.length)[0]
-  if (!shortest) return ''
-  const m = shortest.match(/^.{10,}?(요|다|죠|네요)(?=[\s.,]|$)/)
-  return (m ? m[0] : shortest).replace(/[.]+$/, '')
+  // 긴 문장은 첫 마디가 완결될 때만 자른다.
+  for (const t of texts) {
+    const clause = t.match(/^.{8,}?(?:요|다|죠|네요)(?=[\s,.])/)
+    if (clause && clause[0].length <= max) return clause[0].replace(/[.]+$/, '')
+  }
+  return ''
 }
+
+// 완결된 존댓말 한 문장으로 끝맺었는지 (마디 중간에서 끊긴 문장을 걸러 낸다)
+const isWholeSentence = (t) => /(요|다|죠|네요|세요|어요|아요|해요|이다|한다)\.?$/.test(String(t || '').trim())
 
 // 업종별로 '가격'을 부르는 말이 다르다.
 function priceLabel(kind, industry) {
@@ -655,49 +671,91 @@ function priceLabel(kind, industry) {
   return '대표 메뉴는'
 }
 
-// 도입 직후 3줄 요약 — 확인된 사실에서만 만든다. (사각사마식)
-function summaryBullets({ spot, region, keyword, nameShort, kind, analysis, menuNames = [], biz = {}, facts = null, industry = '' }) {
+// 도입 직후 3줄 요약 — 소감 원문이 아니라 '어디·무엇 / 확인된 사실 / 방문 요약'으로 만든다. (사각사마식)
+function summaryBullets({ spot, region, keyword, nameShort, kind, analysis, menuNames = [], biz = {}, facts = null, industry = '', companion = '', price = '' }) {
   const out = []
-  // 1) 어디에 있는 무엇인지 (검색어 + 위치)
+  // 1) 어디에 있는 무엇인지 (검색어 + 위치 + 규모/업종)
   const kw =
     region && spot.includes(region)
       ? String(keyword).split(region).join(' ').replace(/\s+/g, ' ').trim() || keyword
       : keyword
-  out.push([spot, kw, nameShort].filter(Boolean).join(' ').trim())
-  // 2) 직접 겪은 장면 중 짧게 쓸 수 있는 문장 하나
-  const said = memoLine([...analysis.taste, ...analysis.space, ...analysis.service, ...analysis.fun], 38)
-  if (said) out.push(said)
-  // 3) 규모·인원·가격·영업시간처럼 확인된 사실 하나
-  if (facts?.caps?.length) out.push(`한 경기에 ${facts.caps[0]}까지 입장`)
-  else if (menuNames[0]) out.push(`${priceLabel(kind, industry)} ${clipSentence(menuNames[0], 30)}`)
-  else if (String(biz.hours || '').trim()) out.push(`영업시간은 ${String(biz.hours).trim()}`)
+  const where = [spot, kw, nameShort].filter(Boolean).join(' ').trim()
+  const scale = facts?.areas?.length ? `${facts.areas[0]} 규모의 ${kind.place}` : kind.place
+  out.push(`${where}, ${scale}`)
+  // 2) 확인된 사실 하나 (인원·가격·영업시간)
+  if (facts?.caps?.length) out.push(`한 경기에 ${facts.caps[0]}까지 함께 즐길 수 있어요`)
+  else if (String(price || '').trim()) out.push(`이용 요금은 ${String(price).trim()}이에요`)
+  else if (menuNames[0]) out.push(`${priceLabel(kind, industry)} ${clipSentence(menuNames[0], 30)}이에요`)
+  else if (String(biz.hours || '').trim()) out.push(`영업시간은 ${String(biz.hours).trim()}이에요`)
+  // 3) 이번 방문을 한 줄로 (점수·동행·인원 감상)
+  const score = analysis.score
+  if (score) {
+    out.push(`${companion ? `${companion}${josa(companion, '과', '와')} ` : ''}첫 판은 1대1로, 다음 판은 팀전으로 즐기고 ${score}점 차로 이겼어요`)
+  } else if (analysis.hasCrowd) {
+    out.push('사람이 많을수록 더 재미있게 즐길 수 있는 곳이에요')
+  } else {
+    const said = memoLine([...analysis.space, ...analysis.service, ...analysis.fun], 38)
+    if (said) out.push(said)
+  }
   return out.filter(Boolean)
 }
 
-// 좋은 점 3개 — 소감·확인된 정보 순서로. 모자라면 직접 보완 자리를 둔다.
-function prosOf({ analysis, kind, industry = '', facts = null, menuNames = [], biz = {} }) {
+// 좋은 점 3개 — 소감의 태그와 확인된 사실로 완결된 존댓말 문장을 만든다.
+// (원문 문장을 그대로 옮기면 반말·중간 끊김이 남으므로, 뜻만 살려 다시 쓴다)
+function prosOf({ analysis, kind, industry = '', facts = null, menuNames = [], biz = {}, companion = '', weather = false }) {
   const out = []
   const add = (line) => {
     const v = String(line || '').trim()
-    if (v && !out.includes(v)) out.push(v)
+    // 아쉬움·미안함 문장, 반말이 남은 문장, 너무 긴 문장은 '좋은 점'으로 쓰지 않는다.
+    if (!v || out.includes(v)) return
+    if (/미안|아쉬|불편|고장|먹히|상대로|뭐해|잖아/.test(v)) return
+    if (v.length > 44 || !isWholeSentence(v)) return
+    out.push(v)
   }
-  add(memoLine(analysis.taste, 38))
-  add(memoLine([...analysis.space, ...analysis.service], 38))
-  add(memoLine([...analysis.fun, ...analysis.buckets.crowd], 38))
-  if (facts?.caps?.length) add(`한 경기에 ${facts.caps[0]}까지 함께 즐길 수 있어요`)
-  if (out.length < 3 && String(biz.parking || '').trim()) add(`주차는 ${String(biz.parking).trim()}`)
-  if (out.length < 3 && String(biz.hours || '').trim()) add(`영업시간은 ${String(biz.hours).trim()}`)
-  if (out.length < 3 && menuNames[0]) add(`${priceLabel(kind, industry)} ${clipSentence(menuNames[0], 30)}`)
-  return out
+  const has = (tag) => (analysis.sentences || []).some((s) => s.tags.has(tag))
+  if (has('fun')) add(`${kind.unit}은 몇 번을 해도 재미있었어요`)
+  if (has('fear')) add('어두운 곳에서 긴장감 있게 즐길 수 있어요')
+  const positive = (list) => (list || []).filter((s) => !/미안|아쉬|불편|고장|먹히|안\s*돼|안됐/.test(String(s.text || s)))
+  if (has('taste')) add(memoLine(positive(analysis.taste), 40))
+  if (has('space') || has('service')) add(memoLine(positive([...analysis.space, ...analysis.service]), 40))
+  if (analysis.hasCrowd) add('사람이 많을수록 더 재미있게 즐길 수 있어요')
+  if (analysis.score) add('팀을 나누니 점수 차가 나서 더 짜릿했어요')
+  if (facts?.caps?.length) add(`한 경기에 ${facts.caps[0]}까지 함께할 수 있어 단체 모임에도 좋아요`)
+  if (weather) add('비 오는 날에도 실내에서 즐길 수 있어요')
+  if (companion) add(`${companion}${josa(companion, '과', '와')} 가볍게 다녀오기 좋아요`)
+  if (String(biz.parking || '').trim()) add(`주차는 ${String(biz.parking).trim()}`)
+  if (menuNames[0]) add(`${priceLabel(kind, industry)} ${clipSentence(menuNames[0], 26)}이에요`)
+  if (out.length < 3) add(String(biz.hours || '').trim() ? `영업시간은 ${String(biz.hours).trim()}이에요` : '')
+  if (out.length < 3) add(`${kind.label}을 찾을 때 생각나는 곳이에요`)
+  return out.slice(0, 3)
 }
 
-// 아쉬운 점 1개 — 메모에 있으면 그대로, 없으면 메모의 주의 문장, 그것도 없으면 사실대로.
+// 아쉬운 점 1개 — 메모의 아쉬움을 '완결된 존댓말 한 문장'으로 다시 쓴다.
+function issueSentence(text) {
+  const raw = String(text || '').replace(CONNECT, '').trim()
+  if (!raw) return ''
+  if (/(고장|먹히질|안\s*먹히|먹히지|작동하지|작동이\s*안)/.test(raw)) {
+    const subject =
+      (raw.match(/([가-힣]{1,5}?)(?:이|가)?\s*(?:고장|먹히질|안\s*먹히|먹히지)/) || [])[1] || ''
+    const bare = subject.replace(/(이|가|은|는|을|를)$/, '')
+    const thing = bare && !/^(내|제|그|이|저|처음)$/.test(bare) ? bare : '장비'
+    return `처음에 ${thing}${josa(thing, '이', '가')} 제대로 작동하지 않아 아쉬웠어요.`
+  }
+  const sentence = toVoice(raw)
+  if (isWholeSentence(sentence) && sentence.length <= 70) return sentence
+  // 마지막 코드로 끊긴 경우: 아쉬움을 한 문장으로 줄인다.
+  return '장비 점검이 조금 더 잘 되어 있으면 좋겠다는 생각이 들었어요.'
+}
+
 function consOf({ analysis, biz = {}, parkingLine = '' }) {
   const issue = analysis.buckets.issue[0]
-  if (issue) return [clipSentence(toVoice(issue.text.replace(CONNECT, '')), 60)]
-  // '주말엔 예약하고 가는 게 좋을 것 같아'처럼 메모에 있던 주의 문장을 그대로 살린다.
+  if (issue) return [issueSentence(issue.text)]
+  // '주말엔 예약하고 가는 게 좋을 것 같아'처럼 메모에 있던 주의 문장을 살린다.
   const caution = analysis.sentences.find((s) => /예약|웨이팅|대기|주말|붐비|혼잡|늦게/.test(s.text))
-  if (caution) return [clipSentence(toVoice(caution.text.replace(CONNECT, '')), 60)]
+  if (caution) {
+    const line = toVoice(caution.text.replace(CONNECT, ''))
+    if (isWholeSentence(line) && line.length <= 70) return [line]
+  }
   if (!String(biz.parking || '').trim() && !parkingLine) {
     return ['주차 정보가 확인되지 않아 방문 전에 한 번 확인이 필요해요.']
   }
@@ -776,6 +834,16 @@ export function buildQuickDraft(campaign) {
   const gap = () => {
     if (lines[lines.length - 1] !== '') lines.push('')
   }
+  // 글쓰기 스타일 — '커스텀 GPTs 원본'은 ■ 1. 번호 소제목, 나머지는 이모지 한 줄.
+  const style = c.tone?.referenceStyle || 'custom-gpt'
+  const numbered = style === 'gpts'
+  const noGreeting = style === 'pohang-food'
+  const usedEmoji = new Set()
+  let headingNo = 0
+  const heading = (slot, text) => {
+    headingNo += 1
+    return sectionHeading(industry, slot, text, { numbered, index: headingNo, used: usedEmoji })
+  }
   // 같은 사진 자리를 두 번 쓰지 않는다.
   const usedPhotos = new Set()
   const photoSlots = (count = 1) => {
@@ -789,10 +857,8 @@ export function buildQuickDraft(campaign) {
     }
   }
 
-  // 공정위 문구 — 맨 위
-  const provide = String(cond.provide || '')
-    .split(/[+·★]|,(?!\d{3}(?!\d))/)[0]
-    .trim()
+  // 공정위 문구 — 맨 위. 제공 내역 원문을 그대로 붙이지 않고 자연스러운 말로 다듬는다.
+  const provide = normalizeProvide(cond.provide)
   if (cond.needFairTrade !== false) {
     push(
       cond.provide
@@ -805,8 +871,10 @@ export function buildQuickDraft(campaign) {
   /* ---------- 도입 ---------- */
   // 인사 다음 줄에 지역+메뉴/업종+방문 상황이 다 들어간 롱테일 문장을 한 줄로 둔다.
   // 제목은 25자를 지키고, 검색어는 이 첫 줄이 넓혔다. (이너피쓰·꼬마식빵식)
-  push(tone?.greeting || '안녕하세요 :)')
-  gap()
+  if (!noGreeting) {
+    push(tone?.greeting || '안녕하세요 :)')
+    gap()
+  }
   push(longTail)
   gap()
   const opener = []
@@ -829,8 +897,30 @@ export function buildQuickDraft(campaign) {
   /* ---------- ■ ✅ 3줄 요약 + ✔ 매장 정보 (도입 직후) ---------- */
   push(
     ...summaryBlock({
-      bullets: summaryBullets({ spot, region, keyword: mainKeyword, nameShort, kind, analysis, menuNames, biz, facts, industry }),
-      info: checkInfoLines({ address, hours: biz.hours || place?.hoursText, parking: biz.parking || place?.parking, parkingSaid: parkingLine }),
+      bullets: summaryBullets({
+        spot,
+        region,
+        keyword: mainKeyword,
+        nameShort,
+        kind,
+        analysis,
+        menuNames,
+        biz,
+        facts,
+        industry,
+        companion,
+        price: provide,
+      }),
+      info: checkInfoLines({
+        address,
+        hours: biz.hours || place?.hoursText,
+        parking: biz.parking || place?.parking,
+        parkingSaid: parkingLine,
+        industry,
+        phone: biz.phone || place?.phone,
+        reservation: cond.reservation,
+        price: !menuNames.length ? provide : '',
+      }),
     })
   )
   gap()
@@ -842,8 +932,7 @@ export function buildQuickDraft(campaign) {
 
   /* ---------- ■ 📍 위치 ---------- */
   push(
-    sectionHeading(
-      industry,
+    heading(
       'place',
       `${keywordHasRegion ? '' : `${region} `}${mainKeyword} ${nameShort} 위치`.replace(/\s+/g, ' ').trim()
     )
@@ -857,8 +946,11 @@ export function buildQuickDraft(campaign) {
     addressLines(address).forEach((line) => push(line))
     gap()
   }
-  push(...infoRows(campaign))
-  gap()
+  // 매장 정보(✔)는 위 3줄 요약 블록에서 한 번만 보여 준다. 여기서 또 나열하지 않는다.
+  if (String(place?.link || c.placeLink || '').trim()) {
+    push(`👉 가게 플레이스: ${String(place?.link || c.placeLink).trim()}`)
+    gap()
+  }
 
   if (building) {
     push(`[사진] ${building} 건물 외관`)
@@ -891,7 +983,7 @@ export function buildQuickDraft(campaign) {
     : String(biz.menus || '').trim()
     ? `${nameShort} ${kind.second}`
     : `${nameShort} 이용 안내`
-  push(sectionHeading(industry, 'menu', scaleTitle))
+  push(heading('menu', scaleTitle))
   gap()
 
   const scaleParas = []
@@ -918,7 +1010,7 @@ export function buildQuickDraft(campaign) {
   }
   if (isActivity) {
     // 확인된 이용 정보(영업시간·휴무·주차·가격)를 이 자리에서 한 번 정리한다.
-    infoParagraphs({ campaign, place, name, kind, mainKeyword, only: 'info' }).forEach((para) => {
+    infoParagraphs({ campaign, place, name, kind, mainKeyword, only: 'info', industry }).forEach((para) => {
       scaleParas.push(para.replace(/\n/g, ' ').trim())
     })
   } else if (String(biz.menus || '').trim() && !menuNames.length) {
@@ -928,7 +1020,7 @@ export function buildQuickDraft(campaign) {
     scaleParas.push('처음이라면 대표 메뉴부터 주문해 보시면 실패가 적어요.')
   } else {
     introBits(intro).forEach((b) => scaleParas.push(b))
-    infoParagraphs({ campaign, place, name, kind, mainKeyword, only: 'info' }).forEach((para) => {
+    infoParagraphs({ campaign, place, name, kind, mainKeyword, only: 'info', industry }).forEach((para) => {
       scaleParas.push(para.replace(/\n/g, ' ').trim())
     })
     if (!scaleParas.length) scaleParas.push(`메뉴와 가격은 방문 전에 매장 안내로 한 번 더 확인하시면 좋아요.`)
@@ -1010,7 +1102,7 @@ export function buildQuickDraft(campaign) {
       }
       return `첫 번째 ${kind.unit} 이야기`
     })()
-    push(sectionHeading(industry, ep.id === 'space' ? 'mood' : 'menu', titleText))
+    push(heading(ep.id === 'space' ? 'mood' : 'menu', titleText))
     gap()
 
     const body = [index === 0 ? kind.epOpen.first : kind.epOpen.next]
@@ -1041,7 +1133,7 @@ export function buildQuickDraft(campaign) {
   if (!episodes.length) {
     const rest = [...analysis.buckets.crowd, ...others].map((s) => toVoice(s.text.replace(CONNECT, '')))
     if (rest.length) {
-      push(sectionHeading(industry, 'menu', kind.opening))
+      push(heading('menu', kind.opening))
       gap()
       paragraphs(rest).forEach((p) => {
         push(p)
@@ -1051,7 +1143,7 @@ export function buildQuickDraft(campaign) {
   }
 
   /* ---------- ■ 🙌 추천 ---------- */
-  push(sectionHeading(industry, 'recommend', `${mainKeyword}${josa(mainKeyword, '으로', '로')} 추천하는 이유`))
+  push(heading('recommend', `${mainKeyword}${josa(mainKeyword, '으로', '로')} 추천하는 이유`))
   gap()
   const recParas = []
   if (analysis.hasCrowd) {
@@ -1084,14 +1176,14 @@ export function buildQuickDraft(campaign) {
   /* ---------- ■ ✅ 좋은 점 1·2·3 / 아쉬운 점 1 (마무리 앞) ---------- */
   push(
     ...prosConsBlock({
-      pros: prosOf({ analysis, kind, industry, facts, menuNames, biz }),
+      pros: prosOf({ analysis, kind, industry, facts, menuNames, biz, companion, weather: analysis.weather }),
       cons: consOf({ analysis, biz, parkingLine }),
     })
   )
   gap()
 
   /* ---------- ■ 💬 총평 ---------- */
-  push(sectionHeading(industry, 'review', `${nameShort} 총평`))
+  push(heading('review', `${nameShort} 총평`))
   gap()
   const closingParas = []
   closingParas.push(
@@ -1121,25 +1213,37 @@ export function buildQuickDraft(campaign) {
   const needChars = () => target - charsNoSpace(lines.join('\n'))
   if (needChars() > 0) {
     const already = new Set(lines.map((l) => l.trim()))
+    const bodyText = lines.join(' ')
+    // 이미 ✔ 블록·본문에서 다룬 이야기(주차·예약·영업시간)를 또 쓰지 않는다.
     const guideParas = []
-    const guideLines = [...GUIDE_COMMON]
-    for (let i = 0; i < guideLines.length; i += 3) {
-      const para = paragraphs(guideLines.slice(i, i + 3))[0]
+    const topics = [
+      [/주차/, /주차/],
+      [/예약/, /예약/],
+      [/영업\s*시간|휴무/, /영업\s*시간|휴무/],
+    ]
+    const guideLines = GUIDE_COMMON.filter((line) => {
+      const topic = topics.find(([re]) => re.test(line))
+      return !(topic && topic[1].test(bodyText))
+    })
+    for (let i = 0; i < guideLines.length; i += 2) {
+      const para = paragraphs(guideLines.slice(i, i + 2))[0]
       if (para) guideParas.push(para)
     }
-    const candidates = [...infoParagraphs({ campaign, place, name, kind, mainKeyword }), ...guideParas].filter(
+    const candidates = [...infoParagraphs({ campaign, place, name, kind, mainKeyword, industry }), ...guideParas].filter(
       (para) => para && !already.has(para.trim())
     )
     let headed = false
+    let added = 0
     for (const para of candidates) {
-      if (needChars() <= 0) break
+      if (needChars() <= 0 || added >= 4) break
       if (!headed) {
-        push(sectionHeading(industry, 'check', '방문 전에 알면 좋은 점'))
+        push(heading('check', '방문 전에 알면 좋은 점'))
         gap()
         headed = true
       }
       push(para)
       gap()
+      added += 1
     }
   }
 
@@ -1236,7 +1340,7 @@ export function charsNoSpace(text) {
 }
 
 // 확인된 정보로만 분량을 채운다. 지어낸 이야기는 넣지 않는다.
-function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' }) {
+function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '', industry = '' }) {
   const biz = campaign.business || {}
   const out = []
   const first = []
@@ -1245,7 +1349,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
   if (first.length) out.push(paragraphs(first)[0])
   if (only === 'info') {
     if (biz.parking) out.push(`주차는 ${biz.parking}${josa(biz.parking, '이라고', '라고')} 안내되어 있어요.`)
-    if (biz.menus) out.push(`가격은 ${biz.menus}${josa(biz.menus, '으로', '로')} 안내되어 있어요.`)
+    if (biz.menus) out.push(`${priceLabel(kind, industry)} ${biz.menus}${josa(biz.menus, '으로', '로')} 안내되어 있어요.`)
     return out.filter(Boolean)
   }
 
@@ -1259,7 +1363,7 @@ function infoParagraphs({ campaign, place, name, kind, mainKeyword, only = '' })
     out.push(
       paragraphs([
         items.length
-          ? `메뉴는 ${items.slice(0, 3).join(', ')} 등이 있어요. 자세한 금액은 현장에서 한 번 더 확인해 주세요.`
+          ? `${priceLabel(kind, industry)} ${items.slice(0, 3).join(', ')} 등이 있어요. 자세한 금액은 현장에서 한 번 더 확인해 주세요.`
           : '가격은 방문 전에 매장 안내로 한 번 더 확인해 주세요.',
       ])[0]
     )
@@ -1300,7 +1404,20 @@ export function hashtagsOf({ campaign, region, kind, mainKeyword, autoKeywords, 
     indoor: kind.indoor,
   })
   const keywords = autoKeywords.map((k) => `#${k.replace(/\s+/g, '')}`)
-  return hashtagText([...mandatory, ...layers, ...keywords], 15)
+  const all = Array.from(new Set([...mandatory, ...layers, ...keywords]))
+  // '#데이트'와 '#포항데이트'처럼 짧은 태그가 긴 태그에 들어 있으면 긴 것만 남긴다.
+  const isDup = (tag) => {
+    const body = tag.replace('#', '')
+    return all.some((other) => other !== tag && other.length > tag.length && other.replace('#', '').endsWith(body))
+  }
+  const pruned = all.filter((tag) => !isDup(tag))
+  // 그래도 8개가 안 되면 겹쳤던 태그를 뒤에서부터 채운다. (태그는 8~12개)
+  if (pruned.length < 8) {
+    all.filter(isDup).forEach((tag) => {
+      if (pruned.length < 8 && !pruned.includes(tag)) pruned.push(tag)
+    })
+  }
+  return hashtagText(pruned, 12)
 }
 
 function buildReceipt({ companion, analysis, nameShort, kind }) {

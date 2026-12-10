@@ -35,9 +35,30 @@ export const SLOT_EMOJI = {
 
 export const defaultSlotEmoji = () => SLOT_EMOJI.shop
 
+// 같은 이모지가 소제목마다 2~3번 연달아 나오지 않도록 자리마다 후보를 둔다.
+export const SLOT_EMOJI_POOL = {
+  food: { place: ['📍'], menu: ['🍽️', '🍜', '🥢', '🍲'], mood: ['📸', '✨', '🏠'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  cafe: { place: ['📍'], menu: ['☕', '🥐', '🍰'], mood: ['📸', '✨', '🪑'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  activity: { place: ['📍'], menu: ['🎯', '🔫', '🎮', '🏹'], mood: ['🏠', '📸', '🥇'], recommend: ['🙌', '👍', '😆'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  party: { place: ['📍'], menu: ['🏠', '🎈', '🛋️'], mood: ['📸', '✨', '🕯️'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  beauty: { place: ['📍'], menu: ['💅', '💇', '✨'], mood: ['📸', '🪞', '🌿'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  product: { place: ['📍'], menu: ['📦', '🧴', '🎁'], mood: ['📸', '✨', '🛠️'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  edu: { place: ['📍'], menu: ['📚', '✏️'], mood: ['🏫', '🧑‍🏫', '📸'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+  shop: { place: ['📍'], menu: ['🏪', '🛍️', '📦'], mood: ['📸', '✨'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
+}
+
 export function slotEmoji(industry, slot) {
   const set = SLOT_EMOJI[industry] || SLOT_EMOJI.shop
   return set[slot] || set.check
+}
+
+/** 자리 후보 중 아직 안 쓴 이모지. used(Set)를 넘기면 표시해 둔다. */
+export function pickSlotEmoji(industry, slot, used) {
+  const pool = (SLOT_EMOJI_POOL[industry] || SLOT_EMOJI_POOL.shop)[slot] || [slotEmoji(industry, slot)]
+  const free = pool.find((e) => !used || !used.has(e))
+  const picked = free || pool[pool.length - 1]
+  if (used) used.add(picked)
+  return picked
 }
 
 /** 소제목 한 줄. 기본은 번호 없이 '■ 📍 위치'. */
@@ -50,7 +71,9 @@ export function headingLine(text, { emoji = '', index = 0, numbered = false } = 
 
 /** 업종·자리 이름으로 바로 만드는 짧은 형태 (industry, 'place', '위치') */
 export function sectionHeading(industry, slot, text, opts = {}) {
-  return headingLine(text, { emoji: slotEmoji(industry, slot), ...opts })
+  // 번호 소제목(GPTs 원본)이 아니면 같은 이모지 반복을 피한다.
+  const emoji = opts.numbered ? '' : pickSlotEmoji(industry, slot, opts.used)
+  return headingLine(text, { emoji, ...opts })
 }
 
 /** 프롬프트에 넣을 기본 소제목 규칙 한 줄 */

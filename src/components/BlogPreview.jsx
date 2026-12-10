@@ -98,7 +98,7 @@ export default function BlogPreview({ campaign, mode = 'pc' }) {
       </div>
       <div className="mt-3.5 h-px bg-[#e5e8eb]" />
 
-      <div className={`mt-4 text-[#333d4b] ${compact ? 'text-[12.5px] leading-[1.85]' : 'text-[14px] leading-[1.9]'}`}>
+      <div className={`mt-4 text-center text-[#333d4b] ${compact ? 'text-[12.5px] leading-[1.85]' : 'text-[14px] leading-[1.9]'}`}>
         {blocks.length === 0 && (
           <p className="rounded-lg bg-[#f9fafb] py-10 text-center text-[12px] text-[#b0b8c1]">
             본문을 입력하면 블로그처럼 보여 드려요.
@@ -109,7 +109,7 @@ export default function BlogPreview({ campaign, mode = 'pc' }) {
             return (
               <h2
                 key={i}
-                className={`mb-2 mt-6 font-bold leading-snug text-[#191f28] ${
+                className={`mb-2 mt-6 border-t border-[#e5e8eb] pt-5 font-bold leading-snug text-[#191f28] ${
                   compact ? 'text-[15px]' : 'text-[18px]'
                 }`}
               >

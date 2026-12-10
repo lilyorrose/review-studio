@@ -199,10 +199,10 @@ check('생성: 7단 흐름(기본 정보·위치·내부·메뉴·경험·추천
 check('생성: 올린 사진 수만큼 [사진] 자리가 순서대로 나온다', () => {
   const q = buildPhotoDraft(richCampaign())
   const slots = photoSlots(q.body)
-  // 조건 사진 장수(15장)를 채우려고 모자란 자리는 뒤에 더 붙는다
-  assert.equal(slots.length, Math.max(PHOTOS.length, 15), `사진 자리 ${slots.length}개`)
+  // 실제로 올린 사진 수만큼만 자리를 잡는다 (모자란 장수는 확인 필요에 적는다)
+  assert.equal(slots.length, PHOTOS.length, `사진 자리 ${slots.length}개`)
   const nums = slots.map((s) => Number((s.desc.match(/^(\d+)\./) || [])[1]))
-  assert.deepEqual(nums, Array.from({ length: slots.length }, (_, i) => i + 1))
+  assert.deepEqual(nums, PHOTOS.map((_, i) => i + 1))
   assert.match(slots[0].desc, /건물 외관과 간판/)
   assert.match(slots[11].desc, /주차장/)
 })
@@ -324,11 +324,12 @@ check('생성: 부가 산출물이 extras 로 옮겨진다', () => {
   assert.ok(extras.checkList)
 })
 
-check('생성: 사진 배치 팁이 올린 순서와 자리를 알려 준다', () => {
+check('생성: 사진 배치 팁이 올린 순서와 자리·부족한 장수를 알려 준다', () => {
   const q = buildPhotoDraft(richCampaign())
   assert.match(q.tips, /1번 → 위치와 외관/)
   assert.match(q.tips, /3번 → 내부 분위기/)
   assert.match(q.tips, /6번 → 메뉴와 서비스/)
+  assert.match(q.tips, /사진이 3장 부족해요\(12\/15\)/)
 })
 
 /* 4. 프롬프트 */

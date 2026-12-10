@@ -300,6 +300,7 @@ export function buildPhotoDraft(campaign) {
   const scenes = readMemo(memo)
   const companion = companionOf(memo)
   const target = Math.max(PHOTO_TARGET_CHARS, Number(cond.minChars) || 0)
+  const photoMin = Number(cond.photoMin) || 0
   const sponsored = cond.needFairTrade !== false
   const keywordHasRegion = Boolean(region) && mainKeyword.includes(region)
   const menuText = pick(biz.menus || place?.menuText, '')
@@ -664,18 +665,9 @@ export function buildPhotoDraft(campaign) {
     }
   }
 
-  /* ---------- 지도·배너·남은 사진 자리 ---------- */
+  /* ---------- 지도·배너 ---------- */
   if (cond.needMap) {
     push(`[지도] 네이버 지도 ${name} 첨부`)
-    gap()
-  }
-  const slotCount = lines.filter((l) => /^\[사진/.test(l)).length
-  const photoMin = Number(cond.photoMin) || 0
-  if (photoMin > slotCount) {
-    const remain = photoMin - slotCount
-    for (let i = 0; i < remain; i += 1) {
-      push(`[사진] ${photos.length + i + 1}. ${kind.photos[(photos.length + i) % kind.photos.length]}`)
-    }
     gap()
   }
   if (cond.needBanner) {
@@ -724,6 +716,9 @@ export function buildPhotoDraft(campaign) {
       .map((p) => `${p.index + 1}번 → ${p.section}`)
       .join(' · '),
     placed[0] ? `첫 사진은 ${placed[0].section} 자리에 있어요. 썸네일로 쓰기 좋아요.` : '',
+    photoMin && photos.length < photoMin
+      ? `사진이 ${photoMin - photos.length}장 부족해요(${photos.length}/${photoMin}) — 외관·간판, 내부 전경, 메뉴판, 대표 메뉴 근접 컷으로 채우면 좋아요.`
+      : '',
     cond.needVideo ? '동영상은 도입 직후에 한 곳 넣어 주세요.' : '동영상 조건은 안내에 없어요.',
     cond.needMap ? '네이버 지도는 글 아래 [지도] 자리에 넣어 주세요.' : '',
     '사람 얼굴이 나온 사진은 모자이크해 주세요.',

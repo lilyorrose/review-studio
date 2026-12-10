@@ -337,7 +337,7 @@ export function buildPhotoDraft(campaign) {
   const gap = () => {
     if (lines.length && lines[lines.length - 1] !== '') lines.push('')
   }
-  const para = (sentences, opts = { max: 5 }) => {
+  const para = (sentences, opts = { max: 4 }) => {
     paragraphs(sentences, opts).forEach((block) => {
       push(block)
       gap()
@@ -435,7 +435,7 @@ export function buildPhotoDraft(campaign) {
     exteriorShotLine(groups.exterior),
     parkingMention({ parking, scenes }),
   ].filter(Boolean)
-  if (exteriorAfter.length) para(exteriorAfter, { max: 5 })
+  if (exteriorAfter.length) para(exteriorAfter, { max: 4 })
 
   /* ⑤ 내부 분위기 */
   push(sectionHeading(industry, 'mood', `${nameShort} 내부 분위기`))
@@ -444,7 +444,7 @@ export function buildPhotoDraft(campaign) {
   if (scenes.space.length) {
     para(
       ['들어가서 본 분위기부터 적어 볼게요.', ...scenes.space, ...photoLegend(groups.interior, '담았어요')],
-      { max: 5 }
+      { max: 4 }
     )
   } else {
     para(
@@ -474,7 +474,7 @@ export function buildPhotoDraft(campaign) {
         `${menuText}.`,
         '자세한 금액과 구성은 방문 전에 한 번 더 확인하시면 좋아요.',
       ],
-      { max: 5 }
+      { max: 4 }
     )
   }
   if (scenes.taste.length) {
@@ -501,7 +501,7 @@ export function buildPhotoDraft(campaign) {
   if (story.length) {
     para(
       ['직접 겪은 일은 이렇게 적어 둘게요.', ...story, ...photoLegend(groups.experience, '남겼어요')],
-      { max: 6 }
+      { max: 4 }
     )
   } else if (!scenes.taste.length && !scenes.space.length) {
     para(
@@ -527,7 +527,7 @@ export function buildPhotoDraft(campaign) {
     gap()
     para(
       faq.flatMap(([q, a]) => [q, a]),
-      { max: 6 }
+      { max: 4 }
     )
   }
   push(sectionHeading(industry, 'recommend', `${mainKeyword}${josa(mainKeyword, '으로', '로')} 추천하는 이유`))
@@ -557,7 +557,7 @@ export function buildPhotoDraft(campaign) {
   if (scenes.revisit.length) closing.push(...scenes.revisit)
   else if (scenes.positive) closing.push('다음에도 생각나면 한 번 더 들러야겠어요.')
   closing.push(`${mainKeyword} 찾으신다면 ${nameShort}도 한번 살펴보셔도 좋을 것 같아요.`)
-  para(closing, { max: 5 })
+  para(closing, { max: 4 })
 
   /* ---------- 분량 채우기 — 확인된 정보·안내 문장만 ---------- */
   const needChars = () => target - countChars(lines.join('\n')).noSpace
@@ -565,7 +565,7 @@ export function buildPhotoDraft(campaign) {
     const guideParas = []
     const guideLines = [...GUIDE_COMMON, ...PHOTO_GUIDE]
     for (let i = 0; i < guideLines.length; i += 3) {
-      const block = paragraphs(guideLines.slice(i, i + 3), { max: 5 })[0]
+      const block = paragraphs(guideLines.slice(i, i + 3), { max: 4 })[0]
       if (block) guideParas.push(block)
     }
     const captions = photos.map((p) => captionOf(p)).filter(Boolean)
@@ -636,6 +636,10 @@ export function buildPhotoDraft(campaign) {
             { max: 3 }
           )[0]
         : '',
+      paragraphs(
+        ['메뉴는 사진에 담긴 순서대로 적어 두었어요.', '궁금한 메뉴가 있으면 사진을 먼저 봐 주세요.'],
+        { max: 3 }
+      )[0],
       ...guideParas,
       paragraphs(
         [

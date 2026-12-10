@@ -20,7 +20,7 @@ export function useGeneration() {
   const apply = useCallback(
     (text, { goComplete = true } = {}) => {
       // 작성 과정 설명·사진 교체 안내처럼 글에 남으면 안 되는 줄은 지우고, 줄 끝 공백을 정리한다.
-      const META = /(교체해|배치해|골라|확인해)\s*주세요\.?$|적지 않았어요|적지 않을게요|본문에는 적지|확인하지 못해|영업시간으로 적지/
+      const META = /주세요\.?$|가려\s*주세요|적지 않았어요|적지 않을게요|본문에는 적지|확인하지 못해|영업시간으로 적지/
       text = String(text || '')
         .split('\n')
         .map((l) => l.replace(/[ \t]+$/, ''))

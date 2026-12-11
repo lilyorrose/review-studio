@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { downloadJson, readJsonFile } from '../lib/clipboard.js'
 import { industryLabel } from '../lib/templates.js'
@@ -32,7 +32,20 @@ export default function Archive() {
   } = useApp()
   const fileRef = useRef(null)
   const [confirmId, setConfirmId] = useState(null)
+  const [onlyCurrent, setOnlyCurrent] = useState(false)
   const versions = state.versions || []
+  // 캠페인마다 가장 최근에 저장한 한 벌에만 '최신' 표시를 붙인다.
+  // 목록은 최신순으로 쌓이므로 캠페인별로 처음 만나는 것이 최신이다.
+  const latestByCampaign = useMemo(() => {
+    const map = new Map()
+    versions.forEach((v) => {
+      if (!map.has(v.campaignId)) map.set(v.campaignId, v.id)
+    })
+    return map
+  }, [versions])
+  const shownVersions = onlyCurrent
+    ? versions.filter((v) => v.campaignId === campaign?.id)
+    : versions
 
   const exportAll = () => {
     const { settings, ...rest } = state
@@ -69,6 +82,7 @@ export default function Archive() {
           <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">보관함</h1>
           <p className="hint mt-1">
             글을 저장해 두고 다시 꺼내 쓰거나, JSON으로 백업해 다른 기기로 옮길 수 있어요.
+            같은 캠페인 글이 여러 벌이면 최신 저장본에 '최신' 표시가 붙어요.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -94,15 +108,26 @@ export default function Archive() {
             <div>
               <h2 className="text-[16.5px] font-bold text-[#191f28]">저장된 글</h2>
               <p className="hint mt-0.5">
-                {campaign?.name} · 저장할 때마다 한 벌씩 남아요. 최대 100개.
+                {campaign?.name} · 저장할 때마다 한 벌씩 남아요. 이 기기 최대 100개 · 클라우드
+                동기화는 최신 60개까지.
               </p>
             </div>
-            <Badge tone="gray">{versions.length}개</Badge>
+            <div className="flex flex-none items-center gap-1.5">
+              <button
+                type="button"
+                className={`btn btn-xs ${onlyCurrent ? 'btn-soft' : 'btn-line'}`}
+                onClick={() => setOnlyCurrent((v) => !v)}
+                aria-pressed={onlyCurrent}
+              >
+                {onlyCurrent ? '현재 캠페인만 보기 ✓' : '현재 캠페인만 보기'}
+              </button>
+              <Badge tone="gray">{shownVersions.length}개</Badge>
+            </div>
           </div>
 
-          {versions.length === 0 ? (
+          {shownVersions.length === 0 ? (
             <Empty
-              title="아직 저장한 글이 없어요"
+              title={onlyCurrent ? '이 캠페인에 저장한 글이 없어요' : '아직 저장한 글이 없어요'}
               desc="글 스튜디오 2단계에서 '보관함에 저장'을 누르면 여기에 쌓입니다."
               action={
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => go('studio')}>
@@ -112,12 +137,18 @@ export default function Archive() {
             />
           ) : (
             <ul className="divide-y divide-[#f2f4f6]">
-              {versions.map((v) => (
+              {shownVersions.map((v) => {
+                const isLatest = latestByCampaign.get(v.campaignId) === v.id
+                const isCurrentDraft =
+                  v.campaignId === campaign?.id && (v.body || '') === (campaign?.draft?.body || '')
+                return (
                 <li key={v.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold text-[#191f28]">
-                        {v.title || '제목 없음'}
+                      <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold text-[#191f28]">
+                        <span className="truncate">{v.title || '제목 없음'}</span>
+                        {isLatest && <Badge tone="brand">최신</Badge>}
+                        {isCurrentDraft && <Badge tone="ok">현재 글과 동일</Badge>}
                       </p>
                       <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                         {v.campaignName} · {fmt(v.savedAt)} ·{' '}
@@ -146,7 +177,8 @@ export default function Archive() {
                     </div>
                   </div>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
         </section>

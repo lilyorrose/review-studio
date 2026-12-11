@@ -146,7 +146,7 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
               <div>
                 <h2 className="text-[16.5px] font-bold text-[#191f28]">캠페인 진행 현황</h2>
-                <p className="hint mt-0.5">단계를 누르면 그 캠페인의 글 스튜디오로 이동해요.</p>
+                <p className="hint mt-0.5">총 {total}개 · 단계를 누르면 그 캠페인의 글 스튜디오로 이동해요.</p>
               </div>
               <button type="button" className="btn btn-line btn-sm" onClick={() => go('studio')}>
                 글 스튜디오

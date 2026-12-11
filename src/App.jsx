@@ -761,7 +761,8 @@ function Sidebar({ page, go, open, onClose }) {
               <SyncBadge />
             </div>
             <p className="hint mt-1">
-              폰·PC·원격 브라우저가 자동으로 맞춰져요. API 키는 이 기기에만 남습니다.
+              폰·PC·원격 브라우저가 온라인일 때 자동으로 맞춰져요. 오프라인이면 이 기기에만
+              저장돼요. API 키는 이 기기에만 남습니다.
             </p>
           </div>
 
@@ -811,7 +812,7 @@ function TopBar({ onMenu }) {
           <div className="flex items-center gap-2">
             <select
               aria-label="작업 중인 캠페인"
-              className="w-full max-w-[168px] cursor-pointer truncate bg-transparent text-[16.5px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              className="w-full max-w-[calc(100vw-176px)] cursor-pointer truncate bg-transparent text-[16.5px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
               value={campaign?.id || ''}
               onChange={(e) => setActive(e.target.value)}
             >
@@ -830,7 +831,7 @@ function TopBar({ onMenu }) {
           <p className="hint mt-0.5 hidden truncate sm:block">{subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-none items-center gap-1.5">
           <button
             type="button"
             className="btn btn-soft btn-sm !px-2 sm:hidden"

@@ -1,8 +1,11 @@
-// 글 길이 3단 — 프롬프트 목표 글자 수와 내장 생성기 분량에 함께 쓴다.
+// 글 길이 3단 — 글을 뽑을 때의 기본 작성 목표. 검수 통과 기준이 아니다.
+// 통과 기준은 캠페인별 체험단 최소 글자 수(conditions.minChars)이고,
+// 검수 눈금은 checks.js의 CHAR_TIERS(1,000 최소 / 1,300 안정권 / 1,800 지선 기준)다.
+// 1,500은 눈금에 없는 '기본 작성 목표' 값이라 화면에 '목표'라고만 적으면 기준이 충돌한다.
 export const LENGTH_PRESETS = [
-  { id: 'short', chars: 1000, label: '1000자 이내', desc: '핵심만 짧게' },
-  { id: 'normal', chars: 1500, label: '1500자 (기본)', desc: '기본 분량' },
-  { id: 'long', chars: 2000, label: '2000자 이상', desc: '자세하게' },
+  { id: 'short', chars: 1000, label: '1000자 (짧게)', desc: '핵심만 짧게' },
+  { id: 'normal', chars: 1500, label: '1500자 (기본 작성 목표)', desc: '기본 분량' },
+  { id: 'long', chars: 2000, label: '2000자 (자세하게)', desc: '자세하게' },
 ]
 
 export const lengthPreset = (id) =>

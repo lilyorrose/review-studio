@@ -199,7 +199,7 @@ export default function PhotoStep1() {
       step: 2,
     }))
     showToast(
-      `사진 ${campaign.photos.length}장으로 글·영수증·클립·캡션까지 만들었어요. 아래 완성본에서 고치세요.`
+      `사진 ${campaign.photos.length}장으로 글·영수증·클립·캡션까지 만들었어요. 아래 검수 화면에서 고치세요.`
     )
     window.scrollTo({ top: 0 })
   }

@@ -26,7 +26,8 @@ export default function Settings() {
       <div className="px-1">
         <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">설정</h1>
         <p className="hint mt-1">
-          API 키와 백업, 앞으로 열릴 기능을 여기서 관리해요. 글·캠페인은 어느 기기에서든 자동으로 맞춰집니다.
+          API 키와 백업, 앞으로 열릴 기능을 여기서 관리해요. 글·캠페인은 인터넷이 연결될 때
+          클라우드로 맞춰져요.
         </p>
       </div>
 
@@ -149,8 +150,11 @@ export default function Settings() {
               </Badge>
             </div>
             <p className="hint mt-1">
-              폰·집 PC·원격 브라우저에서 같은 캠페인과 글이 보입니다. 고칠 때마다 자동으로
-              맞춰지고, 새 기기로 열어도 서버에 있던 작업을 먼저 불러옵니다.
+              폰·집 PC·원격 브라우저에서 같은 캠페인과 글이 보입니다. 고칠 때마다 서버에 닿으면
+              자동으로 맞춰지고, 새 기기로 열어도 서버에 있던 작업을 먼저 불러옵니다.
+              오프라인이거나 서버에 닿지 않으면 이 기기에만 저장돼요. 다른 기기에서 고친 내용은
+              이 기기를 다시 열거나 '지금 동기화'를 누를 때 반영되고, 같은 글을 두 기기에서
+              동시에 고치면 더 늦게 저장된 쪽이 남습니다.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <button type="button" className="btn btn-line btn-sm" onClick={syncNow}>
@@ -181,8 +185,8 @@ export default function Settings() {
           <section className="card p-4">
             <h2 className="text-[16.5px] font-bold text-[#191f28]">데이터</h2>
             <p className="hint mt-1">
-              글과 조건은 클라우드와 이 브라우저에 함께 저장돼요. 기기를 바꿔도 그대로 이어집니다.
-              JSON 백업은 보관함에서 받을 수 있어요.
+              글과 조건은 클라우드와 이 브라우저에 함께 저장돼요. 기기를 바꿔도 서버에 있던
+              작업을 이어서 볼 수 있어요. JSON 백업은 보관함에서 받을 수 있어요.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <button type="button" className="btn btn-line btn-sm" onClick={() => go('archive')}>
@@ -202,7 +206,8 @@ export default function Settings() {
               <Badge tone="warn">준비 중</Badge>
             </div>
             <p className="hint mt-1">
-              대행을 맡긴 사장님께 <b className="font-semibold">진행상황 · 검수(PIN) · 키워드 선택</b>{' '}
+              대행을 맡긴 사장님께{' '}
+              <b className="font-semibold">진행 상황 · 검수(PIN) · 키워드 선택</b>{' '}
               링크만 보내고, 검수는 링크에서 바로 받는 기능을 준비하고 있어요.
             </p>
             <div className="mt-3 rounded-xl border border-dashed border-[#d1d6db] bg-[#fbfcfd] px-3 py-3">
@@ -217,8 +222,8 @@ export default function Settings() {
               </div>
             </div>
             <p className="hint mt-2">
-              지금은 나 혼자 쓰는 개인 작업실이에요. 작업은 내 계정 클라우드에 자동으로 맞춰지고,
-              링크로 보내는 고객 공유는 다음 단계에서 열립니다.
+              지금은 나 혼자 쓰는 개인 작업실이에요. 작업은 내 작업공간 클라우드에 자동으로
+              맞춰지고, 링크로 보내는 고객 공유는 다음 단계에서 열립니다.
             </p>
           </section>
         </div>
@@ -228,7 +233,7 @@ export default function Settings() {
             <h2 className="text-[16px] font-bold text-[#191f28]">앱 정보</h2>
             <ul className="mt-2.5 space-y-2">
               {[
-                ['버전', '1.0.0'],
+                ['버전', '1.0.1'],
                 ['저장 위치', '클라우드 + 이 브라우저'],
                 ['만든 목적', '체험단 글 작성·검수'],
                 ['배포', 'GitHub Pages'],

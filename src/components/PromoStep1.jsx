@@ -445,7 +445,7 @@ export default function PromoStep1() {
                     )}
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <button type="button" className="btn btn-soft btn-sm" onClick={() => patch({ step: 2 })}>
-                        완성본에서 고치기
+                        검수 화면에서 고치기
                         <Icon name="chevron" className="h-4 w-4" />
                       </button>
                       <button
@@ -676,7 +676,7 @@ export default function PromoStep1() {
               <Icon name="external" className="h-3.5 w-3.5" />
             </button>
             <button type="button" className="btn btn-line btn-sm" onClick={() => patch({ step: 2 })}>
-              완성본으로
+              검수 화면으로
               <Icon name="chevron" className="h-4 w-4" />
             </button>
           </div>
@@ -736,12 +736,12 @@ export default function PromoStep1() {
         </section>
 
         <section className="card p-4">
-          <p className="text-[15px] font-bold text-[#191f28]">다음은 완성본</p>
+          <p className="text-[15px] font-bold text-[#191f28]">다음은 검수</p>
           <p className="hint mt-1">
             검수와 3단 썸네일(상호·키워드 자동 채움)까지 2단계 한 화면에서 끝나요.
           </p>
           <button type="button" className="btn btn-primary mt-3 w-full" onClick={() => patch({ step: 2 })}>
-            완성본으로
+            검수 화면으로
             <Icon name="chevron" className="h-4 w-4" />
           </button>
         </section>

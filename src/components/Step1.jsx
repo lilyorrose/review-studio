@@ -358,7 +358,10 @@ export default function Step1() {
               <input
                 className="input"
                 value={(cond.hashtags || []).join(' ')}
-                placeholder="#포항맛집 #포항데이트"
+                placeholder={
+                  (cond.keywords || []).slice(0, 2).map((k) => `#${String(k).replace(/\s+/g, '')}`).join(' ') ||
+                  '#지역 #업종'
+                }
                 onChange={(e) =>
                   setCond(
                     'hashtags',
@@ -595,7 +598,7 @@ export default function Step1() {
           <div className="mt-3">
             <p className="mb-1.5 text-[13.5px] font-semibold text-[#6b7684]">업종 프리셋</p>
             <Seg options={industryOptions} value={campaign.industry} onChange={(v) => patch({ industry: v })} />
-            <p className="hint mt-1.5">업종마다 사진 15컷 구성표가 달라져요. 프롬프트에 함께 들어갑니다.</p>
+            <p className="hint mt-1.5">업종마다 사진 컷 구성표가 달라져요. 프롬프트에 함께 들어갑니다.</p>
           </div>
 
           <textarea
@@ -673,7 +676,7 @@ export default function Step1() {
                     )}
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <button type="button" className="btn btn-soft btn-sm" onClick={() => patch({ step: 2 })}>
-                        완성본에서 고치기
+                        검수 화면에서 고치기
                         <Icon name="chevron" className="h-4 w-4" />
                       </button>
                       <button type="button" className="btn btn-line btn-sm" onClick={() => copy(campaign.draft.title, '제목을 복사했어요.')}>
@@ -818,7 +821,7 @@ export default function Step1() {
               <Icon name="external" className="h-3.5 w-3.5" />
             </button>
             <button type="button" className="btn btn-line btn-sm" onClick={() => patch({ step: 2 })}>
-              완성본으로
+              검수 화면으로
               <Icon name="chevron" className="h-4 w-4" />
             </button>
           </div>
@@ -896,12 +899,12 @@ export default function Step1() {
         <ConditionSummary campaign={campaign} />
 
         <section className="card p-4">
-          <p className="text-[15px] font-bold text-[#191f28]">다음은 완성본</p>
+          <p className="text-[15px] font-bold text-[#191f28]">다음은 검수</p>
           <p className="hint mt-1">
             초안을 붙여넣으면 자동 검수와 3단 썸네일(자동 채움)까지 2단계 한 화면에서 끝나요.
           </p>
           <button type="button" className="btn btn-primary mt-3 w-full" onClick={() => patch({ step: 2 })}>
-            완성본으로
+            검수 화면으로
             <Icon name="chevron" className="h-4 w-4" />
           </button>
           <button type="button" className="btn btn-line btn-sm mt-2 w-full" onClick={() => setCheckOpen(true)}>

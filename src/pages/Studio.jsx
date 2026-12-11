@@ -24,8 +24,8 @@ const STEPS = {
     },
     {
       n: 2,
-      label: '완성본 · 자동 검증 · 썸네일',
-      short: '2. 완성본',
+      label: '원고 검수 · 썸네일',
+      short: '2. 검수',
       desc: '원고·검수·썸네일',
     },
   ],
@@ -38,8 +38,8 @@ const STEPS = {
     },
     {
       n: 2,
-      label: '완성본 · 자동 검증 · 썸네일',
-      short: '2. 완성본',
+      label: '원고 검수 · 썸네일',
+      short: '2. 검수',
       desc: '원고·검수·썸네일',
     },
   ],
@@ -52,8 +52,8 @@ const STEPS = {
     },
     {
       n: 2,
-      label: '완성본 · 자동 검증 · 썸네일',
-      short: '2. 완성본',
+      label: '원고 검수 · 썸네일',
+      short: '2. 검수',
       desc: '원고·검수·썸네일',
     },
   ],
@@ -86,7 +86,7 @@ export default function Studio() {
                 ? '상호·지역 키워드와 오늘 있었던 일만 넣으면 홍보 글이 바로 나오고, 검수와 3단 썸네일까지 그대로 끝나요.'
                 : photo
                 ? '사진을 여러 장 올리고 말로 소감만 하면 블로그·영수증·클립·캡션까지 원샷으로 나와요. 올린 순서대로 [사진] 자리를 잡아 드려요.'
-                : '안내문만 붙여넣으면 조건과 매장 정보가 채워지고, 만들기 → 완성본 → 자동 검수·썸네일까지 두 단계로 끝나요.'}
+                : '안내문만 붙여넣으면 조건과 매장 정보가 채워지고, 만들기 → 검수·썸네일까지 두 단계로 끝나요.'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -114,7 +114,7 @@ export default function Studio() {
                 }`}
                 aria-current={active ? 'step' : undefined}
               >
-                <span className="flex items-center gap-1.5">
+                <span className="flex min-w-0 items-center gap-1.5">
                   <span
                     className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[13px] font-bold ${
                       active ? 'bg-[#3182f6] text-white' : 'bg-[#f2f4f6] text-[#6b7684]'
@@ -123,7 +123,7 @@ export default function Studio() {
                     {s.n}
                   </span>
                   <span
-                    className={`truncate text-[13.5px] font-semibold ${active ? 'text-[#1b64da]' : 'text-[#333d4b]'}`}
+                    className={`min-w-0 truncate text-[13.5px] font-semibold ${active ? 'text-[#1b64da]' : 'text-[#333d4b]'}`}
                   >
                     <span className="sm:hidden">{s.short}</span>
                     <span className="hidden sm:inline">{s.label}</span>

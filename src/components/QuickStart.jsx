@@ -213,6 +213,10 @@ export default function QuickStart() {
     Number(campaign.conditions?.minChars) || 0,
     LENGTH_PRESETS.find((l) => l.id === (campaign.length || 'normal'))?.chars || 1500
   )
+  // 통과 기준은 체험단 최소 글자 수(minChars) 하나다. target은 글을 뽑을 때의 작성 목표라
+  // minChars보다 클 수 있는데, 그걸 통과 기준으로 쓰면 1,000자 통과·1,500자 미달이 동시에 나온다.
+  const minChars = Number(campaign.conditions?.minChars) || 0
+  const passTarget = minChars || target
   const info = campaign.campaignInfo
 
   useEffect(() => {
@@ -847,16 +851,20 @@ export default function QuickStart() {
             <div>
               <h2 className="text-[16.5px] font-bold text-[#191f28]">만들어진 초안</h2>
               <p className="hint mt-0.5">
-                공백 제외 {chars.toLocaleString()}자 · 목표 {target.toLocaleString()}자
+                공백 제외 {chars.toLocaleString()}자
+                {minChars ? ` · 체험단 최소 ${minChars.toLocaleString()}자(통과 기준)` : ''}
+                {target > passTarget ? ` · 작성 목표 ${target.toLocaleString()}자` : ''}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className={`chip ${
-                  chars >= target ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fdf9ef] text-[#8f6623]'
+                  chars >= passTarget ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fdf9ef] text-[#8f6623]'
                 }`}
               >
-                {chars >= target ? '분량 충족' : `${(target - chars).toLocaleString()}자 남음`}
+                {chars >= passTarget
+                  ? '최소 글자 수 충족'
+                  : `최소까지 ${(passTarget - chars).toLocaleString()}자 남음`}
               </span>
               <span className={`chip ${titleOk ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'}`}>
                 제목 {draft.title.length}자
@@ -928,7 +936,7 @@ export default function QuickStart() {
                 )}
                 {stats.long > 0 && (
                   <p className="mt-2 rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#8f6623]">
-                    6줄을 넘는 문단이 {stats.long}개 있어요. 완성본에서 둘로 나눠 주세요.
+                    6줄을 넘는 문단이 {stats.long}개 있어요. 검수 화면에서 둘로 나눠 주세요.
                   </p>
                 )}
               </>
@@ -939,7 +947,7 @@ export default function QuickStart() {
             <WriteBar campaign={campaign} />
             <div className="mt-2 flex flex-wrap gap-1.5">
               <button type="button" className="btn btn-soft btn-sm" onClick={() => patch({ step: 2 })}>
-                완성본에서 다듬기
+                검수 화면에서 다듬기
                 <Icon name="chevron" className="h-4 w-4" />
               </button>
               <button type="button" className="btn btn-line btn-sm" onClick={() => patch({ step: 1 })}>

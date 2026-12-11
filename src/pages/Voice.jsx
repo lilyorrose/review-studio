@@ -173,7 +173,7 @@ export default function Voice() {
           </section>
 
           <section className="card p-4">
-            <h2 className="text-[16.5px] font-bold text-[#191f28]">업종별 사진 15컷 템플릿</h2>
+            <h2 className="text-[16.5px] font-bold text-[#191f28]">업종별 사진 {template.length}컷 템플릿</h2>
             <p className="hint mt-1">
               프롬프트에 이 순서가 들어가고, 본문의 [사진] 자리도 이 순서로 잡아 줍니다.
             </p>

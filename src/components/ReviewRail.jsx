@@ -155,7 +155,7 @@ export default function ReviewRail({ campaign, analysis }) {
               className="mt-2.5"
             />
             <p className="hint mt-1.5">
-              목표 {cond.minChars.toLocaleString()}자 ·{' '}
+              체험단 최소 {cond.minChars.toLocaleString()}자(통과 기준) ·{' '}
               {analysis.charPct >= 100
                 ? '채웠어요'
                 : `${(cond.minChars - chars.noSpace).toLocaleString()}자 남았어요`}
@@ -166,7 +166,7 @@ export default function ReviewRail({ campaign, analysis }) {
         )}
 
         <div className="mt-3 space-y-1.5 border-t border-[#f2f4f6] pt-2.5">
-          <p className="text-[13px] font-semibold text-[#6b7684]">3단 눈금</p>
+          <p className="text-[13px] font-semibold text-[#6b7684]">3단 눈금 (참고 — 통과 기준은 위 체험단 최소 글자 수예요)</p>
           {(analysis.tiers || []).map((t) => {
             const reached = chars.noSpace >= t.chars
             return (
@@ -189,10 +189,10 @@ export default function ReviewRail({ campaign, analysis }) {
                 >
                   {t.chars.toLocaleString()}자
                 </span>
-                <span className="text-[13px] text-[#8b95a1]">
+                <span className="min-w-0 flex-1 truncate text-[13px] text-[#8b95a1]">
                   {promo ? PROMO_TIER_LABEL[t.chars] || t.label : t.label}
                 </span>
-                <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-[#8b95a1]">
+                <span className="flex-none whitespace-nowrap text-[13px] tabular-nums text-[#8b95a1]">
                   {reached ? '통과' : `${(t.chars - chars.noSpace).toLocaleString()}자 남음`}
                 </span>
               </div>
@@ -474,7 +474,8 @@ export default function ReviewRail({ campaign, analysis }) {
         </div>
         {cond.photoMin ? (
           <p className={`hint mt-2 ${analysis.counts.photos < cond.photoMin ? 'text-[#b9473f]' : ''}`}>
-            사진 {cond.photoMin}장 조건 · {analysis.counts.photos >= cond.photoMin ? '충족' : `${cond.photoMin - analysis.counts.photos}장 부족`}
+            사진 자리 {cond.photoMin}장 조건 · {analysis.counts.photos >= cond.photoMin ? '충족' : `${cond.photoMin - analysis.counts.photos}장 부족`}
+            <span className="block">실제 사진 파일이 아니라 본문의 [사진] 자리 개수예요. 사진은 직접 찍어 올린 파일로 채워 주세요.</span>
           </p>
         ) : null}
         <div className="mt-2 space-y-1 border-t border-[#f2f4f6] pt-2">
@@ -515,7 +516,7 @@ export default function ReviewRail({ campaign, analysis }) {
           ))}
         </ul>
         <p className="hint mt-2">
-          네이버 2026 올해의 블로그 맛집·카페 상위 글 5인에서 확인한 구조예요. 완성본을 다시 뽑으면 모두 채워집니다.
+          네이버 2026 올해의 블로그 맛집·카페 상위 글 5인에서 확인한 구조예요. 글을 다시 뽑으면 모두 채워집니다.
         </p>
       </RailCard>
     </div>

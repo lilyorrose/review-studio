@@ -203,12 +203,12 @@ export const CHECKLIST = [  { id: 'title_kw', label: '제목에 필수 키워드
   { id: 'longtail', label: '본문 첫 줄에 지역+메뉴·업종 롱테일 문장' },
   { id: 'summary3', label: '도입 직후 3줄 요약 + ✔ 매장 정보(주소·영업시간·라스트오더·주차)' },
   { id: 'subheads', label: '인용구 소주제 4개 이상' },
-  { id: 'body_kw', label: '본문·해시태그에 필수 키워드 모두 포함' },
+  { id: 'body_kw', label: '제목·본문에 필수 키워드 모두 포함' },
   { id: 'pros_cons', label: '마무리에 좋은 점 3 · 아쉬운 점 1' },
   { id: 'menu_price', label: '메뉴 이름·가격을 본문에 함께 표기' },
   { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
   { id: 'chars', label: '최소 글자 수 충족' },
-  { id: 'photos', label: '사진 장수 조건 충족' },
+  { id: 'photos', label: '사진 자리 장수 조건 충족([사진] 자리 개수 기준)' },
   { id: 'photo_outside', label: '외관·간판 사진' },
   { id: 'photo_inside', label: '내부·시설 사진' },
   { id: 'photo_menu', label: '메뉴판·가격 사진' },
@@ -231,7 +231,7 @@ export const PROMO_CHECKLIST = [
   { id: 'subheads', label: '인용구 소주제 4개 이상' },
   { id: 'body_kw', label: '본문에 지역·업종 키워드 포함' },
   { id: 'chars', label: '글자 수 충족' },
-  { id: 'photos', label: '사진 장수 충족' },
+  { id: 'photos', label: '사진 자리 장수 충족([사진] 자리 개수 기준)' },
   { id: 'photo_outside', label: '외관·간판 사진' },
   { id: 'photo_inside', label: '내부·수업·작업 사진' },
   { id: 'photo_menu', label: '메뉴판·시간표·안내 사진' },
@@ -302,11 +302,13 @@ export const countChars = (body) => {
   return { noSpace, withSpace }
 }
 
-// 글자 수 3단 눈금 — 체험단 최소 / 안정권 / 지선 님 기준
+// 글자 수 3단 눈금 — 체험단 최소 / 안정권 / 지선 님 기준 (참고용 눈금)
+// 통과 기준은 이 눈금이 아니라 캠페인별 체험단 최소 글자 수(conditions.minChars)다.
+// 1,500자(LENGTH_PRESETS 'normal')는 글을 뽑을 때의 기본 작성 목표이지 통과 기준이 아니다.
 export const CHAR_TIERS = [
-  { chars: 1000, label: '체험단 최소' },
+  { chars: 1000, label: '체험단 최소 · 통과 기준' },
   { chars: 1300, label: '안정권' },
-  { chars: 1800, label: '지선 님 기준' },
+  { chars: 1800, label: '지선 님 기준(권장)' },
 ]
 
 export const charTier = (noSpace) => {
@@ -647,7 +649,12 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     tag_layers: tagLayers ? tagLayers.ok : null,
     body_kw:
       (conditions?.keywords || []).length > 0 &&
-      (conditions?.keywords || []).every((kw) => keywordInText([title, body, hashtags].join('\n'), kw, regionText)),
+      // 검수 레일에 보이는 키워드 횟수(제목+본문, 정확 일치)와 같은 기준으로 판정한다.
+      // 해시태그는 횟수에 안 세므로 통과 판정에도 안 쓴다. 예전에는 지역명을 뺀 핵심어만
+      // 있어도 통과돼서 '영일대놀거리 0회'인데도 통과로 나올 수 있었다.
+      (conditions?.keywords || []).every((kw) =>
+        countOccurrences([title, body].join('\n'), kw) > 0
+      ),
     fair_trade: hasFairTrade,
     chars: conditions?.minChars ? chars.noSpace >= conditions.minChars : null,
     photos: conditions?.photoMin ? photos.length >= conditions.photoMin : null,
@@ -724,5 +731,8 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     done,
     total: items.length,
     pct: Math.round((done / items.length) * 100),
+    // '완성본'은 이 값이 true일 때만 붙인다. 검수 항목이 하나라도 남거나
+    // [확인 필요]가 남아 있으면 완성본이 아니라 '작성 중인 글'이다.
+    ready: done === items.length && confirmLeft === 0,
   }
 }

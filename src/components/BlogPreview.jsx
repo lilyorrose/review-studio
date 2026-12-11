@@ -109,7 +109,7 @@ export default function BlogPreview({ campaign, mode = 'pc' }) {
             return (
               <h2
                 key={i}
-                className={`mb-2 mt-6 border-t border-[#e5e8eb] pt-5 font-bold leading-snug text-[#191f28] ${
+                className={`mb-2 mt-6 break-words border-t border-[#e5e8eb] pt-5 font-bold leading-snug text-[#191f28] ${
                   compact ? 'text-[15px]' : 'text-[18px]'
                 }`}
               >
@@ -121,7 +121,7 @@ export default function BlogPreview({ campaign, mode = 'pc' }) {
             return (
               <h3
                 key={i}
-                className={`mb-1.5 mt-4 font-bold leading-snug text-[#333d4b] ${
+                className={`mb-1.5 mt-4 break-words font-bold leading-snug text-[#333d4b] ${
                   compact ? 'text-[13px]' : 'text-[15px]'
                 }`}
               >
@@ -155,7 +155,7 @@ export default function BlogPreview({ campaign, mode = 'pc' }) {
             )
           }
           return (
-            <p key={i} className="mb-3.5">
+            <p key={i} className="mb-3.5 break-words">
               {b.lines.map((line, j) => (
                 <React.Fragment key={j}>
                   {j > 0 && <br />}

@@ -65,7 +65,7 @@ export default function DraftView({ body, media = [] }) {
           )
         }
         return (
-          <div key={i} className="min-h-[1.2em] whitespace-pre-wrap">
+          <div key={i} className="min-h-[1.2em] whitespace-pre-wrap break-words">
             {mark(l)}
           </div>
         )

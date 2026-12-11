@@ -34,6 +34,8 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     letter-spacing: -0.01em;
+    /* 긴 토큰이 화면 밖으로 밀려나지 않게 가로 넘침을 자른다. sticky에는 hidden보다 clip이 안전하다. */
+    overflow-x: clip;
   }
 
   * {
@@ -175,6 +177,8 @@
     font-size: 13.5px;
     line-height: 1.6;
     color: #8b95a1;
+    /* 긴 토큰(주소·URL 등)이 좁은 화면에서 오른쪽으로 밀려나지 않게 */
+    overflow-wrap: anywhere;
   }
 
   .chip {
@@ -282,7 +286,10 @@
     line-height: 1.72;
     color: #333d4b;
     white-space: pre-wrap;
+    /* keep-all은 띄어쓰기 없는 긴 낱말(예: 발렌타인호텔)을 줄바꿈하지 못해 화면 밖으로 밀어낸다.
+       overflow-wrap: anywhere를 함께 두면 평소에는 단어 단위로 끊고, 넘칠 때만 낱말 안에서 끊는다. */
     word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .checkbox {

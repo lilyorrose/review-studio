@@ -8,7 +8,7 @@ export function ConditionRow({ label, value, missing }) {
     <div className="flex items-start justify-between gap-3 py-[7px]">
       <span className="flex-none text-[13.5px] text-[#8b95a1]">{label}</span>
       <span
-        className={`text-right text-[13.5px] font-medium leading-[1.55] ${
+        className={`min-w-0 break-words text-right text-[13.5px] font-medium leading-[1.55] ${
           missing ? 'text-[#b0b8c1]' : 'text-[#333d4b]'
         }`}
       >

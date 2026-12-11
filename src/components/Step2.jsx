@@ -5,6 +5,7 @@ import { buildPrompt } from '../lib/prompt.js'
 import { promoQuestions } from '../lib/promo.js'
 import { stripMarkers } from '../lib/checks.js'
 import { toSentenceLines, toShortLines } from '../lib/shortline.js'
+import { industryLabel } from '../lib/templates.js'
 import { Badge, Icon, Seg } from '../ui.jsx'
 import BlogPreview from './BlogPreview.jsx'
 import DraftView from './DraftView.jsx'
@@ -67,6 +68,11 @@ export default function Step2() {
   const draft = campaign.draft
   const cond = campaign.conditions
   const extras = campaign.extras || {}
+  // 해시태그 입력칸 예시 — 고정된 '#포항맛집 #포항데이트'가 아니라 이 캠페인의 필수 해시태그·키워드에서 가져온다.
+  const tagPlaceholder =
+    (cond.hashtags || []).slice(0, 2).join(' ') ||
+    (cond.keywords || []).slice(0, 2).map((k) => `#${String(k).replace(/\s+/g, '')}`).join(' ') ||
+    '#지역 #업종'
 
   const convert = (fn, message) => {
     const { text, changed } = fn(draft.body)
@@ -155,10 +161,19 @@ export default function Step2() {
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
             <div>
-              <h2 className="text-[16.5px] font-bold text-[#191f28]">완성본</h2>
-              <p className="hint mt-0.5">초안을 고치면서 오른쪽 자동 검수로 바로 확인하세요.</p>
+              <h2 className="text-[16.5px] font-bold text-[#191f28]">
+                {analysis.ready ? '완성본' : '작성 중인 글'}
+              </h2>
+              <p className="hint mt-0.5">
+                {analysis.ready
+                  ? '검수를 모두 통과했어요. 오른쪽 자동 검수로 마지막으로 확인하세요.'
+                  : '아직 완성본이 아니에요. 오른쪽 자동 검수에서 남은 항목을 채우면 완성본이 됩니다.'}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone={analysis.ready ? 'ok' : 'warn'}>
+                {analysis.ready ? '검수 통과' : '검수 중'}
+              </Badge>
               <Badge tone={analysis.charPct !== null && analysis.charPct >= 100 ? 'ok' : 'gray'}>
                 공백 제외 {analysis.chars.noSpace.toLocaleString()}자
               </Badge>
@@ -287,7 +302,7 @@ export default function Step2() {
                 <input
                   className="input input-sm"
                   value={draft.hashtags}
-                  placeholder="#포항맛집 #포항데이트"
+                  placeholder={tagPlaceholder}
                   onChange={(e) => patch((c) => ({ draft: { ...c.draft, hashtags: e.target.value } }))}
                 />
               </div>
@@ -321,7 +336,7 @@ export default function Step2() {
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[16.5px] font-bold text-[#191f28]">
-                  {promo ? '가게·학원 3단 썸네일' : '포항 맛집 3단 썸네일'}
+                  {promo ? '가게·학원 3단 썸네일' : `${industryLabel(campaign.industry)} 3단 썸네일`}
                 </span>
                 <Badge tone="brand">자동 채움</Badge>
               </span>

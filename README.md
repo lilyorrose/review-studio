@@ -45,7 +45,7 @@
    - 검수 레일 `⚖️ 규제 업종 금지 표현` 카드 + 체크리스트 `regulated`·`meta_talk` 자동 항목.
 4. **공정위 표기 4종** (`src/lib/disclosure.js`) — 제공 / 원고료 / 제휴(수수료) / 복합(제공+원고료) 문구를 따로 만들고, 본문에 어떤 표기가 들어 있는지 검수 레일 `공정위 표기 (4종)` 카드에서 확인·복사합니다.
 
-검증: `npm test`(256건) · `node scripts/test-readable.mjs` 외 2개 신규 시험 포함.
+검증: `npm test`(272건) · `node scripts/test-readable.mjs`(15) · `test-metatalk.mjs`(8) · `test-compliance.mjs`(12) 신규 35건 포함.
 
 ## 세 가지 모드 (맨 위 스위치)
 

@@ -6,6 +6,7 @@ import { buildFreePrompt } from './freePrompt.js'
 import { buildQuickDraft } from './quickdraft.js'
 import { longTailFirstLine } from './checks.js'
 import { lengthChars } from './length.js'
+import { isStrongMetaTalk } from './metaTalk.js'
 
 /* ------------------------------------------------------------------ */
 /* AI 결과 보정 — 형식 장치(3줄 요약·쳌 정보·좋은 점/아쉬운 점)는           */
@@ -327,6 +328,8 @@ export function useGeneration() {
       const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|기록하지|옮기지 않|적어둘게요|제 경험으로만|직접 겪은 일이 아니|메모에 (남기지|없)|덧붙이지|다듬을 부분/
       text = String(text || '')
         .split('\n')
+        // 작성 과정 문장(브리프·제공된 자료·확인되지 않음)이 한 줄을 다 차지하면 지운다. (검수 패널에서도 다시 알려 준다)
+        .filter((l) => !(l.trim() && !/^\s*\[/.test(l) && isStrongMetaTalk(l) && !/\d[\d,]*\s*(원|시|분)/.test(l)))
         .map((l) => l.replace(/[ \t]+$/, ''))
         .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|기록하지|옮기지|적어둘게요|제 경험으로만|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
         .join('\n')

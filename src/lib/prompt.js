@@ -12,6 +12,7 @@ import { lengthChars } from './length.js'
 import { tonePromptOf, blogPreset } from './blogTone.js'
 import { houseStylePrompt } from './houseStyle.js'
 import { buildPhotoPrompt } from './photoPrompt.js'
+import { stripMetaTalk } from './metaTalk.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -51,7 +52,15 @@ export function buildPrompt({ campaign, settings, voice }) {
   const hashtagLine = cond.hashtags?.length ? cond.hashtags.join(' ') : '[확인 필요]'
 
   const parts = []
-  const noMemo = !(c.memo && String(c.memo).trim())
+  // AI에게 넘기기 전에 '작성 과정을 설명하는 문장'을 메모·레퍼런스에서 먼저 덜어 낸다.
+  // (넘기면 AI가 그 말을 원고에 그대로 옮긴다 — AI 티의 큰 축)
+  const memoText = stripMetaTalk(c.memo || '')
+  const refsText = stripMetaTalk(c.references || '')
+  const myRefsText = stripMetaTalk(c.myRefs || '')
+  const voiceText = stripMetaTalk(voice?.samples || '')
+  const introText = stripMetaTalk(cond.intro || '')
+  const ownerText = stripMetaTalk(cond.ownerRequests || '')
+  const noMemo = !memoText.trim()
   const targetChars = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
   const blogPresetInfo = blogPreset(c.blog?.presetId)
 
@@ -93,6 +102,8 @@ export function buildPrompt({ campaign, settings, voice }) {
       `17. 업체 블로그·홍보글에서 가져온 효과·유지 기간·횟수(예: 4~6주 유지)는 내가 직접 확인하기 전에는 쓰지 않는다. 업체가 안내한 방식(맞춤 상담 등)은 "업체 안내에 따르면"으로 업체 소개 문단에만 쓴다. 지속력처럼 아직 모르는 것은 "지내보고 다시 공유할게요"로 닫는다.`,
       `18. 내가 말하지 않은 개인 이야기(동행인, 연인, 가족, 사생활, 감정 에피소드)와 내가 보지 못한 장면(칠판 문구, 소품, 대화)은 사진 설명에도 쓰지 않는다. 내가 "빼 달라"고 한 내용은 다시 넣지 않는다. 불편했던 점(예: 사용 못 한 결제수단)은 내가 말했다면 아쉬운 점으로 남긴다.`,
       `19. 사진 자리를 정할 때 보유 사진 장수와 필수 사진 장수를 비교해, 모자라면 [게시 전 확인]에 "부족 N장 + 추가로 찍을 컷(시술 후, 결과물, 메뉴판 등)"을 적는다. 얼굴·이름·전화번호·사업자 서류·영수증 카드번호가 보이는 사진은 [사진 배치 팁]에 "모자이크 필요"로 사진별로 적는다.`,
+      `20. "제공된 자료", "브리프", "확인 필요", "수집된 정보"처럼 내 작업 과정을 설명하는 문장은 본문·제목·소제목에 절대 쓰지 않는다. 독자는 내부 사정을 몰라도 되고, 그런 문장은 AI 티로 보인다. 모르는 값은 본문에서 [확인 필요]로 표시하고 마지막 [확인 필요 목록]에만 적는다.`,
+      `21. 두피·탈모, 피부·화장품, 의료·시술, 건강기능식품처럼 규제가 있는 업종은 효능을 단정하지 않는다: 치료·완치·재생·발모·"개선됐어요"·"부작용 없음"·"100%"를 쓰지 않고, 업체가 안내한 기능성 문구("~에 도움을 줄 수 있음")만 그대로 쓴다. 메모에 없는 1인칭 체감 변화도 쓰지 않는다.`,
     ].join('\n')
   )
 
@@ -109,7 +120,7 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 체험 가능 요일(안내문): ${cond.visitDays ? cond.visitDays : '안내문에 없음'}`,
       `- 체험단 방문 가능 시간(고객용 영업시간 아님): ${cond.visitTime ? cond.visitTime : '안내문에 없음 — 본문 ⏰ 영업시간에 쓰지 말 것'}`,
       `- 예약 안내(안내문): ${cond.reservation ? cond.reservation : '[확인 필요]'}`,
-      `- 매장 소개(안내문에 적힌 문구 — 수치·표현을 그대로 인용할 것): ${cond.intro ? cond.intro : '안내문에 없음'}`,
+      `- 매장 소개(안내문에 적힌 문구 — 수치·표현을 그대로 인용할 것): ${introText ? introText : '안내문에 없음'}`,
       `- 고객용 실제 영업시간(확인된 값): ${biz.hours ? biz.hours : '[확인 필요]'}`,
       `- 필수 키워드(그대로 사용): ${keywordLine}`,
       `- 최소 글자 수: 공백 제외 ${targetChars}자 이상 (안내문 기준 ${cond.minChars || '미확인'}자)`,
@@ -121,7 +132,7 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 영수증 리뷰: ${yn(cond.needReceipt)}`,
       `- 필수 해시태그: ${hashtagLine}`,
       `- 사장님 요청 사항(따로 나열하지 말고 본문 흐름에 자연스럽게 녹일 것): ${
-        cond.ownerRequests ? cond.ownerRequests : '안내문에 없음'
+        ownerText ? ownerText : '안내문에 없음'
       }`,
       `- 주의사항: ${
         cond.aiBanned && !/AI/i.test(String(cond.cautions || '')) ? 'AI 리뷰 금지(비용 청구) · ' : ''
@@ -165,27 +176,20 @@ export function buildPrompt({ campaign, settings, voice }) {
   } else {
     parts.push(
       `## 내 방문 메모 (사실 근거)\n${line(
-        c.memo
+        memoText
       )}\n\n메모에 있는 경험만 살려서 구체적으로 써 줘. 메모에 없는 내용은 보태지 마. 말이 짧고 정리가 안 돼 있어도 그대로 사실로 보고, 내가 쓴 표현(예: "계피 향이 살짝 느껴졌다")을 살려 줘.\n\n### 말하듯 적은 메모 처리\n- 메모는 내가 말하듯 적은(또는 음성으로 받아 적은) 글이다. 블로그 구어체 문장으로 다듬되, 사실(누구와·무엇을·어땠는지)은 그대로 둔다. "음", "그니까" 같은 군말과 오타는 정리한다.\n- 메모와 메뉴판·안내문·사진 설명이 서로 다르면(예: 메모에는 바지락과 새우, 메뉴판에는 아귀와 홍합) 어느 쪽도 단정하지 말고 "~이 들어간 것 같았어요"처럼 쓰고, 그 항목을 [확인 필요 목록]에 올린다.`
     )
   }
 
-  if (c.references && String(c.references).trim()) {
+  if (refsText.trim()) {
     parts.push(
-      `## 레퍼런스 (같은 키워드로 노출 중인 다른 블로그 글)\n아래 글의 소제목 흐름, 다루는 정보 항목, 글의 분량감만 참고해. 문장·표현·경험담은 절대 그대로 쓰거나 비슷하게 바꿔 쓰지 마. 그 글에만 있는 가격·시간 같은 숫자는 확인되기 전까지 [확인 필요]로 둬. 다만 시설·구성 같은 정보(예: 보드게임, 블루투스 마이크, 냉장고, 배달 가능 등)는 '다른 후기에서는 ~가 있다고 소개돼요. 방문할 때 직접 확인해 볼게요'처럼 출처를 밝히고 약하게 써서 글에 활용해. "확인되지 않았어요" 같은 설명 문장을 반복해서 글을 채우지 마.\n"""\n${String(
-        c.references
-      )
-        .trim()
-        .slice(0, 4500)}\n"""`
+      `## 레퍼런스 (같은 키워드로 노출 중인 다른 블로그 글)\n아래 글의 소제목 흐름, 다루는 정보 항목, 글의 분량감만 참고해. 문장·표현·경험담은 절대 그대로 쓰거나 비슷하게 바꿔 쓰지 마. 그 글에만 있는 가격·시간 같은 숫자는 확인되기 전까지 [확인 필요]로 둬. 다만 시설·구성 같은 정보(예: 보드게임, 블루투스 마이크, 냉장고, 배달 가능 등)는 '다른 후기에서는 ~가 있다고 소개돼요. 방문할 때 직접 확인해 볼게요'처럼 출처를 밝히고 약하게 써서 글에 활용해. "확인되지 않았어요" 같은 설명 문장을 반복해서 글을 채우지 마.\n"""\n${refsText.slice(0, 4500)}\n"""`
     )
   }
 
-  if (voice?.samples && voice.samples.trim()) {
+  if (voiceText.trim()) {
     parts.push(
-      `## 내가 쓴 지난 글 (말투 참고용)\n아래 글의 말투·문장 길이·리듬을 참고해. 내용은 절대 가져오지 마.\n"""\n${voice.samples.trim().slice(
-        0,
-        4000
-      )}\n"""`
+      `## 내가 쓴 지난 글 (말투 참고용)\n아래 글의 말투·문장 길이·리듬을 참고해. 내용은 절대 가져오지 마.\n"""\n${voiceText.slice(0, 4000)}\n"""`
     )
   }
 
@@ -467,13 +471,9 @@ export function buildPrompt({ campaign, settings, voice }) {
     )
   }
 
-  if (c.myRefs && String(c.myRefs).trim()) {
+  if (myRefsText.trim()) {
     parts.push(
-      `## 내 최근 작성 글 (내 말투·구성 기준)\n아래는 내가 직접 쓴 최근 체험단 글이다. 말투, 문장 리듬, 소제목 형식, 글 구성은 그대로 따라 해도 된다. 다만 이 글들에 나온 업체·메뉴·가격·사실은 이번 업체와 무관하니 절대 가져오지 마.\n"""\n${String(
-        c.myRefs
-      )
-        .trim()
-        .slice(0, 5000)}\n"""`
+      `## 내 최근 작성 글 (내 말투·구성 기준)\n아래는 내가 직접 쓴 최근 체험단 글이다. 말투, 문장 리듬, 소제목 형식, 글 구성은 그대로 따라 해도 된다. 다만 이 글들에 나온 업체·메뉴·가격·사실은 이번 업체와 무관하니 절대 가져오지 마.\n"""\n${myRefsText.slice(0, 5000)}\n"""`
     )
   }
 

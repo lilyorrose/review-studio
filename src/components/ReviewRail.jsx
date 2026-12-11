@@ -19,7 +19,7 @@ function RailCard({ title, right, children, className = '' }) {
 }
 
 export default function ReviewRail({ campaign, analysis }) {
-  const { patch, showToast } = useApp()
+  const { patch, showToast, copy } = useApp()
   const promo = campaign.mode === 'promo'
   const cond = campaign.conditions || {}
   const biz = campaign.business || {}
@@ -74,6 +74,92 @@ export default function ReviewRail({ campaign, analysis }) {
             <p className="mt-2 text-[13px] leading-relaxed text-[#8a3c34]/80">
               ⏰ 영업시간에는 고객용 실제 영업시간만 넣고, 확인 안 된 값은 [확인 필요]로 두세요.
               체험단 방문 가능 시간은 1단계에만 남깁니다.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {(() => {
+        const reg = analysis.regulated || { categories: [], issues: [], firstPerson: [] }
+        const firstPerson = reg.firstPerson || []
+        const count = (reg.issues || []).length + firstPerson.length
+        if (!reg.categories.length && !count) return null
+        return (
+          <section className={`card overflow-hidden ${count ? 'border-[#f0c9c4]' : ''}`}>
+            <div
+              className={`flex items-center justify-between gap-2 border-b px-3.5 py-2.5 ${
+                count ? 'border-[#f7e2df] bg-[#fdf1ef]' : 'border-[#e5e8eb]'
+              }`}
+            >
+              <h3 className={`text-[14px] font-bold ${count ? 'text-[#b9473f]' : 'text-[#191f28]'}`}>
+                ⚖️ 규제 업종 금지 표현
+              </h3>
+              <Badge tone={count ? 'danger' : 'ok'}>{count ? `${count}문장` : '없음'}</Badge>
+            </div>
+            <div className="px-3.5 py-3">
+              <div className="flex flex-wrap gap-1">
+                {reg.categories.map((c) => (
+                  <span key={c} className="rounded bg-[#f2f4f6] px-1.5 py-0.5 text-[12px] font-semibold text-[#4e5968]">
+                    {c}
+                  </span>
+                ))}
+              </div>
+              {count === 0 ? (
+                <p className="mt-2 text-[13.5px] leading-relaxed text-[#2f855a]">
+                  이 업종에서 걸리는 표현이 없어요.
+                  <span className="mt-0.5 block text-[13px] text-[#8b95a1]">
+                    치료·완치·재생·발모·개선됐어요·부작용 없음 같은 효능 단정을 찾지 못했어요.
+                  </span>
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {(reg.issues || []).map((issue, i) => (
+                    <li key={`reg-${i}`} className="rounded-lg bg-[#fdf6f5] px-2.5 py-2 text-[13px] leading-relaxed text-[#8a3c34]">
+                      <b className="font-semibold">
+                        {issue.category} · {issue.label}
+                      </b>
+                      <span className="mt-0.5 block break-words opacity-90">“{issue.quote}”</span>
+                      <span className="mt-1 block text-[12.5px] opacity-80">{issue.why}</span>
+                    </li>
+                  ))}
+                  {firstPerson.map((f, i) => (
+                    <li key={`fp-${i}`} className="rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-relaxed text-[#8f6623]">
+                      <b className="font-semibold">메모에 없는 체험담</b>
+                      <span className="mt-0.5 block break-words opacity-90">“{f.quote}”</span>
+                      <span className="mt-1 block text-[12.5px] opacity-80">{f.why}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-[12.5px] leading-relaxed text-[#8b95a1]">
+                법률 판정이 아니라 발행 전 1차 필터예요. 효능은 업체가 안내한 식약처 문구(“~에 도움을 줄 수 있음”)만 쓰고,
+                최종 확인은 직접 해 주세요.
+              </p>
+            </div>
+          </section>
+        )
+      })()}
+
+      {(analysis.metaTalk || []).length > 0 && (
+        <section className="card overflow-hidden border-[#f2e2c6]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#f4e8d4] bg-[#fdf9ef] px-3.5 py-2.5">
+            <h3 className="text-[14px] font-bold text-[#8f6623]">✍️ AI 티 · 작성 과정 문장</h3>
+            <Badge tone="warn">{(analysis.metaTalk || []).length}문장</Badge>
+          </div>
+          <div className="px-3.5 py-3">
+            <ul className="space-y-2">
+              {(analysis.metaTalk || []).map((m, i) => (
+                <li key={`meta-${i}`} className="rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-relaxed text-[#8f6623]">
+                  <span className="block break-words">“{m.quote}”</span>
+                  <span className="mt-0.5 block text-[12.5px] opacity-80">
+                    {m.why}
+                    {m.where === 'title' ? ' · 제목' : m.where === 'hashtags' ? ' · 해시태그' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[12.5px] leading-relaxed text-[#8b95a1]">
+              독자에게는 작업 과정을 설명할 필요가 없어요. 이 문장은 지우고, 모르는 값만 [확인 필요]로 남겨 주세요.
             </p>
           </div>
         </section>
@@ -300,6 +386,53 @@ export default function ReviewRail({ campaign, analysis }) {
               ))}
           </ul>
           <p className="hint mt-2">조건이 '필요 없음'으로 정해진 항목은 빼고 보여 드려요.</p>
+        </RailCard>
+      )}
+
+      {!promo && analysis.disclosure?.needed && (
+        <RailCard
+          title="공정위 표기 (4종)"
+          right={
+            <Badge tone={analysis.disclosure.found.length ? 'ok' : 'warn'}>
+              {analysis.disclosure.found.length
+                ? analysis.disclosure.found
+                    .map((k) => analysis.disclosure.types.find((t) => t.key === k)?.label || k)
+                    .join(' · ')
+                : '없음'}
+            </Badge>
+          }
+        >
+          <p className="text-[13px] leading-relaxed text-[#4e5968]">
+            받은 것에 맞는 문구를 제목 아래에 한 줄 넣어요. 제공·원고료는 따로, 제휴 링크는 수수료 문구로 씁니다.
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {(analysis.disclosure.types || []).map((t) => {
+              const found = analysis.disclosure.found.includes(t.key)
+              return (
+                <li
+                  key={t.key}
+                  className={`rounded-lg px-2.5 py-2 text-[13px] leading-relaxed ${
+                    found ? 'bg-[#f1f7f3] text-[#2f6b47]' : 'bg-[#f9fafb] text-[#4e5968]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {found ? '✓ ' : ''}
+                      {t.label} <span className="font-normal text-[12.5px] opacity-80">· {t.hint}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-xs flex-none"
+                      onClick={() => copy(t.text, `${t.label} 표기 문구를 복사했어요.`)}
+                    >
+                      복사
+                    </button>
+                  </div>
+                  <span className="mt-1 block break-words text-[12.5px] opacity-90">{t.text}</span>
+                </li>
+              )
+            })}
+          </ul>
         </RailCard>
       )}
 

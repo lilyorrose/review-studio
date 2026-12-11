@@ -4,6 +4,7 @@
 // 형식 장치(3줄 요약·✔ 정보·좋은 점/아쉬운 점·해시태그)는 AI가 빠뜨려도 코드가 다시 채운다(generation.js ensureDevices).
 import { industryLabel } from './templates.js'
 import { lengthChars } from './length.js'
+import { stripMetaTalk } from './metaTalk.js'
 
 const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim()
 
@@ -13,12 +14,13 @@ export function buildFreePrompt(campaign) {
   const biz = c.business || {}
   const place = c.placeInfo || {}
   const name = clean(biz.name || place.name || c.name)
-  const memo = String(c.memo || '').trim()
+  // 작성 과정 문장("제공된 정보", "브리프", "확인 필요")은 AI에게 넘기기 전에 덜어 낸다.
+  const memo = stripMetaTalk(String(c.memo || '').trim())
   const target = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
   const keywords = (cond.keywords || []).filter(Boolean)
   const style = c.tone?.referenceStyle || 'custom-gpt'
   const numbered = style === 'gpts'
-  const intro = clean(cond.intro || place.description)
+  const intro = clean(stripMetaTalk(cond.intro || place.description || ''))
   const address = clean(biz.address || cond.place || place.address)
   const phone = clean(biz.phone || place.phone)
   const hours = clean(biz.hours || place.hoursText)
@@ -44,6 +46,8 @@ export function buildFreePrompt(campaign) {
     `- 한 줄은 2~4어절로 짧게 끊고, 한 문단은 1~5줄. 폰에서 읽기 좋게.`,
     `- 소감 원문을 그대로 베끼지 말고, 말버릇·중복을 덜어 자연스러운 문장으로 다듬어라. 문장을 중간에서 자르지 마라.`,
     `- 소감에 없는 가격·영업시간·주차·전화·메뉴는 쓰지 말고 [확인 필요]로 둔다.`,
+    `- "제공된 자료·브리프·수집된 정보·확인 필요"처럼 작업 과정을 설명하는 말은 본문에 쓰지 마라.`,
+    `- 두피·탈모·피부·의료·건강기능식품 업종은 치료·완치·재생·발모·"개선됐어요"·"부작용 없음" 같은 효능 단정을 쓰지 마라.`,
     `- ${headingRule}`,
     `- 사진 자리는 문단 사이에 "[사진] 설명" 한 줄로 ${Math.max(12, Number(cond.photoMin) || 15)}곳 넣는다.`,
     '',

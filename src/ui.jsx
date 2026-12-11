@@ -153,6 +153,11 @@ const PATHS = {
     </>
   ),
   filter: <path d="M4 6h16l-6.2 7.6V20l-3.6-2v-4.4L4 6Z" />,
+  align: (
+    <>
+      <path d="M4 6h16M4 10h11M4 14h16M4 18h8" />
+    </>
+  ),
 }
 
 export function Icon({ name, className = 'h-[18px] w-[18px]', strokeWidth = 1.7 }) {

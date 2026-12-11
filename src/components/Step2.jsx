@@ -6,6 +6,8 @@ import { promoQuestions } from '../lib/promo.js'
 import { stripMarkers } from '../lib/checks.js'
 import { toSentenceLines, toShortLines } from '../lib/shortline.js'
 import { industryLabel } from '../lib/templates.js'
+import { toReadableLines } from '../lib/readable.js'
+import { compareInvariants, snapshot } from '../lib/invariants.js'
 import { Badge, Icon, Seg } from '../ui.jsx'
 import BlogPreview from './BlogPreview.jsx'
 import DraftView from './DraftView.jsx'
@@ -74,15 +76,25 @@ export default function Step2() {
     (cond.keywords || []).slice(0, 2).map((k) => `#${String(k).replace(/\s+/g, '')}`).join(' ') ||
     '#지역 #업종'
 
+  // 줄바꿈만 바꾸는 변환 — 바꾼 뒤 숫자·키워드·소제목·글자 수가 그대로인지 코드로 확인한다.
+  // (원고AI_라이트 restyle의 불변 검증과 같은 잠금장치)
   const convert = (fn, message) => {
-    const { text, changed } = fn(draft.body)
+    const before = draft.body
+    const { text, changed } = fn(before)
     if (!changed) {
       showToast('이미 그 형태로 되어 있어요.')
       return
     }
-    setUndoBody(draft.body)
+    const keywords = campaign.conditions?.keywords || []
+    const invariant = compareInvariants(snapshot({ body: before }, keywords), snapshot({ body: text }, keywords))
+    setUndoBody(before)
     patch((c) => ({ draft: { ...c.draft, body: text } }))
-    showToast(message)
+    showToast(
+      invariant.ok
+        ? `${message} 글자 수·필수 키워드·숫자는 그대로예요.`
+        : `${message} 다만 ${invariant.changes[0]} 확인해 주세요.`,
+      invariant.ok ? 'default' : 'danger'
+    )
   }
 
   const addFiles = (fileList) => {
@@ -105,6 +117,8 @@ export default function Step2() {
 
   const questions = promo ? promoQuestions(campaign) : INTERVIEW[campaign.industry] || INTERVIEW.product
   const aiCount = analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length
+  const metaCount = (analysis.metaTalk || []).length
+  const regCount = (analysis.regulated?.issues || []).length + (analysis.regulated?.firstPerson || []).length
   const hasDraft = Boolean(draft?.body)
   // 사진 넣고 쓰기 모드 — 올린 사진 썸네일을 [사진] 자리에 그대로 붙여 미리 본다.
   const keptPhotos = (campaign.photos || []).map((p) => ({
@@ -190,6 +204,15 @@ export default function Step2() {
                 <Icon name="refresh" className="h-3.5 w-3.5" />
                 짧은 줄로
               </button>
+              <button
+                type="button"
+                className="btn btn-line btn-xs"
+                onClick={() => convert((body) => toReadableLines(body), '가독성 좋게 줄을 다시 나눴어요.')}
+                title="한 문장 한 줄, 36자가 넘는 긴 문장은 쉼표·연결어미에서 끊고 3문장마다 빈 줄을 넣어요."
+              >
+                <Icon name="align" className="h-3.5 w-3.5" />
+                가독성 줄바꿈
+              </button>
               <button type="button" className="btn btn-line btn-xs" onClick={() => convert(toSentenceLines, '문장형으로 바꿨어요.')}>
                 문장형으로
               </button>
@@ -198,9 +221,15 @@ export default function Step2() {
                 className="btn btn-soft btn-xs"
                 onClick={() =>
                   showToast(
-                    aiCount
-                      ? `AI 티 나는 표현 ${aiCount}종을 찾았어요. 오른쪽 검수 레일에서 바로 바꿀 수 있어요.`
-                      : '걸리는 것이 없어요. AI 상투구·금지어를 찾지 못했어요.'
+                    aiCount || metaCount || regCount
+                      ? [
+                          aiCount ? `AI 상투구·금지어 ${aiCount}종` : '',
+                          metaCount ? `작성 과정 문장 ${metaCount}개` : '',
+                          regCount ? `규제 업종 위험 문장 ${regCount}개` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') + '를 찾았어요. 오른쪽 검수 레일에서 문장을 확인해 주세요.'
+                      : '걸리는 것이 없어요. AI 상투구·금지어·작성 과정 문장을 찾지 못했어요.'
                   )
                 }
               >

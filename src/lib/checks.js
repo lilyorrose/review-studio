@@ -1,3 +1,7 @@
+import { metaTalkSentences } from './metaTalk.js'
+import { regulatedIssues } from './compliance.js'
+import { disclosureCheck } from './disclosure.js'
+
 // AI 티가 나는 상투구와 대체 표현
 export const AI_PHRASES = [
   { find: '완벽한', suggest: '만족스러운' },
@@ -221,6 +225,8 @@ export const CHECKLIST = [  { id: 'title_kw', label: '제목에 필수 키워드
   { id: 'owner_req', label: '사장님 요청 사항 본문에 반영' },
   { id: 'tip_amount', label: '주차비 등 방문 팁은 실제 금액으로' },
   { id: 'confirm_left', label: '[확인 필요]·(확인) 표시 모두 정리' },
+  { id: 'meta_talk', label: '작성 과정 문장(AI 티) 없음' },
+  { id: 'regulated', label: '규제 업종 금지 표현 없음 (탈모·피부·의료·건기식)' },
   { id: 'public', label: '전체 공개 · 6개월 유지' },
 ]
 
@@ -239,6 +245,8 @@ export const PROMO_CHECKLIST = [
   { id: 'map', label: '네이버 지도 첨부 · 오시는 길' },
   { id: 'mosaic', label: '학생·손님 얼굴 모자이크' },
   { id: 'hashtags', label: '해시태그 삽입' },
+  { id: 'meta_talk', label: '작성 과정 문장(AI 티) 없음' },
+  { id: 'regulated', label: '규제 업종 금지 표현 없음' },
   { id: 'public', label: '전체 공개' },
 ]
 
@@ -616,6 +624,19 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
   const summary = body.trim() ? introSummary(body) : null
   const prosCons = body.trim() ? prosConsCheck(body) : null
   const tagLayers = tags.length ? hashtagLayersCheck(tags) : null
+  // 작성 과정 문장(메타 발화) — 제목·본문·해시태그에서 문장 그대로 인용해 보여 준다.
+  const metaTalk = body.trim() || title ? metaTalkSentences({ title, body, hashtags }) : []
+  // 규제 업종(두피·탈모·피부·의료·건기식·뷰티) 금지 표현과 메모에 없는 1인칭 체험담.
+  const regulated = regulatedIssues({
+    industry: ind,
+    business,
+    conditions: conditions || {},
+    memo,
+    title,
+    body,
+    hashtags,
+  })
+  const disclosure = disclosureCheck({ body, conditions: conditions || {}, business: business || {} })
 
   const keywordHits = (conditions?.keywords || []).map((kw) => ({
     kw,
@@ -667,6 +688,8 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     owner_req: ownerHits.length ? ownerHits.every((h) => h.ok) : null,
     tip_amount: tipAmountCheck(body),
     confirm_left: body.trim() ? confirmLeft === 0 : null,
+    meta_talk: body.trim() || title.trim() ? metaTalk.length === 0 : null,
+    regulated: body.trim() ? regulated.issues.length === 0 && regulated.firstPerson.length === 0 : null,
     // 홍보 모드는 필수 해시태그가 없어도 글에 태그가 있으면 통과로 본다.
     // 리뷰노트처럼 '키워드'만 주고 필수 해시태그 칸이 비어 있으면 키워드를 필수 태그로 본다.
     hashtags: promo
@@ -715,6 +738,9 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     keywordSpread: keywordSpread(body, conditions?.keywords || []),
     ownerRequestHits: ownerHits,
     experienceFlags: promo ? [] : experienceFlags(body, memo),
+    metaTalk,
+    regulated,
+    disclosure,
     volatileInfo: volatileInfo(body),
     confirmLeft,
     hasVideo,

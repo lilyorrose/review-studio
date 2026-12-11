@@ -37,14 +37,21 @@ export function splitLongLine(line, maxLen = 36, minLen = 10) {
   const text = String(line || '')
   if (plainLen(text) <= maxLen) return [text]
   const mid = text.length / 2
-  let best = -1
+  // 끊을 자리 후보를 모은다. 가운데에 가까운 곳을 고르되, 6자 안쪽으로 비슷하면
+  // 더 뒤(문장이 더 완결되는 자리)를 고른다 — "좋다고 / 해서"처럼 어색하게 끊기지 않게.
+  const cuts = []
   for (const m of text.matchAll(BREAK_AT)) {
     const cut = m.index + m[0].length
     const left = text.slice(0, cut).trimEnd()
     const right = text.slice(cut).trimStart()
     if (plainLen(left) < minLen || plainLen(right) < minLen) continue
     if (!balancedCut(text, cut)) continue
-    if (best < 0 || Math.abs(cut - mid) < Math.abs(best - mid)) best = cut
+    cuts.push({ cut, dist: Math.abs(cut - mid) })
+  }
+  let best = -1
+  if (cuts.length) {
+    const nearest = Math.min(...cuts.map((c) => c.dist))
+    best = Math.max(...cuts.filter((c) => c.dist <= nearest + 6).map((c) => c.cut))
   }
   if (best < 0) {
     // 끊을 쉼표·연결어미가 없는 아주 긴 줄만 띄어쓰기 가운데에서 한 번 끊는다.

@@ -17,6 +17,8 @@ export const uid = () =>
 export const emptyPromo = () => ({
   owner: '', // 글에 나가는 사장님·원장님 명의 (예: 양덕 국어교습소 원장)
   kind: 'story', // story | recruit | notice | tip
+  painReviews: '', // 붙여넣은 아쉬운 리뷰(여러 줄) — 유형·비율만 뽑아 쓴다
+  painOn: false, // '아쉬운 리뷰 TOP 5' 안심 문단을 초안에 넣을지
 })
 
 export const emptyConditions = () => ({

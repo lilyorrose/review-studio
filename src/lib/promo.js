@@ -10,6 +10,7 @@ import {
 } from './templates.js'
 import { josa, pick, polite, splitClauses, unique, cut } from './text.js'
 import { sectionHeading, slotEmoji } from './headings.js'
+import { analyzePains, buildPainSection, painPromptBlock } from './painPoints.js'
 
 const EDU = isEdu
 const squash = (s) => String(s || '').replace(/\s+/g, '')
@@ -152,6 +153,17 @@ export function buildPromoDraft(campaign) {
   }
   lines.push(`[사진] ${photos[0]}`)
   lines.push('')
+
+  // 아쉬운 리뷰 TOP 5 → 손님이 먼저 망설이는 점을 인정하고 안심 문장으로 답한다.
+  // (사장님이 카드에서 '반영'을 눌렀을 때만 들어간다)
+  if (promo.painOn && String(promo.painReviews || '').trim()) {
+    const result = analyzePains(promo.painReviews, c)
+    const section = buildPainSection(result, { max: 3 })
+    if (section) {
+      lines.push(section)
+      lines.push('')
+    }
+  }
 
   // 첫 소제목 = 지역+업종 키워드 (번호 없이 '■ 📍')
   lines.push(sectionHeading(c.industry, 'place', mainKeyword))
@@ -355,6 +367,11 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
         c.memo
       )}\n\n메모에 있는 장면만 살려서 구체적으로 써 줘. 메모에 없는 내용은 보태지 말고, 말이 짧고 정리가 안 돼 있어도 그대로 사실로 본다.`
     )
+  }
+
+  if (promo.painOn && String(promo.painReviews || '').trim()) {
+    const block = painPromptBlock(analyzePains(promo.painReviews, c))
+    if (block) parts.push(block)
   }
 
   if (c.references && String(c.references).trim()) {

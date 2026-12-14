@@ -1,13 +1,13 @@
 {
   "name": "review-studio",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/test-parse.mjs && node scripts/test-prompt.mjs && node scripts/test-promo.mjs && node scripts/test-quickstart.mjs && node scripts/test-campaign.mjs && node scripts/test-import.mjs && node scripts/test-photo.mjs && node scripts/test-sync.mjs && node scripts/test-fixes.mjs && node scripts/test-readable.mjs && node scripts/test-metatalk.mjs && node scripts/test-compliance.mjs"
+    "test": "node scripts/test-parse.mjs && node scripts/test-prompt.mjs && node scripts/test-promo.mjs && node scripts/test-quickstart.mjs && node scripts/test-campaign.mjs && node scripts/test-import.mjs && node scripts/test-photo.mjs && node scripts/test-sync.mjs && node scripts/test-fixes.mjs && node scripts/test-readable.mjs && node scripts/test-metatalk.mjs && node scripts/test-compliance.mjs && node scripts/test-painpoints.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

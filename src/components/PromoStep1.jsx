@@ -10,6 +10,7 @@ import { isMissing } from '../lib/store.js'
 import { SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon } from '../ui.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
+import PainCard from './PainCard.jsx'
 
 const BIZ_FIELDS = [
   ['name', '상호'],
@@ -542,6 +543,8 @@ export default function PromoStep1() {
         </section>
 
         {/* 4. 글 옵션 */}
+        <PainCard />
+
         <section className="card p-4">
           <h2 className="text-[16.5px] font-bold text-[#191f28]">글 옵션</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

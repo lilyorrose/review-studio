@@ -202,6 +202,7 @@ export function Bar({ value = 0, tone = 'brand', className = '' }) {
     ok: 'bg-[#2f855a]',
     warn: 'bg-[#c08a2e]',
     danger: 'bg-[#b9473f]',
+    gray: 'bg-[#c9d1db]',
   }
   return (
     <div className={`h-[6px] w-full overflow-hidden rounded-full bg-[#f2f4f6] ${className}`}>

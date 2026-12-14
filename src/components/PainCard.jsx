@@ -159,7 +159,7 @@ export default function PainCard() {
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <button type="button" className="btn btn-primary btn-sm" onClick={apply}>
                   <Icon name="spark" className="h-4 w-4" />
-                  ✨ 홍보 초안에 반영
+                  홍보 초안에 반영
                 </button>
                 <button type="button" className="btn btn-line btn-sm" onClick={copySection}>
                   <Icon name="copy" className="h-3.5 w-3.5" />

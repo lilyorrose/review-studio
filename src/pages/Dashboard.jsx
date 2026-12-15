@@ -4,6 +4,7 @@ import { analyze } from '../lib/checks.js'
 import { industryLabel } from '../lib/templates.js'
 import { campaignMode } from '../lib/store.js'
 import ModeSwitch from '../components/ModeSwitch.jsx'
+import DotHero from '../components/DotHero.jsx'
 import { Badge, Bar, Icon, Stat, Empty } from '../ui.jsx'
 
 const daysLeft = (iso) => {
@@ -110,6 +111,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <DotHero />
       <ModeSwitch />
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
@@ -285,7 +287,7 @@ export default function Dashboard() {
           </section>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="card flex flex-col justify-between gap-3 bg-gradient-to-br from-[#eef5ff] to-white p-4">
+            <div className="dot-card-soft card flex flex-col justify-between gap-3 bg-gradient-to-br from-[#eef5ff] to-white p-4">
               <div>
                 <p className="text-[15px] font-bold text-[#191f28]">0원으로 바로 쓰는 방법</p>
                 <p className="hint mt-1">

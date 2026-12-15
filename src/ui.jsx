@@ -188,7 +188,8 @@ const TONES = {
 export function Badge({ tone = 'gray', children, dot = false, className = '' }) {
   return (
     <span
-      className={`inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-md px-2 py-[3px] text-[13.5px] font-semibold ${TONES[tone]} ${className}`}
+      data-tone={tone}
+      className={`ui-badge inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-md px-2 py-[3px] text-[13.5px] font-semibold ${TONES[tone]} ${className}`}
     >
       {dot && <span className="h-[5px] w-[5px] rounded-full bg-current opacity-80" />}
       {children}
@@ -205,9 +206,10 @@ export function Bar({ value = 0, tone = 'brand', className = '' }) {
     gray: 'bg-[#c9d1db]',
   }
   return (
-    <div className={`h-[6px] w-full overflow-hidden rounded-full bg-[#f2f4f6] ${className}`}>
+    <div className={`ui-bar h-[6px] w-full overflow-hidden rounded-full bg-[#f2f4f6] ${className}`}>
       <div
-        className={`h-full rounded-full transition-all duration-300 ${colors[tone]}`}
+        data-tone={tone}
+        className={`ui-bar-fill h-full rounded-full transition-all duration-300 ${colors[tone]}`}
         style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
       />
     </div>
@@ -288,11 +290,11 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-xl sm:rounded-[20px] ${
+        className={`dot-modal relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-xl sm:rounded-[20px] ${
           wide ? 'sm:max-w-[720px]' : 'sm:max-w-[540px]'
         }`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#e5e8eb] px-5 py-4">
+        <div className="dot-modal-head flex items-start justify-between gap-3 border-b border-[#e5e8eb] px-5 py-4">
           <div>
             <h2 className="text-[17px] font-bold text-[#191f28]">{title}</h2>
             {subtitle && <p className="hint mt-1">{subtitle}</p>}
@@ -308,7 +310,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
         </div>
         <div className="thin-scroll overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="border-t border-[#e5e8eb] bg-[#fbfcfd] px-5 py-3">{footer}</div>
+          <div className="dot-modal-foot border-t border-[#e5e8eb] bg-[#fbfcfd] px-5 py-3">{footer}</div>
         )}
       </div>
     </div>

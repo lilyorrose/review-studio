@@ -30,8 +30,19 @@ import Studio from './pages/Studio.jsx'
 import Voice from './pages/Voice.jsx'
 import Archive from './pages/Archive.jsx'
 import Settings from './pages/Settings.jsx'
+import PixelIcon from './components/PixelIcon.jsx'
+import { applyTheme, readTheme } from './theme.js'
 
 const PAGES = ['dashboard', 'studio', 'voice', 'archive', 'settings']
+
+// 도트 테마에서 사이드바·하단 탭에 쓰는 픽셀 아이콘
+const PIXEL_NAV = {
+  dashboard: 'grid',
+  pen: 'pencil',
+  voice: 'voice',
+  archive: 'archive',
+  gear: 'gear',
+}
 
 const NAV = [
   { id: 'dashboard', label: '대시보드', desc: '캠페인 현황', icon: 'dashboard' },
@@ -66,6 +77,15 @@ export default function App() {
   const [drawer, setDrawer] = useState(false)
   const [toast, setToast] = useState(null)
   const [checkOpen, setCheckOpen] = useState(false)
+  // 화면 테마 — 감성 도트 / 깔끔 프로. 글 데이터와는 따로, 이 브라우저에만 남긴다.
+  const [theme, setThemeState] = useState(() => {
+    const early = typeof document !== 'undefined' ? document.documentElement.dataset.theme : ''
+    return early === 'clean' || early === 'dot' ? early : readTheme()
+  })
+  const setTheme = useCallback((next) => setThemeState(applyTheme(next)), [])
+  useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
   const toastTimer = useRef(null)
 
   // 클라우드 동기화 상태 — loading | saving | saved | offline
@@ -613,6 +633,8 @@ export default function App() {
     state,
     campaign,
     mode,
+    theme,
+    setTheme,
     switchMode,
     analysis,
     promptText,
@@ -643,7 +665,7 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={value}>
-      <div className="min-h-full bg-[#f7f8fa]">
+      <div className="app-shell min-h-full bg-[#f7f8fa]">
         <Sidebar page={page} go={go} open={drawer} onClose={() => setDrawer(false)} />
         <div className="lg:pl-[232px]">
           <TopBar onMenu={() => setDrawer(true)} />
@@ -660,7 +682,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="toast-in fixed bottom-24 left-1/2 z-[60] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[14px] bg-[#191f28] px-4 py-3 text-[15px] font-medium text-white shadow-lg lg:bottom-8"
+            className="dot-toast toast-in fixed bottom-24 left-1/2 z-[60] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[14px] bg-[#191f28] px-4 py-3 text-[15px] font-medium text-white shadow-lg lg:bottom-8"
           >
             <div className="flex items-start gap-2">
               <Icon
@@ -677,7 +699,7 @@ export default function App() {
 }
 
 function Sidebar({ page, go, open, onClose }) {
-  const { campaign, addCampaign, state, analysis } = useApp()
+  const { campaign, addCampaign, state, analysis, theme } = useApp()
   return (
     <>
       <div
@@ -688,7 +710,7 @@ function Sidebar({ page, go, open, onClose }) {
         aria-hidden="true"
       />
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[248px] p-3 transition-transform duration-200 lg:z-30 lg:w-[232px] lg:translate-x-0 ${
+        className={`dot-side fixed inset-y-0 left-0 z-50 w-[248px] p-3 transition-transform duration-200 lg:z-30 lg:w-[232px] lg:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -699,11 +721,11 @@ function Sidebar({ page, go, open, onClose }) {
               onClick={() => go('dashboard')}
               className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3182f6] text-[16.5px] font-bold text-white">
+              <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3182f6] text-[16.5px] font-bold text-white">
                 R
               </span>
               <span>
-                <span className="block text-[16px] font-bold leading-tight text-[#191f28]">
+                <span className="dot-brand block text-[16px] font-bold leading-tight text-[#191f28]">
                   리뷰 스튜디오
                 </span>
                 <span className="block text-[13px] leading-tight text-[#8b95a1]">
@@ -744,7 +766,11 @@ function Sidebar({ page, go, open, onClose }) {
                   onClose()
                 }}
               >
-                <Icon name={item.icon} className="h-[17px] w-[17px]" />
+                {theme === 'dot' ? (
+                  <PixelIcon name={PIXEL_NAV[item.icon] || 'spark'} className="h-[17px] w-[17px]" />
+                ) : (
+                  <Icon name={item.icon} className="h-[17px] w-[17px]" />
+                )}
                 <span className="flex-1">{item.label}</span>
                 {item.id === 'studio' && campaign && (
                   <span className="text-[13px] font-semibold text-[#8b95a1]">
@@ -755,7 +781,7 @@ function Sidebar({ page, go, open, onClose }) {
             ))}
           </nav>
 
-          <div className="mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] px-3 py-2.5">
+          <div className="dot-panel mt-4 rounded-xl border border-[#e5e8eb] bg-[#f9fafb] px-3 py-2.5">
             <div className="flex items-center justify-between gap-1.5">
               <p className="text-[13.5px] font-semibold text-[#4e5968]">어느 기기에서든 이어서</p>
               <SyncBadge />
@@ -789,7 +815,7 @@ function Sidebar({ page, go, open, onClose }) {
 }
 
 function TopBar({ onMenu }) {
-  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go, mode, syncNow } = useApp()
+  const { state, campaign, analysis, setActive, copyAll, copyPrompt, setCheckOpen, go, mode, syncNow, theme, setTheme } = useApp()
   const promo = mode === 'promo'
   const subtitle = promo
     ? `홍보 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '상호를 넣어 주세요'}`
@@ -797,7 +823,7 @@ function TopBar({ onMenu }) {
     ? `사진 ${(campaign?.photos || []).length}장 · ${campaign?.business?.name || campaign?.conditions?.keywords?.[0] || '업체를 넣어 주세요'}`
     : `${industryLabel(campaign?.industry)} · 마감 ${campaign?.conditions?.deadline || '확인 필요'}`
   return (
-    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">
+    <header className="dot-topbar sticky top-0 z-30 px-3 pt-3 sm:px-4 lg:px-6 lg:pt-4">
       <div className="card flex items-center gap-2 bg-white px-2.5 py-2 sm:px-3">
         <button
           type="button"
@@ -812,7 +838,7 @@ function TopBar({ onMenu }) {
           <div className="flex items-center gap-2">
             <select
               aria-label="작업 중인 캠페인"
-              className="w-full max-w-[calc(100vw-176px)] cursor-pointer truncate bg-transparent text-[16.5px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
+              className="w-full max-w-[calc(100vw-214px)] cursor-pointer truncate bg-transparent text-[16.5px] font-bold text-[#191f28] outline-none sm:max-w-[280px]"
               value={campaign?.id || ''}
               onChange={(e) => setActive(e.target.value)}
             >
@@ -832,6 +858,21 @@ function TopBar({ onMenu }) {
         </div>
 
         <div className="flex flex-none items-center gap-1.5">
+          <button
+            type="button"
+            className="btn btn-line btn-sm !h-9 !w-9 !px-0 sm:!h-[37px] sm:!w-auto sm:!px-2.5"
+            onClick={() => setTheme(theme === 'dot' ? 'clean' : 'dot')}
+            title={theme === 'dot' ? '깔끔 프로 화면으로 바꾸기' : '감성 도트 화면으로 바꾸기'}
+            aria-label={theme === 'dot' ? '깔끔 프로 화면으로 바꾸기' : '감성 도트 화면으로 바꾸기'}
+            aria-pressed={theme === 'dot'}
+          >
+            <span className="text-[15px] leading-none" aria-hidden="true">
+              {theme === 'dot' ? '💎' : '🎮'}
+            </span>
+            <span className="hidden text-[13.5px] font-semibold sm:inline">
+              {theme === 'dot' ? '깔끔 프로' : '감성 도트'}
+            </span>
+          </button>
           <button
             type="button"
             className="btn btn-soft btn-sm !px-2 sm:hidden"
@@ -860,9 +901,9 @@ function TopBar({ onMenu }) {
             <Icon name="clipboard" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">글 점검</span>
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={copyAll}>
+          <button type="button" className="btn btn-primary btn-sm !px-2 sm:!px-3" onClick={copyAll} aria-label="전체 복사">
             <Icon name="copy" className="h-3.5 w-3.5" />
-            전체 복사
+            <span className={theme === 'dot' ? 'hidden sm:inline' : ''}>전체 복사</span>
           </button>
         </div>
       </div>
@@ -908,19 +949,24 @@ function SyncDot() {
 }
 
 function MobileNav({ page, go }) {
+  const { theme } = useApp()
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e5e8eb] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+    <nav className="dot-nav fixed inset-x-0 bottom-0 z-30 border-t border-[#e5e8eb] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
       <div className="mx-auto flex max-w-[560px] items-stretch justify-between px-2">
         {NAV.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => go(item.id)}
-            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[12.5px] font-medium ${
-              page === item.id ? 'text-[#1b64da]' : 'text-[#8b95a1]'
+            className={`dot-nav-item flex flex-1 flex-col items-center gap-1 py-2.5 text-[12.5px] font-medium ${
+              page === item.id ? 'dot-nav-item-active text-[#1b64da]' : 'text-[#8b95a1]'
             }`}
           >
-            <Icon name={item.icon} className="h-[19px] w-[19px]" />
+            {theme === 'dot' ? (
+              <PixelIcon name={PIXEL_NAV[item.icon] || 'spark'} className="h-[19px] w-[19px]" />
+            ) : (
+              <Icon name={item.icon} className="h-[19px] w-[19px]" />
+            )}
             {item.label.replace('내 말투·템플릿', '말투')}
           </button>
         ))}

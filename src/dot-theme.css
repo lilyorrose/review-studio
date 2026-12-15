@@ -1,0 +1,823 @@
+/* =====================================================================
+   테마 — 감성 도트(dot) / 깔끔 프로(clean)
+   기본값은 dot. <html data-theme="dot|clean"> 하나로만 갈린다.
+   도트 규칙은 전부 [data-theme='dot'] 아래에만 있어서,
+   깔끔 프로는 예전 화면과 똑같이 남는다. (레이어 밖 CSS라 유틸리티보다 먼저 이긴다)
+   도트 글꼴: Galmuri11 (OFL, Lee Minseo) — 제목·간판·배지에만 쓰고 본문은 Pretendard 유지.
+   ===================================================================== */
+@font-face {
+  font-family: 'Galmuri11';
+  src: url('https://cdn.jsdelivr.net/npm/galmuri/dist/Galmuri11.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Galmuri11';
+  src: url('https://cdn.jsdelivr.net/npm/galmuri/dist/Galmuri11-Bold.woff2') format('woff2');
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-pixel: 'Galmuri11', 'Pretendard Variable', Pretendard, -apple-system, sans-serif;
+}
+
+[data-theme='dot'] {
+  --d-cream: #f6efe2;
+  --d-cream-2: #efe4ce;
+  --d-paper: #fffbf0;
+  --d-paper-2: #f8eed8;
+  --d-line: #e3d2b2;
+  --d-line-soft: #ecdfc4;
+  --d-wood: #6b4a32;
+  --d-wood-dark: #4e3624;
+  --d-wood-mid: #8c6547;
+  --d-ink: #3f2e21;
+  --d-ink-2: #6b5847;
+  --d-ink-3: #8a7a67;
+  --d-sage: #7c9a66;
+  --d-sage-dark: #5e7a4b;
+  --d-sage-soft: #eaf0df;
+  --d-mustard: #d9a24a;
+  --d-mustard-dark: #b07f2c;
+  --d-clay: #b85c4e;
+}
+
+/* ---------- 바탕 ---------- */
+[data-theme='dot'] body,
+[data-theme='dot'] .app-shell {
+  background-color: var(--d-cream);
+  background-image: radial-gradient(circle at 50% 50%, rgba(107, 74, 50, 0.06) 1px, transparent 1.15px),
+    linear-gradient(180deg, #f8f1e5 0%, #f3e9d7 100%);
+  background-size: 14px 14px, 100% 100%;
+  color: var(--d-ink);
+}
+
+[data-theme='dot'] ::selection {
+  background: #e7d7b4;
+  color: var(--d-wood-dark);
+}
+
+/* ---------- 글자 ---------- */
+[data-theme='dot'] h1 {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--d-ink);
+}
+[data-theme='dot'] h2 {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--d-ink);
+}
+[data-theme='dot'] .hint {
+  color: var(--d-ink-3);
+}
+[data-theme='dot'] .label,
+[data-theme='dot'] .dot-label {
+  color: var(--d-ink-2);
+}
+[data-theme='dot'] .pre {
+  color: #43332a;
+}
+
+/* ---------- 카드 ---------- */
+[data-theme='dot'] .card {
+  background: var(--d-paper);
+  border: 2px solid var(--d-line);
+  border-radius: 13px;
+  box-shadow: 0 2px 0 #eadcc0, 0 8px 20px rgba(107, 74, 50, 0.05);
+}
+[data-theme='dot'] .card-flat {
+  background: var(--d-paper);
+  border: 2px solid var(--d-line);
+  border-radius: 11px;
+}
+[data-theme='dot'] .dot-card-soft {
+  background: linear-gradient(152deg, #f3f0dc 0%, var(--d-paper) 62%) !important;
+}
+[data-theme='dot'] .dot-panel {
+  background: var(--d-paper-2) !important;
+  border-color: var(--d-line) !important;
+}
+[data-theme='dot'] .dot-divide,
+[data-theme='dot'] .dot-divide > * + * {
+  border-color: var(--d-line-soft) !important;
+}
+
+/* ---------- 버튼 ---------- */
+[data-theme='dot'] .btn {
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+[data-theme='dot'] .btn-primary {
+  background: var(--d-sage);
+  border-color: var(--d-sage-dark);
+  color: #fffdf3;
+  box-shadow: 0 2px 0 var(--d-sage-dark), inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  text-shadow: 0 1px 0 rgba(60, 80, 45, 0.35);
+}
+[data-theme='dot'] .btn-primary:hover:not(:disabled) {
+  background: #6e8c58;
+}
+[data-theme='dot'] .btn-soft {
+  background: #f4e8d0;
+  border-color: #e4d3b0;
+  color: var(--d-wood);
+  box-shadow: 0 2px 0 #e4d3b0;
+}
+[data-theme='dot'] .btn-soft:hover:not(:disabled) {
+  background: #f8eed8;
+  border-color: #d8c39a;
+}
+[data-theme='dot'] .btn-line {
+  background: var(--d-paper);
+  border-color: #dcc9a6;
+  color: var(--d-wood);
+  box-shadow: 0 2px 0 #e6d6b4;
+}
+[data-theme='dot'] .btn-line:hover:not(:disabled) {
+  background: #fdf7e9;
+  border-color: #cdb489;
+}
+[data-theme='dot'] .btn-danger {
+  background: #f8e7e1;
+  border-color: #e6c3b8;
+  color: #a8453a;
+  box-shadow: 0 2px 0 #e6c3b8;
+}
+[data-theme='dot'] .btn-danger:hover:not(:disabled) {
+  background: #f4dbd3;
+}
+[data-theme='dot'] .btn:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+[data-theme='dot'] .btn:focus-visible,
+[data-theme='dot'] .dot-tile:focus-visible {
+  outline: 2px solid var(--d-sage);
+  outline-offset: 2px;
+}
+
+/* ---------- 입력 ---------- */
+[data-theme='dot'] .input {
+  background: #fffdf6;
+  border: 2px solid var(--d-line);
+  border-radius: 10px;
+  color: var(--d-ink);
+}
+[data-theme='dot'] .input::placeholder {
+  color: #bcab92;
+}
+[data-theme='dot'] .input:focus {
+  border-color: var(--d-sage);
+  box-shadow: 0 0 0 3px #e8f0dc;
+}
+/* 본문 편집기처럼 테두리 없이 쓰는 칸은 그대로 둔다 */
+[data-theme='dot'] .input.border-0 {
+  border: 0;
+}
+[data-theme='dot'] .input.border-0:focus {
+  box-shadow: none;
+}
+[data-theme='dot'] input[type='range'],
+[data-theme='dot'] input[type='checkbox'],
+[data-theme='dot'] input[type='radio'] {
+  accent-color: #7c9a66;
+}
+[data-theme='dot'] .checkbox {
+  border-radius: 5px;
+  border: 2px solid #d3c1a2;
+  background: #fffdf6;
+}
+[data-theme='dot'] .checkbox.on {
+  background: var(--d-sage);
+  border-color: var(--d-sage-dark);
+}
+
+/* ---------- 칩·배지·막대 ---------- */
+[data-theme='dot'] .chip {
+  background: #f5ead4;
+  border: 1px solid #e4d3b0;
+  color: var(--d-ink-2);
+  border-radius: 7px;
+}
+[data-theme='dot'] .chip-brand {
+  background: var(--d-sage-soft);
+  border-color: #cddbb9;
+  color: var(--d-sage-dark);
+}
+[data-theme='dot'] .chip-warn {
+  background: #f8ecca;
+  border-color: #e6d09a;
+  color: #8a6a2a;
+}
+[data-theme='dot'] .chip-danger {
+  background: #f8e7e1;
+  border-color: #e6c3b8;
+  color: #a8453a;
+}
+[data-theme='dot'] .chip-ok {
+  background: var(--d-sage-soft);
+  border-color: #cddbb9;
+  color: #4e6b3e;
+}
+
+[data-theme='dot'] .ui-badge {
+  font-family: var(--font-pixel);
+  font-size: 12.5px;
+  font-weight: 400;
+  border-radius: 6px;
+  border: 1px solid #e0cfad;
+  background: #f8eed8;
+  color: #6b5847;
+  padding: 2px 6px;
+  letter-spacing: 0.01em;
+}
+[data-theme='dot'] .ui-badge[data-tone='brand'] {
+  background: var(--d-sage-soft);
+  border-color: #c8d8b4;
+  color: #4e6b3e;
+}
+[data-theme='dot'] .ui-badge[data-tone='ok'] {
+  background: #e4efdb;
+  border-color: #bfd3ad;
+  color: #3f6034;
+}
+[data-theme='dot'] .ui-badge[data-tone='warn'] {
+  background: #f8ecca;
+  border-color: #e3cb96;
+  color: #8a6a2a;
+}
+[data-theme='dot'] .ui-badge[data-tone='danger'] {
+  background: #f8e7e1;
+  border-color: #e2c2b8;
+  color: #a8453a;
+}
+
+[data-theme='dot'] .ui-bar {
+  background: #e9dcc0;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(107, 74, 50, 0.14);
+}
+[data-theme='dot'] .ui-bar-fill {
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 253, 244, 0.55) 0 1px,
+    rgba(255, 253, 244, 0) 1px 5px
+  );
+}
+[data-theme='dot'] .ui-bar-fill[data-tone='brand'] {
+  background-color: #7c9a66;
+}
+[data-theme='dot'] .ui-bar-fill[data-tone='ok'] {
+  background-color: #5e8c5a;
+}
+[data-theme='dot'] .ui-bar-fill[data-tone='warn'] {
+  background-color: #d9a24a;
+}
+[data-theme='dot'] .ui-bar-fill[data-tone='danger'] {
+  background-color: #b85c4e;
+}
+[data-theme='dot'] .ui-bar-fill[data-tone='gray'] {
+  background-color: #c9b58f;
+}
+
+/* ---------- 탭·세그먼트·체크박스 목록 ---------- */
+[data-theme='dot'] .seg {
+  background: #efe4ce;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(107, 74, 50, 0.08);
+}
+[data-theme='dot'] .seg-item {
+  border-radius: 7px;
+  color: var(--d-ink-2);
+}
+[data-theme='dot'] .seg-item.active {
+  background: var(--d-paper);
+  color: var(--d-wood-dark);
+  box-shadow: 0 1px 0 #d8c6a3, inset 0 0 0 1px #e6d6b4;
+}
+[data-theme='dot'] .seg-item:hover:not(.active) {
+  color: var(--d-wood);
+}
+
+/* ---------- 사이드바·상단바·하단 탭 ---------- */
+[data-theme='dot'] .dot-side .card {
+  background: linear-gradient(180deg, #fffbf0 0%, #f7ecd6 100%);
+  border-color: #dcc6a0;
+}
+[data-theme='dot'] .nav-item {
+  color: var(--d-ink-2);
+  border-radius: 8px;
+}
+[data-theme='dot'] .nav-item:hover {
+  background: #f5ead4;
+  color: var(--d-wood-dark);
+}
+[data-theme='dot'] .nav-item.active {
+  background: #eef3e4;
+  color: #46613a;
+  box-shadow: inset 3px 0 0 var(--d-sage);
+}
+[data-theme='dot'] .nav-item.active svg {
+  color: #46613a;
+}
+[data-theme='dot'] .brand-mark {
+  background: linear-gradient(180deg, #8c6547, #6b4a32);
+  border: 2px solid #4e3624;
+  border-radius: 8px;
+  color: #fff3da;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+[data-theme='dot'] .dot-topbar .card {
+  background: #fffbf0;
+  border-color: #dcc6a0;
+  box-shadow: 0 2px 0 #e8d9bc;
+}
+[data-theme='dot'] .dot-topbar select {
+  color: var(--d-ink);
+  font-family: var(--font-pixel);
+  font-size: 17px;
+}
+[data-theme='dot'] .dot-brand {
+  font-family: var(--font-pixel);
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+}
+[data-theme='dot'] .dot-nav {
+  background: rgba(251, 243, 225, 0.96);
+  border-top: 2px solid #dcc6a0;
+}
+[data-theme='dot'] .dot-nav-item {
+  color: var(--d-ink-3);
+}
+[data-theme='dot'] .dot-nav-item-active {
+  color: #4e6b3e;
+  box-shadow: inset 0 3px 0 var(--d-sage);
+}
+
+/* ---------- 알림·모달 ---------- */
+[data-theme='dot'] .dot-toast {
+  background: #4e3624;
+  border: 2px solid #6b4a32;
+  border-radius: 10px;
+  color: #fff6e4;
+  box-shadow: 0 4px 0 rgba(78, 54, 36, 0.25), 0 10px 24px rgba(60, 40, 26, 0.22);
+}
+[data-theme='dot'] .dot-modal {
+  background: var(--d-paper);
+  border: 3px solid #dcc6a0;
+  box-shadow: 0 6px 0 #e2d1ae, 0 24px 48px rgba(60, 40, 26, 0.22);
+}
+[data-theme='dot'] .dot-modal-head {
+  border-bottom: 2px dashed #e2d1ae;
+}
+[data-theme='dot'] .dot-modal-foot {
+  background: #f8eed8;
+  border-top: 2px dashed #e2d1ae;
+}
+
+/* ---------- 도트 타일 (모드·단계 카드) ---------- */
+[data-theme='dot'] .dot-tile {
+  background: #f7ebd3;
+  border: 2px solid #ddc8a2;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #fffbf0, 0 2px 0 #e2cfac;
+  color: #4a382a;
+}
+[data-theme='dot'] .dot-tile:hover {
+  background: #fbf2de;
+  border-color: #cfb689;
+}
+[data-theme='dot'] .dot-tile[data-active='true'] {
+  background: #f1f6e7;
+  border-color: var(--d-sage);
+  box-shadow: inset 0 0 0 2px #fffdf3, 0 2px 0 #6e8c58;
+}
+[data-theme='dot'] .dot-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: #fffbf0;
+  border: 1px solid #e4d3b0;
+  color: #8c6547;
+  box-shadow: inset 0 -2px 0 #f0e3c9;
+}
+[data-theme='dot'] .dot-tile-icon-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+[data-theme='dot'] .dot-tile[data-active='true'] .dot-tile-icon {
+  color: #5e7c4b;
+  border-color: #c8d8b4;
+  background: #fbfdf5;
+}
+[data-theme='dot'] .dot-tile-label {
+  font-family: var(--font-pixel);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+[data-theme='dot'] .dot-tile-desc {
+  font-family: var(--font-pixel);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #8a7a67;
+  letter-spacing: 0.01em;
+}
+[data-theme='dot'] .dot-tile[data-active='true'] .dot-tile-label {
+  color: #46613a;
+}
+[data-theme='dot'] .dot-stage-no {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #a08a70;
+}
+[data-theme='dot'] .dot-tile[data-active='true'] .dot-stage-no {
+  color: #6f8a5c;
+}
+[data-theme='dot'] .dot-tile-check {
+  background: var(--d-sage);
+  border: 1px solid var(--d-sage-dark);
+  border-radius: 5px;
+  color: #fffdf3;
+}
+
+/* ---------- 도트 히어로 ---------- */
+[data-theme='dot'] .dot-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 3px solid var(--d-wood);
+  background: linear-gradient(180deg, #bfe1f2 0%, #d6edf6 46%, #e7f3f4 68%, #eef6ec 100%);
+  box-shadow: inset 0 0 0 2px #a9805c, 0 3px 0 #4e3624, 0 12px 24px rgba(107, 74, 50, 0.12);
+}
+[data-theme='dot'] .dot-hero-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+[data-theme='dot'] .dot-cloud {
+  position: absolute;
+  display: block;
+  height: auto;
+}
+[data-theme='dot'] .dot-cloud-1 {
+  left: 5%;
+  top: 24px;
+  width: 58px;
+}
+[data-theme='dot'] .dot-cloud-2 {
+  right: 7%;
+  top: 44px;
+  width: 42px;
+}
+[data-theme='dot'] .dot-cloud-3 {
+  left: 42%;
+  top: 16px;
+  width: 32px;
+  opacity: 0.85;
+}
+[data-theme='dot'] .dot-hero-body {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 30px 16px 158px;
+  text-align: center;
+}
+[data-theme='dot'] .dot-sign {
+  display: inline-block;
+  filter: drop-shadow(0 4px 0 rgba(78, 54, 36, 0.18));
+}
+[data-theme='dot'] .dot-sign-plank {
+  position: relative;
+  display: inline-block;
+  padding: 9px 20px 10px;
+  border-radius: 7px;
+  border: 3px solid #5a3f2b;
+  background: linear-gradient(180deg, #96704e 0%, #85603f 46%, #754f33 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 214, 0.28), inset 0 -3px 0 rgba(60, 40, 26, 0.32);
+}
+[data-theme='dot'] .dot-sign-plank::before {
+  content: '';
+  position: absolute;
+  inset: 5px 6px;
+  border-radius: 3px;
+  border-top: 1px solid rgba(255, 236, 200, 0.16);
+  border-bottom: 1px solid rgba(60, 40, 26, 0.18);
+  pointer-events: none;
+}
+[data-theme='dot'] .dot-sign-title {
+  position: relative;
+  display: block;
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  font-size: clamp(18px, 4.4vw, 26px);
+  line-height: 1.3;
+  letter-spacing: 0.015em;
+  color: #fff6e2;
+  text-shadow: 0 2px 0 rgba(70, 46, 30, 0.6);
+  word-break: keep-all;
+}
+[data-theme='dot'] .dot-hero-sub {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(255, 251, 240, 0.72);
+  border: 1px solid rgba(107, 74, 50, 0.16);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #4f5f43;
+  word-break: keep-all;
+}
+[data-theme='dot'] .dot-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+}
+[data-theme='dot'] .dot-hero-count {
+  font-family: var(--font-pixel);
+  font-size: 11.5px;
+  color: #6b5847;
+  background: rgba(255, 251, 240, 0.7);
+  border: 1px solid rgba(107, 74, 50, 0.14);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+[data-theme='dot'] .dot-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 136px;
+}
+[data-theme='dot'] .dot-hero-sprites {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+[data-theme='dot'] .dot-hero-sprites svg {
+  position: absolute;
+  display: block;
+  height: auto;
+}
+[data-theme='dot'] .dot-sprite-flowers {
+  left: 4%;
+  bottom: 22px;
+  width: 64px;
+}
+[data-theme='dot'] .dot-sprite-bush:nth-of-type(2) {
+  left: 10%;
+  bottom: 24px;
+  width: 46px;
+}
+[data-theme='dot'] .dot-sprite-tree:nth-of-type(3) {
+  left: 14%;
+  bottom: 28px;
+  width: 58px;
+}
+[data-theme='dot'] .dot-sprite-pond {
+  left: 27%;
+  bottom: 12px;
+  width: 96px;
+}
+[data-theme='dot'] .dot-sprite-bush:nth-of-type(5) {
+  left: 41%;
+  bottom: 20px;
+  width: 36px;
+}
+[data-theme='dot'] .dot-sprite-fence {
+  left: 56%;
+  bottom: 18px;
+  width: 84px;
+}
+[data-theme='dot'] .dot-sprite-house {
+  left: 64%;
+  bottom: 16px;
+  width: 108px;
+}
+[data-theme='dot'] .dot-sprite-tree:nth-of-type(8) {
+  left: 83%;
+  bottom: 24px;
+  width: 48px;
+}
+[data-theme='dot'] .dot-sprite-bush:nth-of-type(9) {
+  left: 91%;
+  bottom: 18px;
+  width: 38px;
+}
+
+@media (max-width: 640px) {
+  [data-theme='dot'] .dot-hero-body {
+    padding: 20px 12px 116px;
+    gap: 9px;
+  }
+  [data-theme='dot'] .dot-hills {
+    height: 96px;
+  }
+  [data-theme='dot'] .dot-sign-plank {
+    padding: 8px 14px 9px;
+  }
+  [data-theme='dot'] .dot-cloud-3 {
+    display: none;
+  }
+  [data-theme='dot'] .dot-cloud-1 {
+    top: 14px;
+    width: 38px;
+  }
+  [data-theme='dot'] .dot-cloud-2 {
+    top: 26px;
+    width: 28px;
+  }
+  [data-theme='dot'] .dot-sprite-flowers {
+    display: none;
+  }
+  [data-theme='dot'] .dot-sprite-bush:nth-of-type(2) {
+    left: 4%;
+    bottom: 16px;
+    width: 30px;
+  }
+  [data-theme='dot'] .dot-sprite-tree:nth-of-type(3) {
+    left: 10%;
+    bottom: 20px;
+    width: 38px;
+  }
+  [data-theme='dot'] .dot-sprite-pond {
+    left: 25%;
+    bottom: 9px;
+    width: 64px;
+  }
+  [data-theme='dot'] .dot-sprite-bush:nth-of-type(5) {
+    left: 44%;
+    bottom: 14px;
+    width: 24px;
+  }
+  [data-theme='dot'] .dot-sprite-fence {
+    display: none;
+  }
+  [data-theme='dot'] .dot-sprite-house {
+    left: 64%;
+    bottom: 12px;
+    width: 74px;
+  }
+  [data-theme='dot'] .dot-sprite-tree:nth-of-type(8) {
+    display: none;
+  }
+  [data-theme='dot'] .dot-sprite-bush:nth-of-type(9) {
+    display: none;
+  }
+}
+
+/* ---------- 스크롤바 ---------- */
+[data-theme='dot'] .thin-scroll::-webkit-scrollbar-thumb {
+  background: #d9c39a;
+}
+
+/* ---------- 화면 곳곳에 박힌 색을 크림·우드 톤으로 물들인다 ----------
+   (깔끔 프로는 이 블록의 영향을 받지 않는다) */
+[data-theme='dot'] .text-\[\#191f28\] {
+  color: #3d2c1f;
+}
+[data-theme='dot'] .text-\[\#333d4b\] {
+  color: #4a382a;
+}
+[data-theme='dot'] .text-\[\#4e5968\] {
+  color: #6b5847;
+}
+[data-theme='dot'] .text-\[\#6b7684\] {
+  color: #7c6a56;
+}
+[data-theme='dot'] .text-\[\#8b95a1\] {
+  color: #8a7a67;
+}
+[data-theme='dot'] .text-\[\#b0b8c1\] {
+  color: #b3a28b;
+}
+[data-theme='dot'] .text-\[\#d1d6db\] {
+  color: #d3c1a2;
+}
+[data-theme='dot'] .text-\[\#1b64da\],
+[data-theme='dot'] .text-\[\#3182f6\],
+[data-theme='dot'] .text-\[\#2b6fd6\],
+[data-theme='dot'] .text-\[\#5b7fae\] {
+  color: #4e6b3e;
+}
+[data-theme='dot'] .text-\[\#2f855a\],
+[data-theme='dot'] .text-\[\#1f6b45\],
+[data-theme='dot'] .text-\[\#2f6b47\] {
+  color: #3f6034;
+}
+[data-theme='dot'] .text-\[\#b9473f\],
+[data-theme='dot'] .text-\[\#8a3c34\] {
+  color: #a8453a;
+}
+
+[data-theme='dot'] .border-\[\#e5e8eb\] {
+  border-color: #e3d2b2;
+}
+[data-theme='dot'] .border-\[\#f2f4f6\] {
+  border-color: #ecdfc4;
+}
+[data-theme='dot'] .border-\[\#d1d6db\] {
+  border-color: #d3c1a2;
+}
+[data-theme='dot'] .border-\[\#3182f6\] {
+  border-color: #7c9a66;
+}
+[data-theme='dot'] .border-\[\#cfe0fb\] {
+  border-color: #c8d8b4;
+}
+[data-theme='dot'] .divide-\[\#f2f4f6\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #ecdfc4;
+}
+
+[data-theme='dot'] .bg-\[\#f9fafb\],
+[data-theme='dot'] .bg-\[\#f7f8fa\] {
+  background-color: #f7eeda;
+}
+[data-theme='dot'] .bg-\[\#fbfcfd\] {
+  background-color: #fdf7e9;
+}
+[data-theme='dot'] .bg-\[\#f2f4f6\] {
+  background-color: #efe4ce;
+}
+[data-theme='dot'] .bg-\[\#e8f3ff\] {
+  background-color: #eaf0df;
+}
+[data-theme='dot'] .bg-\[\#f5f9ff\] {
+  background-color: #f1f6e7;
+}
+[data-theme='dot'] .bg-\[\#f2f7ff\] {
+  background-color: #f0f5e6;
+}
+[data-theme='dot'] .bg-\[\#e5e8eb\] {
+  background-color: #e3d2b2;
+}
+[data-theme='dot'] .bg-\[\#f1f7f3\],
+[data-theme='dot'] .bg-\[\#eaf5ee\],
+[data-theme='dot'] .bg-\[\#f6fbf7\] {
+  background-color: #e8f1de;
+}
+[data-theme='dot'] .bg-\[\#fbf3f2\],
+[data-theme='dot'] .bg-\[\#fdf6f5\],
+[data-theme='dot'] .bg-\[\#fdf1ef\] {
+  background-color: #f8e7e1;
+}
+[data-theme='dot'] .bg-\[\#3182f6\] {
+  background-color: #7c9a66;
+}
+[data-theme='dot'] .bg-\[\#d1d6db\] {
+  background-color: #d3c1a2;
+}
+[data-theme='dot'] .hover\:bg-\[\#fbfcfd\]:hover {
+  background-color: #fdf7e9;
+}
+[data-theme='dot'] .hover\:bg-\[\#f9fafb\]:hover {
+  background-color: #f7eeda;
+}
+
+/* 투명도 붙은 색 클래스(text-[#...]/90 같은 것) */
+[data-theme='dot'] [class*='text-[#5b7fae]'] {
+  color: #6f7d63;
+}
+[data-theme='dot'] [class*='text-[#8a3c34]'],
+[data-theme='dot'] [class*='text-[#b9473f]'] {
+  color: #a8453a;
+}
+[data-theme='dot'] [class*='text-[#8f6623]'] {
+  color: #8a6a2a;
+}
+[data-theme='dot'] [class*='text-[#3182f6]'] {
+  color: #4e6b3e;
+}
+[data-theme='dot'] [class*='bg-[#1b64da]'] {
+  background-color: #5e7a4b;
+}

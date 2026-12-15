@@ -2,6 +2,7 @@ import React from 'react'
 import { useApp } from '../context.js'
 import { Badge } from '../ui.jsx'
 import ModeSwitch from '../components/ModeSwitch.jsx'
+import PixelIcon from '../components/PixelIcon.jsx'
 import Step1 from '../components/Step1.jsx'
 import PromoStep1 from '../components/PromoStep1.jsx'
 import Step2 from '../components/Step2.jsx'
@@ -15,18 +16,21 @@ const STEPS = {
       label: '한 번에 시작',
       short: '0. 한 번에',
       desc: '말투·링크·길이·생성',
+      icon: 'spark',
     },
     {
       n: 1,
       label: '안내문 · 메모 · 만들기',
       short: '1. 입력',
       desc: '안내문·플레이스·메모·생성',
+      icon: 'note',
     },
     {
       n: 2,
       label: '원고 검수 · 썸네일',
       short: '2. 검수',
       desc: '원고·검수·썸네일',
+      icon: 'check',
     },
   ],
   promo: [
@@ -35,12 +39,14 @@ const STEPS = {
       label: '기본 설정 · 오늘 이야기 · 만들기',
       short: '1. 기본 설정',
       desc: '상호·키워드·메모·생성',
+      icon: 'store',
     },
     {
       n: 2,
       label: '원고 검수 · 썸네일',
       short: '2. 검수',
       desc: '원고·검수·썸네일',
+      icon: 'check',
     },
   ],
   photo: [
@@ -49,18 +55,20 @@ const STEPS = {
       label: '사진 · 소감 · 만들기',
       short: '1. 사진·소감',
       desc: '사진·링크·음성·생성',
+      icon: 'camera',
     },
     {
       n: 2,
       label: '원고 검수 · 썸네일',
       short: '2. 검수',
       desc: '원고·검수·썸네일',
+      icon: 'check',
     },
   ],
 }
 
 export default function Studio() {
-  const { campaign, patch, analysis, mode } = useApp()
+  const { campaign, patch, analysis, mode, theme } = useApp()
   if (!campaign) return null
   const promo = mode === 'promo'
   const photo = mode === 'photo'
@@ -109,27 +117,48 @@ export default function Studio() {
                 key={s.n}
                 type="button"
                 onClick={() => patch({ step: s.n })}
-                className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                data-active={active}
+                className={`dot-tile rounded-xl border px-2.5 py-2 text-left transition-colors ${
                   active ? 'border-[#3182f6] bg-[#f5f9ff]' : 'border-[#e5e8eb] bg-white hover:bg-[#fbfcfd]'
                 }`}
                 aria-current={active ? 'step' : undefined}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[13px] font-bold ${
-                      active ? 'bg-[#3182f6] text-white' : 'bg-[#f2f4f6] text-[#6b7684]'
-                    }`}
-                  >
-                    {s.n}
-                  </span>
-                  <span
-                    className={`min-w-0 truncate text-[13.5px] font-semibold ${active ? 'text-[#1b64da]' : 'text-[#333d4b]'}`}
-                  >
-                    <span className="sm:hidden">{s.short}</span>
-                    <span className="hidden sm:inline">{s.label}</span>
-                  </span>
-                </span>
-                <span className="hint mt-0.5 hidden truncate sm:block">{s.desc}</span>
+                {theme === 'dot' ? (
+                  <>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="dot-tile-icon dot-tile-icon-sm">
+                        <PixelIcon name={s.icon || 'spark'} className="h-[13px] w-[13px]" />
+                      </span>
+                      <span className="dot-tile-label min-w-0 truncate">
+                        <span className="sm:hidden">{s.short}</span>
+                        <span className="hidden sm:inline">{s.label}</span>
+                      </span>
+                    </span>
+                    <span className="mt-1 flex items-center justify-between gap-1">
+                      <span className="dot-tile-desc min-w-0 truncate">{s.desc}</span>
+                      <span className="dot-stage-no flex-none">STAGE {s.n}</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[13px] font-bold ${
+                          active ? 'bg-[#3182f6] text-white' : 'bg-[#f2f4f6] text-[#6b7684]'
+                        }`}
+                      >
+                        {s.n}
+                      </span>
+                      <span
+                        className={`min-w-0 truncate text-[13.5px] font-semibold ${active ? 'text-[#1b64da]' : 'text-[#333d4b]'}`}
+                      >
+                        <span className="sm:hidden">{s.short}</span>
+                        <span className="hidden sm:inline">{s.label}</span>
+                      </span>
+                    </span>
+                    <span className="hint mt-0.5 hidden truncate sm:block">{s.desc}</span>
+                  </>
+                )}
               </button>
             )
           })}

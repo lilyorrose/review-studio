@@ -66,11 +66,12 @@ function Bush() {
 function Pond() {
   return (
     <svg viewBox="0 0 18 6" className="dot-sprite-pond" shapeRendering="crispEdges" aria-hidden="true">
-      <rect x="2" y="1" width="14" height="1" fill="#A6D2E2" />
-      <rect x="1" y="2" width="16" height="3" fill="#7FB6CC" />
-      <rect x="4" y="1" width="5" height="1" fill="#E8F6FB" />
-      <rect x="3" y="4" width="12" height="1" fill="#5E9CB5" />
-      <rect x="11" y="2" width="4" height="1" fill="#A6D2E2" />
+      <rect x="5" y="0" width="8" height="1" fill="#C7E4EE" />
+      <rect x="3" y="1" width="12" height="1" fill="#A6D2E2" />
+      <rect x="2" y="2" width="14" height="2" fill="#7FB6CC" />
+      <rect x="4" y="2" width="4" height="1" fill="#E8F6FB" />
+      <rect x="4" y="4" width="10" height="1" fill="#6BA8C0" />
+      <rect x="6" y="5" width="6" height="1" fill="#5E9CB5" />
     </svg>
   )
 }
@@ -102,7 +103,7 @@ function Fence() {
 
 function Hills() {
   const tufts = []
-  for (let i = 0; i < 60; i += 1) tufts.push(4 + i * 10)
+  for (let i = 0; i < 28; i += 1) tufts.push(5 + i * 21)
   return (
     <svg
       viewBox="0 0 600 90"
@@ -111,31 +112,42 @@ function Hills() {
       shapeRendering="crispEdges"
       aria-hidden="true"
     >
-      {/* 먼 산 */}
+      {/* 먼 산 — 낮고 완만한 능선 */}
       <polygon
-        points="0,90 0,30 70,30 70,22 150,22 150,30 240,30 240,18 320,18 320,28 400,28 400,22 470,22 470,32 545,32 545,24 600,24 600,90"
-        fill="#A8CB88"
+        points="0,90 0,30 30,30 30,24 60,24 60,30 90,30 90,20 120,20 120,16 150,16 150,22 180,22 180,30 215,30 215,24 250,24 250,18 285,18 285,26 315,26 315,32 350,32 350,26 385,26 385,20 420,20 420,14 455,14 455,24 485,24 485,30 520,30 520,24 555,24 555,32 600,32 600,90"
+        fill="#AACD8A"
       />
+      {/* 가운데 언덕 — 조금 진한 초록 */}
       <polygon
-        points="0,90 0,38 60,38 60,32 140,32 140,40 230,40 230,34 300,34 300,42 390,42 390,36 470,36 470,44 550,44 550,38 600,38 600,90"
-        fill="#8FB873"
+        points="0,90 0,40 40,40 40,34 80,34 80,42 120,42 120,36 160,36 160,44 200,44 200,38 240,38 240,46 280,46 280,40 320,40 320,48 360,48 360,42 400,42 400,36 440,36 440,44 480,44 480,38 520,38 520,46 560,46 560,40 600,40 600,90"
+        fill="#90B974"
       />
-      {/* 가운데 언덕 */}
-      <polygon
-        points="0,90 0,50 90,50 90,46 190,46 190,52 280,52 280,48 370,48 370,52 460,52 460,48 540,48 540,52 600,52 600,90"
-        fill="#7BA45C"
-      />
+      {/* 먼 나무숲 */}
+      {[18, 88, 152, 218, 240, 302, 374, 432, 486, 548].map((x) => (
+        <g key={`tree${x}`} fill="#78A45E">
+          <rect x={x} y="34" width="4" height="4" />
+          <rect x={x - 3} y="36" width="10" height="4" />
+          <rect x={x + 1} y="40" width="2" height="6" />
+        </g>
+      ))}
       {/* 앞 잔디 */}
-      <rect x="0" y="54" width="600" height="36" fill="#82A961" />
-      <rect x="0" y="54" width="600" height="2" fill="#5F8A46" />
+      <rect x="0" y="48" width="600" height="42" fill="#82A961" />
+      <polygon
+        points="0,48 30,48 30,52 70,52 70,48 110,48 110,54 150,54 150,48 200,48 200,52 250,52 250,48 300,48 300,54 350,54 350,48 400,48 400,52 445,52 445,48 500,48 500,54 545,54 545,48 600,48 600,90 0,90"
+        fill="#7BA25A"
+      />
+      <rect x="0" y="48" width="600" height="2" fill="#5F8A46" />
       {tufts.map((x) => (
-        <rect key={`t${x}`} x={x} y="57" width="4" height="2" fill="#5F8A46" opacity="0.55" />
+        <g key={`t${x}`} fill="#5F8A46" opacity="0.5">
+          <rect x={x} y="58" width="2" height="3" />
+          <rect x={x + 3} y="59" width="2" height="2" />
+        </g>
       ))}
       {tufts.map((x) => (
-        <rect key={`u${x}`} x={x + 5} y="64" width="3" height="1" fill="#98BF74" opacity="0.7" />
+        <rect key={`u${x}`} x={x + 9} y="66" width="3" height="1" fill="#98BF74" opacity="0.55" />
       ))}
-      {tufts.map((x) => (
-        <rect key={`v${x}`} x={x + 2} y="70" width="2" height="1" fill="#6D9750" opacity="0.5" />
+      {[70, 250, 430, 520].map((x) => (
+        <rect key={`p${x}`} x={x} y="74" width="26" height="2" fill="#759C55" opacity="0.45" />
       ))}
       <rect x="0" y="86" width="600" height="4" fill="#6D9750" />
       {/* 흙길 */}

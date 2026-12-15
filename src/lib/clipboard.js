@@ -25,6 +25,21 @@ export async function copyText(text) {
   }
 }
 
+export function downloadDataUrl(filename, dataUrl) {
+  if (!dataUrl) return false
+  try {
+    const a = document.createElement('a')
+    a.href = dataUrl
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    return true
+  } catch (err) {
+    return false
+  }
+}
+
 export function downloadJson(filename, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: 'application/json;charset=utf-8',

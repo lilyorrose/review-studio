@@ -5,11 +5,23 @@
 // 2) 올린 순서가 글의 순서다 — [사진] 자리도 같은 순서로 나간다.
 // 3) 캡션은 내가 적은 말만 쓴다. 캡션이 없으면 사진을 본 것처럼 묘사하지 않는다.
 //    (내장 생성기는 캡션·소감·업체 정보만 사실로 쓴다)
+// 4) 보정·모자이크(edit)는 값만 저장한다. 화면 미리보기는 보정을 걸어 다시 그려서 보여 준다.
+import {
+  BLOG_PHOTO,
+  autoEdit,
+  editPixels,
+  hasEdit,
+  normalizeEdit,
+  photoDataUrl,
+  photoFileName,
+  rememberSource,
+  sourceOf,
+} from './photoEdit.js'
 
 export const MAX_PHOTOS = 30
 
 // 저장 공간(localStorage 5MB)을 아끼려고 긴 쪽 420px · JPEG 62%로 줄여 둔다.
-export const THUMB = { max: 420, quality: 0.62 }
+export const THUMB = { max: BLOG_PHOTO.thumb.max, quality: BLOG_PHOTO.thumb.quality }
 
 let seq = 0
 const photoId = () =>
@@ -22,6 +34,7 @@ export const newPhoto = (patch = {}) => ({
   thumb: '', // 미리보기용 data URL (작은 크기)
   w: 0,
   h: 0,
+  edit: autoEdit(), // 새 사진은 자동 보정이 켜진 채로 온다 (한 번에 끌 수 있다)
   ...patch,
 })
 
@@ -98,8 +111,10 @@ function loadImage(url) {
 }
 
 async function readOne(file) {
-  const base = { id: photoId(), name: file.name || '사진', caption: '', thumb: '', w: 0, h: 0 }
+  const base = newPhoto({ name: file.name || '사진' })
   if (typeof document === 'undefined') return base
+  // 원본은 메모리에만 남겨 둔다 — 내보낼 때(가로 860px) 다시 그려야 해서.
+  rememberSource(base.id, file)
   const url = URL.createObjectURL(file)
   try {
     const img = await loadImage(url)
@@ -111,6 +126,12 @@ async function readOne(file) {
     canvas.height = Math.max(1, Math.round(h * scale))
     const ctx = canvas.getContext('2d')
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    // 미리보기도 보정·모자이크를 걸어 둔다 — 저장할 결과와 같은 모습으로 보이게.
+    if (hasEdit(base.edit)) {
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      editPixels(pixels, base.edit)
+      ctx.putImageData(pixels, 0, 0)
+    }
     const thumb = canvas.toDataURL('image/jpeg', THUMB.quality)
     return { ...base, thumb, w, h }
   } catch (err) {
@@ -121,7 +142,29 @@ async function readOne(file) {
 }
 
 /**
- * 고른 사진 파일들을 순서대로 읽어 썸네일을 만든다.
+ * 보정·모자이크를 바꾼 뒤 미리보기를 다시 그린다.
+ * 원본이 메모리에 있으면 원본에서(깨끗하게), 없으면 지금 미리보기에서 다시 그린다.
+ */
+export async function refreshThumb(photo) {
+  const next = { ...photo, edit: normalizeEdit(photo?.edit) }
+  const source = sourceOf(next.id)
+  if (!source || typeof document === 'undefined') return next
+  try {
+    const url = await photoDataUrl(next, { maxWidth: THUMB.max, quality: THUMB.quality })
+    return { ...next, thumb: url }
+  } catch (err) {
+    return next
+  }
+}
+
+/** 사진 한 장을 블로그 크기(가로 860px)로 내보낸다. */
+export async function exportPhoto(photo, index = 0) {
+  const dataUrl = await photoDataUrl(photo, { maxWidth: BLOG_PHOTO.width, quality: BLOG_PHOTO.quality })
+  return { name: photoFileName(photo, index), dataUrl, width: BLOG_PHOTO.width }
+}
+
+/**
+ * 사진 파일을 읽어 썸네일과 원본 기억을 만든다.
  * @returns {{ photos: object[], skipped: number, notImage: number }}
  */
 export async function readPhotoFiles(fileList, { existing = 0 } = {}) {

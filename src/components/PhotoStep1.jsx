@@ -12,7 +12,10 @@ import {
 } from '../lib/campaignInfo.js'
 import { parseNotice } from '../lib/parse.js'
 import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
-import { MAX_PHOTOS, THUMB, captionOf, movePhoto, readPhotoFiles } from '../lib/photo.js'
+import { MAX_PHOTOS, THUMB, captionOf, movePhoto, readPhotoFiles, refreshThumb, exportPhoto } from '../lib/photo.js'
+import { BLOG_PHOTO, autoEdit, editLabel, emptyEdit, sourceOf } from '../lib/photoEdit.js'
+import { downloadDataUrl } from '../lib/clipboard.js'
+import PhotoEditor from './PhotoEditor.jsx'
 import { buildPhotoDraft, photoExtras } from '../lib/photoDraft.js'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
@@ -31,6 +34,9 @@ export default function PhotoStep1() {
   const [campaignBusy, setCampaignBusy] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
+  const [editorIndex, setEditorIndex] = useState(null)
+  const [tuningAll, setTuningAll] = useState(false)
+  const [savingAll, setSavingAll] = useState(false)
 
   const photos = campaign.photos || []
   const cond = campaign.conditions || {}
@@ -89,6 +95,75 @@ export default function PhotoStep1() {
 
   const shiftPhoto = (index, delta) =>
     patch((c) => ({ photos: movePhoto(c.photos || [], index, delta) }))
+
+  /* ------------------------------------------------------------------ */
+  /* 사진 보정·모자이크·내보내기                                            */
+  /* ------------------------------------------------------------------ */
+  const savePhotoEdit = async (index, nextEdit) => {
+    const target = (photos || [])[index]
+    if (!target) return
+    const next = { ...target, edit: nextEdit }
+    updatePhoto(index, { edit: nextEdit })
+    const refreshed = await refreshThumb(next)
+    if (refreshed.thumb && refreshed.thumb !== target.thumb) updatePhoto(index, { thumb: refreshed.thumb })
+    showToast(nextEdit.on || nextEdit.mosaic.length ? '보정을 저장했어요. 블로그용 크기로 나갈 때 그대로 적용돼요.' : '보정을 지웠어요.')
+  }
+
+  const tuneAll = async (makeEdit, doneText) => {
+    if (!photos.length) return
+    setTuningAll(true)
+    try {
+      for (let i = 0; i < photos.length; i += 1) {
+        const photo = photos[i]
+        const next = { ...photo, edit: makeEdit(photo) }
+        updatePhoto(i, { edit: next.edit })
+        const refreshed = await refreshThumb(next)
+        if (refreshed.thumb && refreshed.thumb !== photo.thumb) updatePhoto(i, { thumb: refreshed.thumb })
+      }
+      showToast(doneText)
+    } finally {
+      setTuningAll(false)
+    }
+  }
+
+  const enhanceAll = () =>
+    tuneAll(
+      (photo) => ({ ...autoEdit(), mosaic: (photo.edit?.mosaic || []).map((r) => r) }),
+      `사진 ${photos.length}장에 자동 보정을 걸었어요. 사진을 눌러 한 장씩 다듬을 수 있어요.`
+    )
+
+  const clearAllEdits = () =>
+    tuneAll(
+      (photo) => ({ ...emptyEdit(), mosaic: photo.edit?.mosaic || [] }),
+      '보정을 모두 껐어요. 모자이크는 그대로 두었어요.'
+    )
+
+  const saveAllPhotos = async () => {
+    if (!photos.length) return
+    setSavingAll(true)
+    let saved = 0
+    let lowRes = 0
+    try {
+      for (let i = 0; i < photos.length; i += 1) {
+        const photo = photos[i]
+        try {
+          const { name, dataUrl } = await exportPhoto(photo, i)
+          if (downloadDataUrl(name, dataUrl)) saved += 1
+          if (!sourceOf(photo.id)) lowRes += 1
+        } catch (err) {
+          // 이 사진은 건너뛴다
+        }
+        await new Promise((resolve) => setTimeout(resolve, 220))
+      }
+      showToast(
+        `${saved}장을 블로그용(가로 ${BLOG_PHOTO.width}px)으로 저장했어요.${
+          lowRes ? ` 원본이 없는 ${lowRes}장은 미리보기 크기로 저장됐어요.` : ''
+        }`
+      )
+    } finally {
+      setSavingAll(false)
+    }
+  }
 
   /* ------------------------------------------------------------------ */
   /* 업체·체험단 링크                                                     */
@@ -289,6 +364,11 @@ export default function PhotoStep1() {
                       <span className="absolute left-1.5 top-1.5 rounded-md bg-[#191f28]/75 px-1.5 py-0.5 text-[12.5px] font-bold text-white">
                         {i + 1}
                       </span>
+                      {editLabel(p.edit) && (
+                        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-[#1b64da]/85 px-1.5 py-0.5 text-[11.5px] font-bold text-white">
+                          {editLabel(p.edit)}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => removePhoto(i)}
@@ -304,6 +384,14 @@ export default function PhotoStep1() {
                       value={p.caption || ''}
                       onChange={(e) => updatePhoto(i, { caption: e.target.value })}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setEditorIndex(i)}
+                      className="flex w-full items-center justify-center gap-1 border-t border-[#f2f4f6] py-2.5 text-[13.5px] font-bold text-[#1b64da]"
+                    >
+                      <Icon name="spark" className="h-4 w-4" />
+                      보정·모자이크
+                    </button>
                     <div className="flex border-t border-[#f2f4f6]">
                       <button
                         type="button"
@@ -324,6 +412,37 @@ export default function PhotoStep1() {
                     </div>
                   </div>
                 ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#f7f9fc] p-2">
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={enhanceAll}
+                  disabled={tuningAll}
+                >
+                  <Icon name="spark" className="h-3.5 w-3.5" />
+                  {tuningAll ? '다듬는 중…' : '전체 자동 보정'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-sm"
+                  onClick={clearAllEdits}
+                  disabled={tuningAll}
+                >
+                  보정 끄기
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-sm max-w-full whitespace-normal text-center leading-snug"
+                  onClick={saveAllPhotos}
+                  disabled={savingAll || !photos.length}
+                >
+                  {savingAll ? '저장 중…' : `사진 일괄 저장 (가로 ${BLOG_PHOTO.width}px)`}
+                </button>
+                <span className="hint basis-full">
+                  ‘보정·모자이크’를 눌러 한 장씩 얼굴을 가리고 톤을 맞춘 뒤 저장하면, 블로그에 넣을 때
+                  PC·폰 모두 같은 크기로 보여요.
+                </span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
@@ -623,6 +742,7 @@ export default function PhotoStep1() {
           <p className="hint mt-1">
             기기에 작은 미리보기로 저장되고, 다른 기기에서 이어 쓰도록 그 미리보기만 클라우드에 함께 올라가요.
             원본 파일은 올라가지 않고, 기기 저장 공간을 아끼려고 긴 쪽 {THUMB.max}px로 줄여 둡니다.
+            내보낼 때는 원본에서 블로그용 가로 {BLOG_PHOTO.width}px로 다시 그려요.
           </p>
         </section>
 
@@ -634,6 +754,16 @@ export default function PhotoStep1() {
           </p>
         </section>
       </aside>
+
+      <PhotoEditor
+        open={editorIndex !== null}
+        photo={editorIndex !== null ? photos[editorIndex] : null}
+        index={editorIndex ?? 0}
+        onClose={() => setEditorIndex(null)}
+        onSave={(nextEdit) => {
+          if (editorIndex !== null) savePhotoEdit(editorIndex, nextEdit)
+        }}
+      />
     </div>
   )
 }

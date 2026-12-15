@@ -6,6 +6,7 @@ import {
   SAMPLE_BUSINESS,
   SAMPLE_MEMO,
 } from './sample.js'
+import { normalizeEdit } from './photoEdit.js'
 
 export const STORAGE_KEY = 'review-studio.v1'
 
@@ -229,6 +230,8 @@ export function normalizeState(parsed) {
               thumb: String(p.thumb || ''),
               w: Number(p.w) || 0,
               h: Number(p.h) || 0,
+              // 보정 값·모자이크 영역만 저장한다. (사진 원본은 기기 메모리에만 있다)
+              edit: normalizeEdit(p.edit),
             }))
         : [],
       placeLink: typeof c.placeLink === 'string' ? c.placeLink : '',

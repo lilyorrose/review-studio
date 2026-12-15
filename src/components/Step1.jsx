@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { parseNotice, parsePlacePaste } from '../lib/parse.js'
+import { applyPlace, fetchPlaceInfo, isPlaceLink, placeSummaryLines, placeToCampaign } from '../lib/placeInfo.js'
 import { BIZ_FIELDS, noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
@@ -62,6 +63,9 @@ export default function Step1() {
   const [kwText, setKwText] = useState((cond.keywords || []).join(', '))
   const [placeText, setPlaceText] = useState('')
   const [placeResult, setPlaceResult] = useState(null)
+  const [placeBusy, setPlaceBusy] = useState(false)
+  const [placeLinkError, setPlaceLinkError] = useState('')
+  const lastPlaceLink = useRef('')
   const [quickBusy, setQuickBusy] = useState(false)
   const [quickOpen, setQuickOpen] = useState(true)
 
@@ -125,6 +129,65 @@ export default function Step1() {
     })
     setPlaceResult({ count: result.count, fields: result.found, filled: fillable })
     showToast(`${fillable.length}칸을 플레이스 정보로 채웠어요. (${fillable.map((k) => BIZ_FIELDS.find(([x]) => x === k)[1]).join(' · ')})`)
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 플레이스 링크만 붙여넣으면 빈 칸을 채운다 (0단계와 같은 서버 API)       */
+  /* ---------------------------------------------------------------- */
+  const loadPlaceLink = async (linkOverride) => {
+    const link = String(linkOverride ?? campaign.placeLink ?? '').trim()
+    if (!link) {
+      showToast('플레이스 링크를 먼저 붙여넣어 주세요.', 'danger')
+      return null
+    }
+    if (!isPlaceLink(link)) {
+      showToast('네이버 플레이스 주소를 넣어 주세요. (예: https://naver.me/XXXX)', 'danger')
+      return null
+    }
+    setPlaceBusy(true)
+    setPlaceLinkError('')
+    try {
+      const place = await fetchPlaceInfo(link)
+      lastPlaceLink.current = link
+      const mapped = placeToCampaign(place)
+      const filled = BIZ_FIELDS.map(([k]) => k).filter(
+        (k) => String(mapped?.business?.[k] || '').trim() && !String(campaign.business?.[k] || '').trim()
+      )
+      patch((c) => {
+        const next = applyPlace(c, place)
+        return {
+          business: next.business,
+          conditions: next.conditions,
+          industry: next.industry,
+          placeInfo: { ...next.placeInfo, link, sourceUrl: place.sourceUrl },
+          name: next.name,
+          placeLink: link,
+        }
+      })
+      setPlaceResult({ count: filled.length, fields: filled, filled, place })
+      showToast(
+        filled.length
+          ? `${place.name} 정보를 불러와 ${filled.length}칸을 채웠어요. (${
+              filled.map((k) => BIZ_FIELDS.find(([x]) => x === k)[1]).join(' · ')
+            })`
+          : `${place.name} 정보를 불러왔어요. 빈 칸이 없어 적어 둔 값은 그대로 뒀어요.`
+      )
+      return place
+    } catch (err) {
+      setPlaceLinkError(err.message || '가게 정보를 읽지 못했어요.')
+      return null
+    } finally {
+      setPlaceBusy(false)
+    }
+  }
+
+  // 링크를 붙여넣으면 바로 읽어 온다.
+  const onPlaceLinkPaste = (e) => {
+    const el = e.currentTarget
+    setTimeout(() => {
+      const value = String(el.value || '').trim()
+      if (value && isPlaceLink(value) && value !== lastPlaceLink.current) loadPlaceLink(value)
+    }, 40)
   }
 
   const industryOptions = INDUSTRIES.map((i) => ({ value: i.id, label: i.label }))
@@ -270,7 +333,7 @@ export default function Step1() {
                 복붙 자동 채움
               </h2>
               <p className="hint mt-1">
-                플레이스 앱·웹에서 매장 정보를 전체 선택해 복사한 뒤 그대로 붙여넣으면 영업시간·주소·전화·주차·메뉴를 읽어 <b className="font-semibold text-[#6b7684]">빈 칸만</b> 채워요.
+                네이버 지도에서 <b className="font-semibold text-[#6b7684]">공유 &gt; 링크 복사</b>한 주소만 붙여넣으면 상호·주소·전화·영업시간·휴무·주차·메뉴를 읽어 <b className="font-semibold text-[#6b7684]">빈 칸만</b> 채워요. 매장 정보를 직접 복사해 붙여넣어도 돼요.
               </p>
             </div>
             <a
@@ -285,11 +348,99 @@ export default function Step1() {
             </a>
           </div>
 
+          {/* ① 링크만 붙여넣기 — 가장 빠른 길을 맨 위에 둔다 */}
+          <div
+            className="mt-3 rounded-xl border-2 border-dashed px-3 py-3"
+            style={{ borderColor: 'var(--d-line, #dbe3ec)', background: 'var(--d-paper-2, #f8fafc)' }}
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="chip chip-brand">🔗 링크로 자동 채우기</span>
+              <span className="hint">naver.me · m.place.naver.com · map.naver.com 주소 모두 돼요</span>
+            </div>
+            <div className="mt-2 flex flex-col gap-1.5 sm:flex-row">
+              <input
+                className="input flex-1 text-[14px]"
+                placeholder="https://naver.me/XXXX"
+                value={campaign.placeLink || ''}
+                onChange={(e) => {
+                  patch({ placeLink: e.target.value })
+                  if (placeLinkError) setPlaceLinkError('')
+                }}
+                onPaste={onPlaceLinkPaste}
+                onBlur={() => {
+                  const v = String(campaign.placeLink || '').trim()
+                  if (v && isPlaceLink(v) && v !== lastPlaceLink.current && !placeBusy) loadPlaceLink(v)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    loadPlaceLink()
+                  }
+                }}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                type="button"
+                className="btn btn-primary flex-none"
+                onClick={() => loadPlaceLink()}
+                disabled={placeBusy}
+              >
+                <Icon name="link" className="h-4 w-4" />
+                {placeBusy ? '읽는 중…' : '자동 채우기'}
+              </button>
+            </div>
+
+            {placeLinkError && (
+              <p className="mt-1.5 rounded-lg bg-[#fbf3f2] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#b9473f]">
+                {placeLinkError}
+              </p>
+            )}
+
+            {campaign.placeInfo && !placeLinkError && (
+              <div className="mt-2 rounded-xl border border-[#d7e7db] bg-[#f6fbf7] px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex items-center gap-1 text-[14.5px] font-bold text-[#1f6b45]">
+                    <Icon name="check" className="h-4 w-4" />
+                    {campaign.placeInfo.name}
+                  </span>
+                  {campaign.placeInfo.category && <span className="chip">{campaign.placeInfo.category}</span>}
+                  {campaign.placeInfo.rating ? <span className="chip">★ {campaign.placeInfo.rating}</span> : null}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] leading-relaxed text-[#4e5968]">
+                  {placeSummaryLines(campaign.placeInfo).map((line) => (
+                    <span key={line}>· {line}</span>
+                  ))}
+                </div>
+                {campaign.placeInfo.menuText && (
+                  <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#4e5968]">
+                    메뉴: {campaign.placeInfo.menuText}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <p className="hint mt-3">링크가 없으면 아래에 매장 정보를 통째로 복사해 붙여넣어도 돼요.</p>
+
           <textarea
-            className="input mt-3 min-h-[110px] resize-y text-[14px] leading-relaxed"
+            className="input mt-1.5 min-h-[110px] resize-y text-[14px] leading-relaxed"
             placeholder={'예)\n포항 오션뷰 파티룸\n포항시 북구 해안로 12 2층\n영업시간\n매일 10:00 - 22:00\n휴무일\n매주 화요일\n전화번호\n054-242-7777\n주차\n건물 뒤 2시간 무료\n메뉴\n기본 3시간 60,000원'}
             value={placeText}
             onChange={(e) => setPlaceText(e.target.value)}
+            onPaste={(e) => {
+              const el = e.currentTarget
+              setTimeout(() => {
+                const next = String(el.value || '').trim()
+                // 주소 하나만 붙여넣었으면 복붙 파서 대신 링크로 바로 읽어 온다.
+                if (next.length < 200 && isPlaceLink(next) && !/\n/.test(next)) {
+                  patch({ placeLink: next })
+                  setPlaceText('')
+                  loadPlaceLink(next)
+                }
+              }, 30)
+            }}
           />
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2">

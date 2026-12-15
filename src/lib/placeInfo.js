@@ -172,9 +172,12 @@ export function placeSummaryLines(place) {
   const lines = []
   if (place.roadAddress || place.address) lines.push(place.roadAddress || place.address)
   if (place.phone) lines.push(place.phone)
-  if (place.hoursText) lines.push(`영업 ${place.hoursText}`)
+  // place는 hoursText, 캠페인에 저장된 placeInfo는 hours(문자열)를 쓴다.
+  const hours = typeof place.hoursText === 'string' ? place.hoursText : typeof place.hours === 'string' ? place.hours : ''
+  if (hours) lines.push(`영업 ${hours}`)
   if (place.closed || place.holiday) lines.push(place.closed || place.holiday)
   if (place.parking) lines.push(`주차 ${place.parking}`)
-  if (place.menus?.length) lines.push(`메뉴 ${place.menus.length}가지`)
+  const menuCount = Array.isArray(place.menus) ? place.menus.length : 0
+  if (menuCount) lines.push(`메뉴 ${menuCount}가지`)
   return lines
 }

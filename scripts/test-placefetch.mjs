@@ -139,5 +139,12 @@ check('휴무가 없으면 요약에 휴무 줄을 넣지 않는다', () => {
   assert.ok(!lines.some((l) => /휴무/.test(l)))
 })
 
+check('캠페인에 저장된 placeInfo(주소는 hours 문자열)에서도 요약이 나온다', () => {
+  const saved = placeToCampaign(BAEKMIL).placeInfo
+  const lines = placeSummaryLines(saved)
+  assert.ok(lines.some((l) => /^영업 매일 11:00~20:00/.test(l)), 'placeInfo의 영업시간이 빠짐')
+  assert.ok(lines.some((l) => /054-232-3226/.test(l)))
+})
+
 console.log(results.join('\n'))
 console.log(`\n${pass}건 통과${process.exitCode ? ' · 실패 있음' : ''}`)

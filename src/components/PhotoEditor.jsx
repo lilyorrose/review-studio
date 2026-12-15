@@ -186,7 +186,11 @@ export default function PhotoEditor({ photo, index = 0, open, onClose, onSave })
 
   const onPointerDown = (event) => {
     if (!ready) return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    } catch (err) {
+      // 포인터 캡처를 못 해도 손가락 이동은 계속 받는다
+    }
     const point = pointOf(event)
     if (!point) return
     dragRef.current = { start: point, last: point }

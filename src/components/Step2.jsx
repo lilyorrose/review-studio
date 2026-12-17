@@ -417,7 +417,7 @@ export default function Step2() {
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         {!promo && <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />}
 
         {(analysis.timeIssues || []).length > 0 && (
@@ -924,7 +924,7 @@ export default function Step2() {
         )}
       </div>
 
-      <aside className="lg:sticky lg:top-[92px] lg:max-h-[calc(100vh-108px)] lg:self-start lg:overflow-y-auto lg:pr-0.5 thin-scroll">
+      <aside className="min-w-0 lg:sticky lg:top-[92px] lg:max-h-[calc(100vh-108px)] lg:self-start lg:overflow-y-auto lg:pr-0.5 thin-scroll">
         <ReviewRail campaign={campaign} analysis={analysis} />
         <p className="hint mt-3 px-1">
           이 검수는 브라우저에서 글자만 보고 판정해요. 사진 장수·지도·공개 범위는 올리기 전에 직접 확인해 주세요.

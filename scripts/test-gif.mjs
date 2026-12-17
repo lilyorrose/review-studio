@@ -548,6 +548,21 @@ await check('예전 글(구간 정보 없음)도 그대로 열리고, 사진에�
   assert.equal(photo.duration, 0)
 })
 
+await check('보관함 저장본에도 고른 구간이 함께 담기고 불러오면 되살아난다', () => {
+  const campaign = newCampaign({
+    id: 'g4',
+    name: '움짤 글',
+    media: [{ ...videoItem, startSec: 2, duration: 6 }],
+    draft: { title: '제목', body: '본문 [동영상] 자리', hashtags: '#태그' },
+  })
+  const version = makeVersion(campaign, { id: 'v4' })
+  assert.equal(version.media[0].startSec, 2)
+  const restored = applyVersion(newCampaign({ id: 'g4' }), version)
+  assert.equal(restored.media[0].startSec, 2)
+  assert.equal(restored.media[0].duration, 6)
+  assert.equal(restored.media[0].gif, GIF_URL)
+})
+
 await check('새 동영상 항목은 0초부터 시작하고 길이는 아직 모른다', () => {
   const [m] = normalizeMedia([{ name: 'a.mp4', type: 'video' }])
   assert.equal(m.startSec, 0)

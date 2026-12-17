@@ -15,7 +15,10 @@ import {
   normalizeState,
   campaignMode,
   emptyConditions,
+  withCampaignPatch,
+  STORAGE_BUDGET,
 } from './lib/store.js'
+import { applyVersion, makeVersion, versionPhotoText, withoutPhotos } from './lib/archive.js'
 import { AppCtx, useApp } from './context.js'
 import { buildPrompt } from './lib/prompt.js'
 import { readImportToken, decodeImportToken, importPayloadToPatch, importSummaryText, readImportMessage, findSameCampaign } from './lib/importBridge.js'
@@ -90,6 +93,8 @@ export default function App() {
 
   // 클라우드 동기화 상태 — loading | saving | saved | offline
   const [sync, setSync] = useState({ phase: 'loading', at: null, error: '' })
+  // 이 기기(localStorage) 저장이 실패했을 때 — 화면 위에 계속 보이는 안내
+  const [saveIssue, setSaveIssue] = useState(null)
   const [wsId] = useState(() => workspaceId())
   const pushedRef = useRef('')
   const readyRef = useRef(false)
@@ -97,12 +102,6 @@ export default function App() {
 
   const campaign = useMemo(() => activeCampaign(state), [state])
   const mode = campaignMode(campaign)
-
-  // 자동 저장
-  useEffect(() => {
-    const t = setTimeout(() => saveState(state), 250)
-    return () => clearTimeout(t)
-  }, [state])
 
   useEffect(() => {
     if (!drawer) return
@@ -117,27 +116,27 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 2800)
   }, [])
 
+  // 자동 저장 — 실패(용량 부족 등)하면 조용히 넘어가지 않고 화면에 알린다.
+  const storageWarnedRef = useRef(false)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const res = saveState(state)
+      setSaveIssue(res.ok ? null : res.reason === 'no-storage' ? null : res)
+      if (res.ok && !storageWarnedRef.current && res.bytes > STORAGE_BUDGET * 0.9) {
+        storageWarnedRef.current = true
+        showToast(
+          '저장 공간이 거의 찼어요(90% 넘음). 보관함의 오래된 글을 지우면 사진을 더 넣을 수 있어요.',
+          'danger'
+        )
+      }
+    }, 250)
+    return () => clearTimeout(t)
+  }, [state, showToast])
+
   useEffect(() => () => toastTimer.current && clearTimeout(toastTimer.current), [])
 
   const patch = useCallback((updater) => {
-    setState((prev) => {
-      const now = new Date().toISOString()
-      return {
-        ...prev,
-        campaigns: prev.campaigns.map((c) =>
-          c.id === prev.activeId
-            ? {
-                ...c,
-                ...(typeof updater === 'function' ? updater(c) : updater),
-                // 예시 캠페인을 고쳐 쓰면 그때부터 진짜 내 캠페인이 된다. (클라우드에도 올라간다)
-                sample: false,
-                savedAt: now,
-                updatedAt: now,
-              }
-            : c
-        ),
-      }
-    })
+    setState((prev) => withCampaignPatch(prev, updater))
   }, [])
 
   const setActive = useCallback((id) => {
@@ -469,25 +468,62 @@ export default function App() {
     }))
   }, [])
 
+  // 이 기기 저장 실패를 화면 전체에 알리는 함수 (사진을 붙이는 쪽에서도 부른다)
+  const reportSaveIssue = useCallback((issue) => setSaveIssue(issue || null), [])
+
+  /**
+   * 보관함에 저장 — 사진 미리보기까지 함께 담는다.
+   * 저장 공간이 모자라면 사진을 뺀 저장본으로 한 번 더 시도해 글은 살리고,
+   * 그 사실을 분명히 알린다. (저장된 척하지 않는다)
+   */
   const saveVersion = useCallback(() => {
-    setState((prev) => {
-      const c = activeCampaign(prev)
-      if (!c) return prev
-      const version = {
-        id: uid(),
-        campaignId: c.id,
-        campaignName: c.name,
-        mode: campaignMode(c),
-        title: c.draft.title,
-        body: c.draft.body,
-        hashtags: c.draft.hashtags,
-        extras: c.extras,
-        checklist: c.checklist,
-        savedAt: new Date().toISOString(),
-      }
-      return { ...prev, versions: [version, ...(prev.versions || [])].slice(0, 100) }
-    })
-    showToast('보관함에 저장했어요.')
+    const prev = stateRef.current
+    const c = activeCampaign(prev)
+    if (!c) return { ok: false, reason: 'no-campaign' }
+    const savedAt = new Date().toISOString()
+    const version = makeVersion(c, { id: uid(), savedAt })
+    const withPhotosState = {
+      ...prev,
+      versions: [version, ...(prev.versions || [])].slice(0, 100),
+    }
+    const res = saveState(withPhotosState)
+    if (res.ok) {
+      setState(withPhotosState)
+      setSaveIssue(null)
+      showToast(
+        version.photoCount
+          ? `보관함에 저장했어요. 사진 ${version.photoCount}장도 함께 담았어요.`
+          : '보관함에 저장했어요.'
+      )
+      return { ok: true, withPhotos: true, bytes: res.bytes }
+    }
+    if (res.reason === 'no-storage') {
+      // 브라우저 밖(시험) — 저장할 곳이 없을 뿐이라 화면에는 그대로 반영한다.
+      setState(withPhotosState)
+      showToast('보관함에 저장했어요.')
+      return { ok: true, withPhotos: true }
+    }
+    // 용량이 모자라면 사진을 뺀 저장본으로 다시 — 글은 잃지 않게
+    const lean = {
+      ...prev,
+      versions: [withoutPhotos(version), ...(prev.versions || [])].slice(0, 100),
+    }
+    const retry = saveState(lean)
+    if (retry.ok) {
+      setState(lean)
+      setSaveIssue(null)
+      showToast(
+        '저장 공간이 부족해 사진을 뺀 저장본으로 보관함에 저장했어요. 글은 그대로 남았어요. 사진은 지금 화면에서 계속 볼 수 있어요.',
+        'danger'
+      )
+      return { ok: true, withPhotos: false, bytes: retry.bytes }
+    }
+    setSaveIssue(retry)
+    showToast(
+      '저장 공간이 부족해 보관함에 저장하지 못했어요. 보관함의 오래된 글을 지우거나 사진 수를 줄인 뒤 다시 시도해 주세요.',
+      'danger'
+    )
+    return { ok: false, reason: retry.reason }
   }, [showToast])
 
   const restoreVersion = useCallback(
@@ -496,22 +532,7 @@ export default function App() {
         const exists = prev.campaigns.some((c) => c.id === version.campaignId)
         const targetId = exists ? version.campaignId : uid()
         const campaigns = exists
-          ? prev.campaigns.map((c) =>
-              c.id === version.campaignId
-                ? {
-                    ...c,
-                    draft: {
-                      ...c.draft,
-                      title: version.title,
-                      body: version.body,
-                      hashtags: version.hashtags,
-                    },
-                    extras: version.extras || c.extras,
-                    checklist: version.checklist || c.checklist,
-                    savedAt: new Date().toISOString(),
-                  }
-                : c
-            )
+          ? prev.campaigns.map((c) => (c.id === version.campaignId ? applyVersion(c, version) : c))
           : [
               newCampaign({
                 id: targetId,
@@ -525,13 +546,25 @@ export default function App() {
                 },
                 extras: version.extras,
                 checklist: version.checklist,
+                // 저장본에 사진을 담아 두었으면 그것까지 되살린다. (예전 저장본은 빈 목록)
+                media: Array.isArray(version.media)
+                  ? version.media.map((m) => ({ ...m }))
+                  : [],
+                photos: Array.isArray(version.photos)
+                  ? version.photos.map((p) => ({ ...p }))
+                  : [],
               }),
               ...prev.campaigns,
             ]
         return { ...prev, campaigns, activeId: targetId }
       })
       go('studio')
-      showToast('보관함에서 불러왔어요.')
+      const count = Number(version?.photoCount) || 0
+      showToast(
+        count
+          ? `보관함에서 글과 사진 ${count}장을 함께 불러왔어요.`
+          : '보관함에서 불러왔어요.'
+      )
     },
     [go, showToast]
   )
@@ -656,6 +689,8 @@ export default function App() {
     saveVersion,
     restoreVersion,
     deleteVersion,
+    reportSaveIssue,
+    saveIssue,
     resetAll,
     importState,
     setCheckOpen,
@@ -670,6 +705,7 @@ export default function App() {
         <div className="lg:pl-[232px]">
           <TopBar onMenu={() => setDrawer(true)} />
           <main className="mx-auto w-full max-w-[1400px] px-3 pb-28 pt-3 sm:px-4 lg:px-6 lg:pb-10">
+            <SaveIssueBanner />
             {page === 'dashboard' && <Dashboard />}
             {page === 'studio' && <Studio />}
             {page === 'voice' && <Voice />}
@@ -918,9 +954,47 @@ function syncLabel(sync) {
   return '동기화됨'
 }
 
+/*
+ * 이 기기 저장이 실패했을 때 화면 위에 남는 안내.
+ * 저장된 것처럼 보이면 안 되므로 사라지지 않고, 무엇을 하면 풀리는지까지 적는다.
+ */
+function SaveIssueBanner() {
+  const { saveIssue } = useApp()
+  if (!saveIssue) return null
+  const quota = saveIssue.reason === 'quota'
+  return (
+    <div
+      role="alert"
+      data-testid="save-issue-banner"
+      className="mb-3 flex flex-wrap items-start gap-2 rounded-2xl border border-[#f0c9c4] bg-[#fdf1ef] px-4 py-3"
+    >
+      <Icon name="alert" className="mt-[2px] h-4 w-4 flex-none text-[#b9473f]" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold text-[#b9473f]">
+          {quota ? '저장 공간이 부족해 이 기기에 저장하지 못했어요' : '이 기기에 저장하지 못했어요'}
+        </p>
+        <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#8a3c34]">
+          {quota
+            ? '방금 한 작업은 아직 저장되지 않았어요. 보관함에서 오래된 글을 지우거나 사진 수를 줄인 뒤 다시 저장해 주세요. 클라우드 동기화가 켜져 있으면 다른 기기에는 남아 있을 수 있어요.'
+            : '브라우저 저장을 막은 설정(시크릿 모드·용량 제한)일 수 있어요. 창을 그대로 두고 다시 시도해 주세요.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /* 상단·사이드바 공통 동기화 표시. 누르면 지금 한 번 맞춘다. */
 function SyncBadge({ onClick }) {
-  const { sync, syncNow } = useApp()
+  const { sync, syncNow, saveIssue } = useApp()
+  if (saveIssue) {
+    return (
+      <button type="button" onClick={onClick || syncNow} title="이 기기에 저장하지 못했어요. 눌러서 안내를 확인하세요." className="flex-none">
+        <Badge tone="warn" dot>
+          저장 실패
+        </Badge>
+      </button>
+    )
+  }
   const label = syncLabel(sync)
   const tone = sync?.phase === 'offline' ? 'warn' : sync?.phase === 'saved' ? 'ok' : 'brand'
   return (
@@ -938,13 +1012,14 @@ function SyncBadge({ onClick }) {
 }
 
 function SyncDot() {
-  const { sync } = useApp()
-  const tone =
-    sync?.phase === 'offline'
-      ? 'bg-[#c08a2e]'
-      : sync?.phase === 'saved'
-      ? 'bg-[#2f855a]'
-      : 'bg-[#3182f6]'
+  const { sync, saveIssue } = useApp()
+  const tone = saveIssue
+    ? 'bg-[#b9473f]'
+    : sync?.phase === 'offline'
+    ? 'bg-[#c08a2e]'
+    : sync?.phase === 'saved'
+    ? 'bg-[#2f855a]'
+    : 'bg-[#3182f6]'
   return <span className={`h-[8px] w-[8px] rounded-full ${tone}`} aria-hidden="true" />
 }
 

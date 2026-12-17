@@ -7,8 +7,13 @@ import {
   SAMPLE_MEMO,
 } from './sample.js'
 import { normalizeEdit } from './photoEdit.js'
+import { normalizeMedia } from './media.js'
 
 export const STORAGE_KEY = 'review-studio.v1'
+
+// 브라우저 저장소(localStorage)는 대략 5MB다. 꽉 채우면 다른 설정까지 못 쓰니
+// 4.6MB를 선으로 두고, 넘으면 화면에 분명히 알린다. (조용히 실패하지 않는다)
+export const STORAGE_BUDGET = 4_600_000
 
 export const uid = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -102,6 +107,9 @@ export const newCampaign = (patch = {}) => ({
   blog: emptyBlog(),
   length: 'normal', // short(1000) | normal(1500) | long(2000)
   photos: [], // '사진 넣고 쓰기' 모드에서 올린 사진 (순서 = 글 순서). 썸네일만 저장한다.
+  // '체험단 리뷰' 2단계에서 글 자리에 끼워 볼 사진·영상. 원본은 올린 기기 메모리에만 있고,
+  // 보관함에는 작은 미리보기(thumb)만 저장해 다시 열어도 보이게 한다.
+  media: [],
   placeLink: '',
   placeInfo: null, // 플레이스에서 읽은 가게 정보 요약(메뉴·특징 등)
   campaignLink: '', // 체험단 캠페인 링크(리뷰노트·디너의여왕)
@@ -219,6 +227,7 @@ export function normalizeState(parsed) {
       tone: { ...emptyTone(), ...(c.tone || {}) },
       blog: { ...emptyBlog(), ...(c.blog || {}) },
       length: ['short', 'normal', 'long'].includes(c.length) ? c.length : 'normal',
+      media: normalizeMedia(c.media),
       photos: Array.isArray(c.photos)
         ? c.photos
             .filter((p) => p && typeof p === 'object')
@@ -295,11 +304,77 @@ export function loadState() {
   }
 }
 
-export function saveState(state) {
+/** 저장 공간이 모자라서 실패한 오류인지 (브라우저마다 이름·번호가 다르다) */
+export function isQuotaError(err) {
+  if (!err) return false
+  const name = String(err.name || '')
+  return (
+    name === 'QuotaExceededError' ||
+    name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    err.code === 22 ||
+    err.code === 1014
+  )
+}
+
+/** 글자 수 → 저장소가 세는 바이트 (대부분 UTF-16이라 글자당 2바이트) */
+export function byteSize(text) {
+  const s = String(text || '')
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length
+  return s.length * 2
+}
+
+export function stateBytes(state) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    return byteSize(JSON.stringify(state))
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+/**
+ * 이 기기(localStorage)에 저장한다.
+ * 성공하면 { ok: true }, 실패하면 { ok: false, reason } — 부르는 쪽이 화면에 알린다.
+ * (예전에는 실패해도 조용히 넘어가서 저장된 줄 알았다)
+ */
+export function saveState(state) {
+  let raw
+  try {
+    raw = JSON.stringify(state)
   } catch (err) {
-    console.warn('저장하지 못했습니다.', err)
+    console.warn('저장할 내용을 글로 만들지 못했습니다.', err)
+    return { ok: false, reason: 'unknown', bytes: 0, error: err }
+  }
+  if (typeof localStorage === 'undefined') {
+    // 브라우저 밖(시험·미리보기)에서는 저장할 곳이 없다.
+    return { ok: false, reason: 'no-storage', bytes: byteSize(raw), error: null }
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, raw)
+    return { ok: true, reason: '', bytes: byteSize(raw), error: null }
+  } catch (err) {
+    const quota = isQuotaError(err)
+    console.warn(quota ? '저장 공간이 부족해 저장하지 못했습니다.' : '저장하지 못했습니다.', err)
+    return { ok: false, reason: quota ? 'quota' : 'unknown', bytes: byteSize(raw), error: err }
+  }
+}
+
+/** 캠페인 한 칸만 바꾼 새 상태를 만든다 (화면 상태와 저장 결과를 같은 내용으로 맞출 때) */
+export function withCampaignPatch(state, updater) {
+  const now = new Date().toISOString()
+  return {
+    ...state,
+    campaigns: (state.campaigns || []).map((c) =>
+      c.id === state.activeId
+        ? {
+            ...c,
+            ...(typeof updater === 'function' ? updater(c) : updater),
+            // 예시 캠페인을 고쳐 쓰면 그때부터 진짜 내 캠페인이 된다.
+            sample: false,
+            savedAt: now,
+            updatedAt: now,
+          }
+        : c
+    ),
   }
 }
 

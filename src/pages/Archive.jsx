@@ -3,6 +3,7 @@ import { useApp } from '../context.js'
 import { downloadJson, readJsonFile } from '../lib/clipboard.js'
 import { industryLabel } from '../lib/templates.js'
 import { Badge, Empty, Icon, Modal } from '../ui.jsx'
+import { versionPhotoText } from '../lib/archive.js'
 
 const fmt = (iso) => {
   if (!iso) return ''
@@ -82,7 +83,8 @@ export default function Archive() {
           <h1 className="text-[21px] font-bold tracking-tight text-[#191f28]">보관함</h1>
           <p className="hint mt-1">
             글을 저장해 두고 다시 꺼내 쓰거나, JSON으로 백업해 다른 기기로 옮길 수 있어요.
-            같은 캠페인 글이 여러 벌이면 최신 저장본에 '최신' 표시가 붙어요.
+            같은 캠페인 글이 여러 벌이면 최신 저장본에 '최신' 표시가 붙어요. 저장할 때 사진
+            미리보기도 함께 담겨서, 불러오면 사진 자리까지 그대로 돌아와요.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -153,6 +155,7 @@ export default function Archive() {
                       <p className="mt-0.5 text-[13px] text-[#8b95a1]">
                         {v.campaignName} · {fmt(v.savedAt)} ·{' '}
                         {(v.body || '').replace(/\s/g, '').length.toLocaleString()}자
+                        {versionPhotoText(v) ? ` · ${versionPhotoText(v)}` : ''}
                       </p>
                       <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#6b7684]">
                         {(v.body || '').replace(/\s+/g, ' ').slice(0, 160)}

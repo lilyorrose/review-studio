@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useApp } from '../context.js'
 import { useGeneration } from '../lib/generation.js'
 import { buildPrompt } from '../lib/prompt.js'
@@ -16,6 +16,8 @@ import ThumbnailMaker from './ThumbnailMaker.jsx'
 import BannerWarning from './BannerWarning.jsx'
 import WriteBar from './WriteBar.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
+import { MAX_MEDIA, mediaCountText, readMediaFiles } from '../lib/media.js'
+import { saveState, withCampaignPatch } from '../lib/store.js'
 
 const VIEWS = [
   { value: 'editor', label: '원고' },
@@ -55,7 +57,7 @@ const INTERVIEW = {
 }
 
 export default function Step2() {
-  const { campaign, analysis, patch, copy, showToast, saveVersion, state, mode } = useApp()
+  const { campaign, analysis, patch, copy, showToast, saveVersion, state, mode, reportSaveIssue } = useApp()
   const promo = mode === 'promo'
   const photoMode = mode === 'photo'
   const { loading, error, generate, apply } = useGeneration()
@@ -64,8 +66,10 @@ export default function Step2() {
   const [undoBody, setUndoBody] = useState(null)
   const [thumbOpen, setThumbOpen] = useState(true)
   const [paste, setPaste] = useState('')
-  const [media, setMedia] = useState([])
-  const [mediaOpen, setMediaOpen] = useState(false)
+  const [mediaOpen, setMediaOpen] = useState(() => (campaign?.media || []).length > 0)
+  const [mediaBusy, setMediaBusy] = useState(false)
+  const [mediaError, setMediaError] = useState('')
+  const mediaRef = useRef(null)
   const [answers, setAnswers] = useState({})
   const draft = campaign.draft
   const cond = campaign.conditions
@@ -97,22 +101,58 @@ export default function Step2() {
     )
   }
 
-  const addFiles = (fileList) => {
-    const picked = Array.from(fileList || [])
-      .filter((f) => /^(image|video)\//.test(f.type))
-      .sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name))
-      .map((f) => ({
-        url: URL.createObjectURL(f),
-        type: f.type.startsWith('video') ? 'video' : 'image',
-        name: f.name,
-      }))
-    if (!picked.length) {
-      showToast('사진이나 동영상 파일을 고르세요.')
-      return
+  const addFiles = async (fileList) => {
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    setMediaBusy(true)
+    try {
+      const { media: picked, skipped, notImage, noPoster } = await readMediaFiles(files, {
+        existing: mediaList.length,
+      })
+      if (!picked.length) {
+        showToast(
+          notImage
+            ? '사진·동영상 파일만 올릴 수 있어요.'
+            : `사진은 ${MAX_MEDIA}개까지 올릴 수 있어요.`,
+          'danger'
+        )
+        return
+      }
+      if (!commitMedia([...mediaList, ...picked])) return
+      setMediaOpen(true)
+      showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
+      if (skipped > 0)
+        showToast(`사진은 ${MAX_MEDIA}개까지예요. ${skipped}개는 넣지 못했어요.`, 'danger')
+      if (noPoster > 0)
+        showToast(
+          `동영상 ${noPoster}개는 미리보기 그림을 만들지 못해 이름만 저장했어요.`,
+          'danger'
+        )
+    } finally {
+      setMediaBusy(false)
+      if (mediaRef.current) mediaRef.current.value = ''
     }
-    setMedia((prev) => [...prev, ...picked])
-    setMediaOpen(true)
-    showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
+  }
+
+  /**
+   * 사진 목록을 캠페인에 저장한다. 저장이 안 되면 화면에도 반영하지 않는다.
+   * (용량이 모자란데 올린 것처럼 보이면, 새로고침 뒤에 사라져서 더 당황한다)
+   */
+  const commitMedia = (nextList) => {
+    const nextState = withCampaignPatch(state, () => ({ media: nextList }))
+    const res = saveState(nextState)
+    if (!res.ok && res.reason !== 'no-storage') {
+      reportSaveIssue(res)
+      setMediaError(
+        '저장 공간이 부족해 사진을 보관함에 넣지 못했어요. 사진 수를 줄이거나 보관함의 오래된 글을 지운 뒤 다시 올려 주세요.'
+      )
+      showToast('저장 공간이 부족해 사진을 저장하지 못했어요. 사진 수를 줄인 뒤 다시 시도해 주세요.', 'danger')
+      return false
+    }
+    reportSaveIssue(null)
+    setMediaError('')
+    patch(() => ({ media: nextList }))
+    return true
   }
 
   const questions = promo ? promoQuestions(campaign) : INTERVIEW[campaign.industry] || INTERVIEW.product
@@ -126,7 +166,16 @@ export default function Step2() {
     type: 'image',
     name: p.caption || p.name || '사진',
   }))
-  const previewMedia = photoMode ? keptPhotos : media
+  // 체험단 리뷰 모드 — 보관함에 저장해 둔 사진 미리보기(thumb)를 그대로 쓴다.
+  // (예전에는 화면 메모리의 blob 주소라, 새로고침하면 사라졌다)
+  const mediaList = photoMode ? [] : campaign.media || []
+  const keptMedia = mediaList.map((m) => ({
+    url: m.thumb || '',
+    type: m.type === 'video' ? 'video' : 'image',
+    name: m.name || (m.type === 'video' ? '동영상' : '사진'),
+    poster: m.type === 'video',
+  }))
+  const previewMedia = photoMode ? keptPhotos : keptMedia
 
   const reviseWithAnswers = async () => {
     const filled = questions
@@ -456,25 +505,22 @@ export default function Step2() {
         </section>
 
         {hasDraft && (
-          <section className="card p-4">
+          <section className="card p-4" data-testid="media-preview-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[16.5px] font-bold text-[#191f28]">사진 자리 미리보기</h2>
                 <p className="hint mt-0.5">
                   {photoMode
                     ? '올린 사진이 글의 [사진] 자리에 순서대로 들어가요. 사진을 바꾸려면 1단계로 돌아가세요.'
-                    : '찍은 사진·영상을 올리면 글의 [사진]·[동영상] 자리에 순서대로 나눠 넣어 보여 드려요. 원본 파일은 이 기기 안에서만 쓰고, 작은 미리보기만 다른 기기와 맞춰져요.'}
+                    : '사진·영상을 올리면 글의 [사진]·[동영상] 자리에 나눠 넣어 보여 드려요. 원본 파일은 서버로 보내지 않고, 작은 미리보기만 이 기기 보관함에 저장해 다시 열어도 보여요.'}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
                 {previewMedia.length > 0 && (
-                  <Badge tone="ok">
-                    사진 {previewMedia.filter((m) => m.type === 'image').length} · 동영상{' '}
-                    {previewMedia.filter((m) => m.type === 'video').length}
-                  </Badge>
+                  <Badge tone="ok">{mediaCountText(previewMedia)}</Badge>
                 )}
                 {!photoMode && previewMedia.length > 0 && (
-                  <button type="button" className="btn btn-line btn-xs" onClick={() => setMedia([])}>
+                  <button type="button" className="btn btn-line btn-xs" onClick={() => commitMedia([])}>
                     비우기
                   </button>
                 )}
@@ -484,29 +530,54 @@ export default function Step2() {
               </div>
             </div>
             {!photoMode && (
-              <input
-                type="file"
-                multiple
-                accept="image/*,video/*"
-                className="mt-2 text-[13.5px]"
-                onChange={(e) => addFiles(e.target.files)}
-              />
+              <>
+                <input
+                  ref={mediaRef}
+                  type="file"
+                  multiple
+                  accept="image/*,video/*"
+                  className="mt-2 text-[13.5px]"
+                  onChange={(e) => addFiles(e.target.files)}
+                  disabled={mediaBusy}
+                />
+                <p className="hint mt-1">
+                  {mediaBusy
+                    ? '사진을 줄여서 보관함에 담는 중…'
+                    : `올린 사진은 작은 미리보기로 보관함에 저장돼요. 다시 열어도 그대로 보여요. 최대 ${MAX_MEDIA}개.`}
+                </p>
+                {mediaError && (
+                  <p
+                    role="alert"
+                    data-testid="media-save-error"
+                    className="mt-1.5 rounded-lg border border-[#f0c9c4] bg-[#fdf1ef] px-2.5 py-2 text-[13.5px] leading-relaxed text-[#b9473f]"
+                  >
+                    {mediaError}
+                  </p>
+                )}
+              </>
             )}
-            {photoMode && previewMedia.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+            {previewMedia.length > 0 && (
+              <div data-testid="media-strip" className="mt-2 flex flex-wrap gap-1.5">
                 {previewMedia.map((m, i) =>
                   m.url ? (
-                    <img
-                      key={i}
-                      src={m.url}
-                      alt={m.name}
-                      className="h-16 w-16 rounded-lg border border-[#e5e8eb] object-cover"
-                    />
+                    <span key={i} className="relative inline-block">
+                      <img
+                        src={m.url}
+                        alt={m.name}
+                        className="h-16 w-16 rounded-lg border border-[#e5e8eb] object-cover"
+                      />
+                      {m.type === 'video' && (
+                        <span className="absolute bottom-0.5 left-0.5 rounded bg-[#191f28]/80 px-1 text-[10.5px] font-bold text-white">
+                          🎬
+                        </span>
+                      )}
+                    </span>
                   ) : (
                     <span
                       key={i}
-                      className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-[#d1d6db] text-[12.5px] text-[#8b95a1]"
+                      className="flex h-16 w-16 flex-col items-center justify-center rounded-lg border border-dashed border-[#d1d6db] text-[11.5px] leading-tight text-[#8b95a1]"
                     >
+                      {m.type === 'video' ? '🎬' : ''}
                       {i + 1}번
                     </span>
                   )

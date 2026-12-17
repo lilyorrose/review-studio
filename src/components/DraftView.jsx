@@ -35,12 +35,35 @@ export default function DraftView({ body, media = [] }) {
         <React.Fragment key={i}>{part}</React.Fragment>
       )
     )
-  const mediaEl = (m) =>
-    m.type === 'video' ? (
-      <video key={m.url} src={m.url} controls className="my-1 max-h-[320px] rounded-lg" />
-    ) : (
-      <img key={m.url} src={m.url} alt={m.name} className="my-1 max-h-[320px] rounded-lg object-contain" />
+  const mediaEl = (m, i) => {
+    const key = `${m.url || 'empty'}-${m.name || ''}-${i}`
+    if (!m.url) {
+      return (
+        <div
+          key={key}
+          className="mx-auto my-1 rounded-lg border border-dashed border-[#d1d6db] bg-white px-3 py-2 text-[13.5px] text-[#8b95a1]"
+        >
+          {m.type === 'video' ? '🎬 동영상' : '🖼 뺄 사진'} — 미리보기 없음 ({m.name})
+        </div>
+      )
+    }
+    // 영상은 다시 열면 첫 장면 그림(poster)만 남는다 — 파일 없이도 자리를 보여 준다.
+    if (m.type === 'video') {
+      return m.poster ? (
+        <span key={key} className="relative my-1 inline-block">
+          <img src={m.url} alt={m.name} className="max-h-[320px] rounded-lg object-contain" />
+          <span className="absolute bottom-2 left-2 rounded bg-[#191f28]/80 px-1.5 py-0.5 text-[12px] font-bold text-white">
+            동영상 미리보기
+          </span>
+        </span>
+      ) : (
+        <video key={key} src={m.url} controls className="my-1 max-h-[320px] rounded-lg" />
+      )
+    }
+    return (
+      <img key={key} src={m.url} alt={m.name} className="my-1 max-h-[320px] rounded-lg object-contain" />
     )
+  }
 
   return (
     <div className="text-[15px] leading-relaxed text-[#333d4b]">
@@ -51,8 +74,8 @@ export default function DraftView({ body, media = [] }) {
         if (isSlot) {
           return (
             <div key={i} className="my-2 text-center">
-              {vids.map(mediaEl)}
-              {imgs.map(mediaEl)}
+              {vids.map((m, k) => mediaEl(m, k))}
+              {imgs.map((m, k) => mediaEl(m, k + 100))}
               {!vids.length && !imgs.length && (
                 <div className="mx-auto my-1 rounded-lg border border-dashed border-[#d1d6db] bg-white px-3 py-2 text-[13.5px] text-[#8b95a1]">
                   {l}

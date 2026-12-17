@@ -33,9 +33,12 @@ export default function WriteBar({ campaign, compact = false }) {
   const url = blogWriteUrl(campaign?.blog, { mobile })
   const hasDraft = Boolean(String(draft.body || '').trim())
   const photos = (campaign?.photos || []).filter((p) => p && p.thumb)
+  // '체험단 리뷰' 모드에서 2단계에 올린 사진도 함께 붙여넣을 수 있게 한다. (영상은 뺀다)
+  const mediaPhotos = (campaign?.media || []).filter((m) => m && m.thumb && m.type !== 'video')
+  const pastePhotos = photos.length ? photos : mediaPhotos
   const slots = photoSlotCount(draft.body)
-  const canPhotos = photos.length > 0 && slots > 0
-  const photoCount = Math.min(photos.length, slots, MAX_CLIPBOARD_PHOTOS)
+  const canPhotos = pastePhotos.length > 0 && slots > 0
+  const photoCount = Math.min(pastePhotos.length, slots, MAX_CLIPBOARD_PHOTOS)
 
   const copyAndOpen = async () => {
     if (!hasDraft) {
@@ -49,7 +52,7 @@ export default function WriteBar({ campaign, compact = false }) {
     let images = null
     if (withPhotos && canPhotos) {
       images = await buildClipboardImages(
-        photos.slice(0, photoCount),
+        pastePhotos.slice(0, photoCount),
         (photo) => photoDataUrl(photo, { maxWidth: BLOG_PHOTO.width, quality: 0.8 })
       )
       if (clipboardSize(images) > CLIPBOARD_LIMIT) {
@@ -116,10 +119,10 @@ export default function WriteBar({ campaign, compact = false }) {
             onChange={(e) => setWithPhotos(e.target.checked)}
           />
           <span className="text-[13px] leading-relaxed text-[#2b4a72]">
-            <b className="font-semibold">사진 {photos.length}장도 함께 붙여넣기</b>
+            <b className="font-semibold">사진 {pastePhotos.length}장도 함께 붙여넣기</b>
             <span className="block text-[12.5px] text-[#5b7fae]">
               가로 {BLOG_PHOTO.width}px로 줄여 넣어 PC·폰에서 크기가 같게 보여요.
-              {photos.length > MAX_CLIPBOARD_PHOTOS ? ` 앞 ${MAX_CLIPBOARD_PHOTOS}장까지 들어가요.` : ''}
+              {pastePhotos.length > MAX_CLIPBOARD_PHOTOS ? ` 앞 ${MAX_CLIPBOARD_PHOTOS}장까지 들어가요.` : ''}
             </span>
           </span>
         </label>

@@ -16,7 +16,9 @@ import ThumbnailMaker from './ThumbnailMaker.jsx'
 import BannerWarning from './BannerWarning.jsx'
 import WriteBar from './WriteBar.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
-import { MAX_MEDIA, mediaCountText, readMediaFiles } from '../lib/media.js'
+import { MAX_MEDIA, gifCount, mediaCountText, readMediaFiles } from '../lib/media.js'
+import { gifFileName, gifSizeText, isGifUrl } from '../lib/gif.js'
+import { downloadDataUrl } from '../lib/clipboard.js'
 import { saveState, withCampaignPatch } from '../lib/store.js'
 
 const VIEWS = [
@@ -69,7 +71,10 @@ export default function Step2() {
   const [mediaOpen, setMediaOpen] = useState(() => (campaign?.media || []).length > 0)
   const [mediaBusy, setMediaBusy] = useState(false)
   const [mediaError, setMediaError] = useState('')
+  const [savingGifs, setSavingGifs] = useState(false)
   const mediaRef = useRef(null)
+  // 보관함에 담기엔 커서 담지 못한 움짤 — 이 화면에서만 바로 저장할 수 있게 들고 있는다.
+  const liveGifs = useRef({})
   const [answers, setAnswers] = useState({})
   const draft = campaign.draft
   const cond = campaign.conditions
@@ -106,9 +111,9 @@ export default function Step2() {
     if (!files.length) return
     setMediaBusy(true)
     try {
-      const { media: picked, skipped, notImage, noPoster } = await readMediaFiles(files, {
-        existing: mediaList.length,
-      })
+      const existingVideos = mediaList.filter((m) => m.type === 'video').length
+      const { media: picked, skipped, notImage, noPoster, gifMade, gifLiveOnly, gifFailed, liveGifs: fresh } =
+        await readMediaFiles(files, { existing: mediaList.length, existingVideos })
       if (!picked.length) {
         showToast(
           notImage
@@ -118,11 +123,23 @@ export default function Step2() {
         )
         return
       }
+      if (fresh) liveGifs.current = { ...liveGifs.current, ...fresh }
       if (!commitMedia([...mediaList, ...picked])) return
       setMediaOpen(true)
       showToast(`${picked.length}개를 올렸어요. 초안 자리에 순서대로 넣었어요.`)
+      if (gifMade > 0)
+        showToast(
+          `동영상 ${gifMade}개를 움짤(GIF)로 바꿨어요. 아래 '움짤 저장(.gif)'로 내려받아 블로그에 올리세요.`
+        )
       if (skipped > 0)
         showToast(`사진은 ${MAX_MEDIA}개까지예요. ${skipped}개는 넣지 못했어요.`, 'danger')
+      if (gifLiveOnly > 0)
+        showToast(
+          `동영상 ${gifLiveOnly}개는 보관함에 담기엔 커서 지금 화면에서만 저장할 수 있어요. (새로고침하면 미리보기만 남아요)`,
+          'danger'
+        )
+      if (gifFailed > 0)
+        showToast(`동영상 ${gifFailed}개는 움짤로 바꾸지 못해 첫 장면만 담았어요.`, 'danger')
       if (noPoster > 0)
         showToast(
           `동영상 ${noPoster}개는 미리보기 그림을 만들지 못해 이름만 저장했어요.`,
@@ -155,6 +172,55 @@ export default function Step2() {
     return true
   }
 
+  /* ------------------------------------------------------------------ */
+  /* 움짤(GIF) 저장                                                      */
+  /* ------------------------------------------------------------------ */
+  // 보관함에 담지 못한 움짤은 이 화면이 들고 있다가 바로 저장하게 해 준다.
+  const gifOf = (media) => (media?.id && liveGifs.current[media.id]) || media?.gif || ''
+  const videoItems = mediaList.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'video')
+  const gifItems = videoItems.filter(({ m }) => gifOf(m))
+
+  const gifInfoText = (m) => {
+    if (isGifUrl(m.gif)) {
+      const size = gifSizeText(m)
+      return `움짤 ${Number(m.gifFrames) || 0}장면${size ? ` · ${size}` : ''}${m.gifQuality === 'light' ? ' · 가볍게 담음' : ''}`
+    }
+    if (gifOf(m) || m.gifLiveOnly) return '보관함에 담기엔 커서 이 화면에서만 저장할 수 있어요'
+    return '움짤을 만들지 못해 첫 장면만 담겼어요'
+  }
+
+  const saveGif = (m, i) => {
+    const url = gifOf(m)
+    if (!url) {
+      showToast('이 동영상에는 움짤이 없어요. 다시 올려 주세요.', 'danger')
+      return
+    }
+    const name = gifFileName(m, i)
+    if (downloadDataUrl(name, url))
+      showToast(`${name}로 저장했어요. 블로그 사진 넣기에서 고르면 움직여요.`)
+    else showToast('저장하지 못했어요. 브라우저를 바꿔 다시 해 보세요.', 'danger')
+  }
+
+  const saveAllGifs = async () => {
+    if (!gifItems.length) return
+    setSavingGifs(true)
+    let saved = 0
+    try {
+      for (const { m, i } of gifItems) {
+        if (downloadDataUrl(gifFileName(m, i), gifOf(m))) saved += 1
+        // 브라우저가 연달아 내려받지 못하게 한 장씩 조금씩 띄운다.
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+      showToast(
+        `움짤 ${saved}개를 .gif로 저장했어요.${
+          saved < gifItems.length ? ' 나머지는 브라우저가 막았어요. 하나씩 저장해 주세요.' : ''
+        }`
+      )
+    } finally {
+      setSavingGifs(false)
+    }
+  }
+
   const questions = promo ? promoQuestions(campaign) : INTERVIEW[campaign.industry] || INTERVIEW.product
   const aiCount = analysis.aiHits.length + analysis.forbiddenHits.length + analysis.certaintyHits.length
   const metaCount = (analysis.metaTalk || []).length
@@ -170,10 +236,12 @@ export default function Step2() {
   // (예전에는 화면 메모리의 blob 주소라, 새로고침하면 사라졌다)
   const mediaList = photoMode ? [] : campaign.media || []
   const keptMedia = mediaList.map((m) => ({
-    url: m.thumb || '',
+    // 움짤이 있으면 그 주소를 쓴다 — 미리보기에서도 실제로 움직인다.
+    url: m.gif || m.thumb || '',
     type: m.type === 'video' ? 'video' : 'image',
     name: m.name || (m.type === 'video' ? '동영상' : '사진'),
-    poster: m.type === 'video',
+    poster: m.type === 'video' && !m.gif,
+    gif: m.gif || '',
   }))
   const previewMedia = photoMode ? keptPhotos : keptMedia
 
@@ -512,12 +580,17 @@ export default function Step2() {
                 <p className="hint mt-0.5">
                   {photoMode
                     ? '올린 사진이 글의 [사진] 자리에 순서대로 들어가요. 사진을 바꾸려면 1단계로 돌아가세요.'
-                    : '사진·영상을 올리면 글의 [사진]·[동영상] 자리에 나눠 넣어 보여 드려요. 원본 파일은 서버로 보내지 않고, 작은 미리보기만 이 기기 보관함에 저장해 다시 열어도 보여요.'}
+                    : '사진·영상을 올리면 글의 [사진]·[동영상] 자리에 나눠 넣어 보여 드려요. 동영상은 앞 4초를 움짤(GIF·가로 480px)로 바꿔 담아요. 원본 파일은 서버로 보내지 않고, 만든 미리보기만 이 기기 보관함에 저장해 다시 열어도 보여요.'}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
                 {previewMedia.length > 0 && (
-                  <Badge tone="ok">{mediaCountText(previewMedia)}</Badge>
+                  <>
+                    <Badge tone="ok">{mediaCountText(previewMedia)}</Badge>
+                    {!photoMode && gifCount(mediaList) > 0 && (
+                      <Badge tone="brand">움짤 {gifCount(mediaList)}개</Badge>
+                    )}
+                  </>
                 )}
                 {!photoMode && previewMedia.length > 0 && (
                   <button type="button" className="btn btn-line btn-xs" onClick={() => commitMedia([])}>
@@ -542,8 +615,8 @@ export default function Step2() {
                 />
                 <p className="hint mt-1">
                   {mediaBusy
-                    ? '사진을 줄여서 보관함에 담는 중…'
-                    : `올린 사진은 작은 미리보기로 보관함에 저장돼요. 다시 열어도 그대로 보여요. 최대 ${MAX_MEDIA}개.`}
+                    ? '동영상은 장면을 뽑아 움짤(GIF)로 바꾸는 중… 사진은 줄여서 보관함에 담는 중…'
+                    : `올린 사진은 작은 미리보기로 보관함에 저장돼요. 동영상은 블로그용 움짤(GIF)로 바꿔 담고, 아래 '움짤 저장(.gif)'으로 바로 내려받을 수 있어요. 최대 ${MAX_MEDIA}개.`}
                 </p>
                 {mediaError && (
                   <p
@@ -568,7 +641,7 @@ export default function Step2() {
                       />
                       {m.type === 'video' && (
                         <span className="absolute bottom-0.5 left-0.5 rounded bg-[#191f28]/80 px-1 text-[10.5px] font-bold text-white">
-                          🎬
+                          {m.gif ? '움짤' : '🎬'}
                         </span>
                       )}
                     </span>
@@ -582,6 +655,60 @@ export default function Step2() {
                     </span>
                   )
                 )}
+              </div>
+            )}
+            {!photoMode && videoItems.length > 0 && (
+              <div data-testid="gif-save" className="mt-2 rounded-xl bg-[#f7f9fc] p-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="text-[13.5px] font-bold text-[#333d4b]">🎞️ 움짤(GIF) 저장</p>
+                  <button
+                    type="button"
+                    data-testid="gif-save-all"
+                    className="btn btn-soft btn-xs"
+                    onClick={saveAllGifs}
+                    disabled={savingGifs || !gifItems.length}
+                  >
+                    {savingGifs ? '저장 중…' : `움짤 일괄 저장 (${gifItems.length}개)`}
+                  </button>
+                </div>
+                <div className="mt-1.5 space-y-1.5">
+                  {videoItems.map(({ m, i }) => (
+                    <div
+                      key={m.id || i}
+                      className="flex items-center gap-2 rounded-lg border border-[#e5e8eb] bg-white px-2 py-1.5"
+                    >
+                      {m.gif || m.thumb ? (
+                        <img
+                          src={m.gif || m.thumb}
+                          alt={m.name || '동영상'}
+                          className="h-11 w-11 flex-none rounded-md border border-[#e5e8eb] object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-md border border-dashed border-[#d1d6db] text-[11.5px] text-[#8b95a1]">
+                          🎬
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold text-[#333d4b]">
+                          {i + 1}번 · {m.name || '동영상'}
+                        </p>
+                        <p className="hint truncate">{gifInfoText(m)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="gif-save-one"
+                        className="btn btn-line btn-xs flex-none"
+                        onClick={() => saveGif(m, i)}
+                        disabled={!gifOf(m)}
+                      >
+                        움짤 저장(.gif)
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <p className="hint mt-1">
+                  블로그 글쓰기에서 ‘사진 추가’로 이 .gif를 고르면 본문에서 그대로 움직여요.
+                </p>
               </div>
             )}
             {mediaOpen && previewMedia.length > 0 && (

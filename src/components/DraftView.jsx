@@ -47,8 +47,18 @@ export default function DraftView({ body, media = [] }) {
         </div>
       )
     }
-    // 영상은 다시 열면 첫 장면 그림(poster)만 남는다 — 파일 없이도 자리를 보여 준다.
+    // 영상은 움짤(GIF)로 담아 두면 다시 열어도 실제로 움직인다. 움짤이 없으면 첫 장면 그림만.
     if (m.type === 'video') {
+      if (m.gif) {
+        return (
+          <span key={key} className="relative my-1 inline-block">
+            <img src={m.gif} alt={m.name} className="max-h-[320px] rounded-lg object-contain" />
+            <span className="absolute bottom-2 left-2 rounded bg-[#191f28]/80 px-1.5 py-0.5 text-[12px] font-bold text-white">
+              움짤
+            </span>
+          </span>
+        )
+      }
       return m.poster ? (
         <span key={key} className="relative my-1 inline-block">
           <img src={m.url} alt={m.name} className="max-h-[320px] rounded-lg object-contain" />

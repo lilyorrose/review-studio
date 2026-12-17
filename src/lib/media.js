@@ -10,6 +10,7 @@
 //     그래도 자리가 모자라면 조용히 넘어가지 않고 화면에 분명히 알린다. (store.js의 saveState)
 
 import { BLOG_PHOTO } from './photoEdit.js'
+import { GIF_BUDGET, dataUrlBytes, gifStoreCap, isGifUrl, isVideoFile, videoToGif } from './gif.js'
 
 export const MAX_MEDIA = 20
 
@@ -27,6 +28,13 @@ export const newMedia = (patch = {}) => ({
   thumb: '', // 미리보기 data URL (영상은 첫 장면 그림)
   w: 0,
   h: 0,
+  // 동영상은 움짤(GIF)로 바꿔 함께 담는다 — 새로고침해도 미리보기에서 실제로 움직인다.
+  gif: '', // 보관함에 담은 움짤 data URL ('' 면 움직이지 않는 첫 장면만)
+  gifW: 0,
+  gifH: 0,
+  gifFrames: 0,
+  gifQuality: '', // full | light
+  gifLiveOnly: false, // 보관함에 담기엔 커서 이 화면에서만 저장할 수 있는 움짤
   ...patch,
 })
 
@@ -36,19 +44,40 @@ export function normalizeMedia(list) {
   return list
     .filter((m) => m && typeof m === 'object')
     .slice(0, MAX_MEDIA)
-    .map((m, i) => ({
-      id: String(m.id || `m${i}`),
-      name: String(m.name || ''),
-      type: m.type === 'video' ? 'video' : 'image',
-      thumb: typeof m.thumb === 'string' ? m.thumb : '',
-      w: Number(m.w) || 0,
-      h: Number(m.h) || 0,
-    }))
+    .map((m, i) => {
+      const gif = isGifUrl(m.gif) && String(m.gif).length <= GIF_BUDGET.perItem * 4 ? String(m.gif) : ''
+      return {
+        id: String(m.id || `m${i}`),
+        name: String(m.name || ''),
+        type: m.type === 'video' ? 'video' : 'image',
+        thumb: typeof m.thumb === 'string' ? m.thumb : '',
+        w: Number(m.w) || 0,
+        h: Number(m.h) || 0,
+        gif,
+        gifW: gif ? Number(m.gifW) || 0 : 0,
+        gifH: gif ? Number(m.gifH) || 0 : 0,
+        gifFrames: gif ? Number(m.gifFrames) || 0 : 0,
+        gifQuality: gif && m.gifQuality === 'light' ? 'light' : gif ? 'full' : '',
+        gifLiveOnly: gif ? false : Boolean(m.gifLiveOnly),
+      }
+    })
 }
 
 /** 미리보기 그림이 차지하는 글자 수 — 저장 공간이 얼마나 남았는지 가늠할 때 쓴다. */
 export const mediaBytes = (list = []) =>
   (Array.isArray(list) ? list : []).reduce((sum, m) => sum + String(m?.thumb || '').length, 0)
+
+/** 담아 둔 움짤이 차지하는 글자 수 (보관함 용량을 가늠할 때) */
+export const mediaGifBytes = (list = []) =>
+  (Array.isArray(list) ? list : []).reduce((sum, m) => sum + String(m?.gif || '').length, 0)
+
+/** 움짤을 담은 동영상 수 */
+export const gifCount = (list = []) =>
+  (Array.isArray(list) ? list : []).filter((m) => isGifUrl(m?.gif)).length
+
+/** 움짤이 실제로 차지하는 용량 (바이트) */
+export const gifBytes = (list = []) =>
+  (Array.isArray(list) ? list : []).reduce((sum, m) => sum + dataUrlBytes(m?.gif), 0)
 
 export const mediaCountText = (list = []) => {
   const items = Array.isArray(list) ? list : []
@@ -105,8 +134,18 @@ async function imageThumb(file) {
 
 /** 영상의 첫 장면을 그림으로 남긴다. (재생·용량 부담 없이 미리보기만) */
 function videoPoster(file, waitMs = 4000) {
+  // 브라우저 밖(시험)에서는 만들 수 없다 — 조용히 빈 값을 돌려준다.
+  if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return Promise.resolve({ thumb: '', w: 0, h: 0 })
+  }
   return new Promise((resolve) => {
-    const url = URL.createObjectURL(file)
+    let url = ''
+    try {
+      url = URL.createObjectURL(file)
+    } catch {
+      resolve({ thumb: '', w: 0, h: 0 })
+      return
+    }
     const video = document.createElement('video')
     let done = false
     const finish = (value) => {
@@ -156,21 +195,53 @@ function videoPoster(file, waitMs = 4000) {
 
 /**
  * 고른 파일들을 미리보기가 붙은 항목으로 읽는다.
- * @returns {{ media: object[], skipped: number, notImage: number, noPoster: number }}
+ * 동영상은 브라우저에서 장면을 뽑아 움짤(GIF)로 바꿔 함께 담는다.
+ *
+ * @returns {{ media: object[], skipped: number, notImage: number, noPoster: number,
+ *   gifMade: number, gifLiveOnly: number, gifFailed: number, liveGifs: Record<string,string> }}
  */
-export async function readMediaFiles(fileList, { existing = 0 } = {}) {
+export async function readMediaFiles(fileList, { existing = 0, existingVideos = 0 } = {}) {
   const files = Array.from(fileList || [])
   const usable = files.filter((f) => /^(image|video)\//.test(f.type || ''))
   const room = Math.max(0, MAX_MEDIA - existing)
   const picked = usable.slice(0, room)
+  // 동영상이 많을수록 움짤 한 개에 쓸 수 있는 보관함 몫이 줄어든다.
+  const cap = gifStoreCap(existingVideos + picked.filter(isVideoFile).length)
   const media = []
+  const liveGifs = {}
   let noPoster = 0
+  let gifMade = 0
+  let gifLiveOnly = 0
+  let gifFailed = 0
   for (const file of picked) {
-    const isVideo = /^video\//.test(file.type || '')
-    if (isVideo) {
-      const { thumb, w, h } = await videoPoster(file)
-      if (!thumb) noPoster += 1
-      media.push(newMedia({ name: file.name || '동영상', type: 'video', thumb, w, h }))
+    if (isVideoFile(file)) {
+      try {
+        const out = await videoToGif(file, { maxDataUrl: cap })
+        const item = newMedia({
+          name: file.name || '동영상',
+          type: 'video',
+          thumb: out.thumb,
+          w: out.srcW,
+          h: out.srcH,
+          gif: out.stored,
+          gifW: out.width,
+          gifH: out.height,
+          gifFrames: out.frames,
+          gifQuality: out.quality,
+          gifLiveOnly: out.liveOnly,
+        })
+        if (!out.thumb) noPoster += 1
+        if (out.stored) gifMade += 1
+        if (out.liveOnly) gifLiveOnly += 1
+        // 화질 좋은 움짤은 이 화면에서 바로 저장할 수 있게 따로 들고 있는다. (보관함에는 안 담김)
+        if (out.gif && out.gif !== out.stored) liveGifs[item.id] = out.gif
+        media.push(item)
+      } catch (err) {
+        gifFailed += 1
+        const { thumb, w, h } = await videoPoster(file)
+        if (!thumb) noPoster += 1
+        media.push(newMedia({ name: file.name || '동영상', type: 'video', thumb, w, h }))
+      }
     } else {
       try {
         const { thumb, w, h } = await imageThumb(file)
@@ -185,6 +256,10 @@ export async function readMediaFiles(fileList, { existing = 0 } = {}) {
     skipped: usable.length - picked.length,
     notImage: files.length - usable.length,
     noPoster,
+    gifMade,
+    gifLiveOnly,
+    gifFailed,
+    liveGifs,
   }
 }
 

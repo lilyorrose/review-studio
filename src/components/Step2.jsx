@@ -308,7 +308,7 @@ export default function Step2() {
             <button
               type="button"
               data-testid="gif-trim-remake"
-              className="btn btn-soft btn-xs flex-none"
+              className="btn btn-soft btn-xs w-full flex-none sm:w-auto"
               onClick={() => remakeGif(m)}
               disabled={busy || trimValue(m) === Number(m.startSec || 0)}
             >

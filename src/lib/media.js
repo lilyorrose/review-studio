@@ -10,7 +10,16 @@
 //     그래도 자리가 모자라면 조용히 넘어가지 않고 화면에 분명히 알린다. (store.js의 saveState)
 
 import { BLOG_PHOTO } from './photoEdit.js'
-import { GIF_BUDGET, dataUrlBytes, gifStoreCap, isGifUrl, isVideoFile, videoToGif } from './gif.js'
+import {
+  GIF_BUDGET,
+  clampStart,
+  dataUrlBytes,
+  gifStoreCap,
+  isGifUrl,
+  isVideoFile,
+  videoToGif,
+} from './gif.js'
+import { rememberVideoFile } from './gifSources.js'
 
 export const MAX_MEDIA = 20
 
@@ -35,6 +44,8 @@ export const newMedia = (patch = {}) => ({
   gifFrames: 0,
   gifQuality: '', // full | light
   gifLiveOnly: false, // 보관함에 담기엔 커서 이 화면에서만 저장할 수 있는 움짤
+  startSec: 0, // 움짤이 시작하는 자리(초) — 4초보다 긴 영상에서 슬라이더로 고른다
+  duration: 0, // 원본 영상의 전체 길이(초) — 구간 슬라이더의 범위를 정한다
   ...patch,
 })
 
@@ -46,6 +57,11 @@ export function normalizeMedia(list) {
     .slice(0, MAX_MEDIA)
     .map((m, i) => {
       const gif = isGifUrl(m.gif) && String(m.gif).length <= GIF_BUDGET.perItem * 4 ? String(m.gif) : ''
+      // 구간 정보는 동영상에만 쓴다. 숫자가 아니거나 너무 큰 값은 버린다.
+      const rawDuration = m.type === 'video' ? Number(m.duration) : 0
+      const duration =
+        Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(Math.min(60 * 60, rawDuration) * 10) / 10 : 0
+      const startSec = duration ? clampStart(m.startSec, duration) : 0
       return {
         id: String(m.id || `m${i}`),
         name: String(m.name || ''),
@@ -59,6 +75,8 @@ export function normalizeMedia(list) {
         gifFrames: gif ? Number(m.gifFrames) || 0 : 0,
         gifQuality: gif && m.gifQuality === 'light' ? 'light' : gif ? 'full' : '',
         gifLiveOnly: gif ? false : Boolean(m.gifLiveOnly),
+        startSec,
+        duration,
       }
     })
 }
@@ -229,7 +247,11 @@ export async function readMediaFiles(fileList, { existing = 0, existingVideos = 
           gifFrames: out.frames,
           gifQuality: out.quality,
           gifLiveOnly: out.liveOnly,
+          startSec: out.startSec,
+          duration: out.videoDuration,
         })
+        // 구간을 다시 고를 수 있게 원본은 이 화면 메모리에만 남긴다 (새로고침하면 사라진다)
+        rememberVideoFile(item.id, file)
         if (!out.thumb) noPoster += 1
         if (out.stored) gifMade += 1
         if (out.liveOnly) gifLiveOnly += 1

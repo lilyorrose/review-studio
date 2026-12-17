@@ -5,7 +5,8 @@
 //     네이버 블로그에 mp4를 그대로 올리면 재생이 안 되거나 무거워서, GIF 한 장이 가장 쉽다.
 //  2) 영상 파일은 서버로 보내지 않는다. 브라우저가 영상에서 장면을 뽑아 GIF로 만들고,
 //     만든 GIF만 보관함(localStorage)에 담는다.
-//  3) 길이·프레임·크기는 블로그에 올리기 좋은 선(가로 480px · 8fps · 앞 4초)으로 자른다.
+//  3) 길이·프레임·크기는 블로그에 올리기 좋은 선(가로 480px · 8fps · 4초)으로 자른다.
+//     어느 4초를 담을지는 올린 사람이 카드의 슬라이더로 고른다(startSec).
 //     기기 저장소가 5MB뿐이라, 너무 커지면 더 작게 다시 만들고, 그래도 크면
 //     이 화면에서만 저장(.gif)할 수 있게 두고 보관함에는 첫 장면 그림만 담는다.
 //
@@ -20,7 +21,7 @@ import { GIFEncoder, applyPalette, quantize } from 'gifenc/dist/gifenc.esm.js'
 export const GIF_PRESET = {
   width: 480, // 가로 최대 폭 (네이버 블로그 본문에서 흐려지지 않는 선)
   fps: 8, // 초당 장면 수 — 10보다 가볍고 6보다 부드럽다
-  maxSeconds: 4, // 앞에서 자를 길이 (5초를 넘기면 용량이 급격히 커진다)
+  maxSeconds: 4, // 한 장에 담을 길이 (5초를 넘기면 용량이 급격히 커진다)
   colors: 64, // 한 장면에 쓰는 색 수
   format: 'rgb444',
   minFrames: 2,
@@ -46,7 +47,82 @@ export const GIF_LADDER = [
 // 첫 장면 그림(보관함 미리보기) — media.js의 MEDIA_THUMB와 같은 크기·품질
 export const GIF_POSTER = { max: 320, quality: 0.6 }
 
+// 시작 지점 슬라이더 — 몇 초 단위로 움직일지 (0.5초면 6초 영상이 4칸)
+export const GIF_TRIM = { step: 0.5 }
+
 export const isVideoFile = (file) => /^video\//.test(String(file?.type || ''))
+
+/** 초를 '2.0'처럼 한 자리 소수로 적는다 (슬라이더 표시·저장에 같은 모양을 쓴다) */
+export const formatSec = (value) => {
+  const n = Number(value)
+  return (Number.isFinite(n) ? Math.max(0, n) : 0).toFixed(1)
+}
+
+/**
+ * 시작 지점을 옮길 수 있는 가장 늦은 자리(초).
+ * 4초를 담아야 하므로 '영상 길이 - 4초'를 넘지 않고, 0.5초 단위로 내림한다.
+ * (내림하지 않으면 고른 구간이 영상 끝을 넘어 마지막 장면이 검게 나온다)
+ */
+export function trimMax(duration, maxSeconds = GIF_PRESET.maxSeconds) {
+  const d = Number(duration)
+  const clip = Number(maxSeconds) > 0 ? Number(maxSeconds) : GIF_PRESET.maxSeconds
+  if (!Number.isFinite(d) || d <= clip) return 0
+  const step = GIF_TRIM.step
+  return Math.max(0, Math.round(Math.floor((d - clip) / step) * step * 10) / 10)
+}
+
+/** 시작 지점을 0.5초 단위로 맞추고, 영상 밖으로 나가지 않게 잡는다 */
+export function clampStart(startSec, duration, maxSeconds = GIF_PRESET.maxSeconds) {
+  const raw = Number(startSec)
+  const wanted = Number.isFinite(raw) ? Math.max(0, raw) : 0
+  const snapped = Math.round(wanted / GIF_TRIM.step) * GIF_TRIM.step
+  const max = trimMax(duration, maxSeconds)
+  return Math.min(max, Math.max(0, Math.round(snapped * 10) / 10))
+}
+
+/**
+ * 고른 구간이 실제로 몇 초부터 몇 초까지인지.
+ * 짧은 영상(4초 이하)은 시작이 0이고 끝이 영상 길이다 → 구간을 고를 필요가 없다.
+ */
+export function trimRange(duration, startSec = 0, maxSeconds = GIF_PRESET.maxSeconds) {
+  const d = Number(duration)
+  const total = Number.isFinite(d) && d > 0 ? d : 0
+  const start = clampStart(startSec, total, maxSeconds)
+  const seconds = clipSeconds(Math.max(0, total - start), maxSeconds)
+  return {
+    start,
+    end: Math.round((start + seconds) * 10) / 10,
+    seconds: Math.round(seconds * 10) / 10,
+    max: trimMax(total, maxSeconds),
+    duration: Math.round(total * 10) / 10,
+    trimmable: trimMax(total, maxSeconds) > 0,
+  }
+}
+
+/** 카드에 적을 구간 — '2.0초 ~ 6.0초' / '전체 3.2초' */
+export function trimLabel(duration, startSec = 0, maxSeconds = GIF_PRESET.maxSeconds) {
+  const range = trimRange(duration, startSec, maxSeconds)
+  if (!range.duration) return ''
+  if (!range.trimmable) return `전체 ${formatSec(range.duration)}초`
+  return `${formatSec(range.start)}초 ~ ${formatSec(range.end)}초`
+}
+
+/**
+ * 카드에 무엇을 보여 줄지 정한다. (화면 없이도 시험할 수 있게 계산만 한다)
+ *
+ *  - slider   : 원본 동영상이 이 화면 메모리에 있다 → 슬라이더를 보여 준다
+ *  - short    : 4초 이하라 전체가 담긴다 → 구간을 고를 필요가 없다고 알린다
+ *  - reupload : 새로고침 등으로 원본이 없다 → 다시 올려야 바꿀 수 있다고 알린다
+ *  - unknown  : 길이를 몰라 구간을 고를 수 없다
+ */
+export function trimUiState(media, hasSource = false, maxSeconds = GIF_PRESET.maxSeconds) {
+  const range = trimRange(media?.duration, media?.startSec, maxSeconds)
+  const label = trimLabel(media?.duration, media?.startSec, maxSeconds)
+  if (!range.duration) return { kind: 'unknown', label: '', ...range }
+  if (!range.trimmable) return { kind: 'short', label, ...range }
+  if (!hasSource) return { kind: 'reupload', label, ...range }
+  return { kind: 'slider', label, ...range }
+}
 
 /** 지금 화면에서만 쓸 수 있는 움짤(보관함에 담지 못한 것)인지 */
 export const isLiveOnlyGif = (media) => Boolean(media?.gifLiveOnly)
@@ -78,14 +154,18 @@ export function frameTimes(
   duration,
   { fps = GIF_PRESET.fps, maxSeconds = GIF_PRESET.maxSeconds, start = 0, minFrames = GIF_PRESET.minFrames } = {}
 ) {
-  const total = clipSeconds(duration, maxSeconds)
+  // 시작 지점을 옮기면 남은 길이만 담는다 — 영상 끝을 넘겨 검은 장면을 만들지 않는다
+  const startAt = Math.max(0, Number(start) || 0)
+  const d = Number(duration)
+  const room = Number.isFinite(d) && d > 0 ? Math.max(0, d - startAt) : Number.POSITIVE_INFINITY
+  const total = Math.min(clipSeconds(duration, maxSeconds), room)
   const rate = Math.max(1, Number(fps) || GIF_PRESET.fps)
   const count = Math.max(1, Math.round(total * rate))
   // 아주 짧은 영상이라도 2장면은 있어야 '움직이는' 그림이 된다
   const frames = Math.max(Math.max(1, Math.round(Number(minFrames) || 1)), count)
   const step = total / frames
   return Array.from({ length: frames }, (_, i) => {
-    const t = Math.max(0, Number(start) || 0) + i * step
+    const t = startAt + i * step
     return Math.round(t * 1000) / 1000
   })
 }
@@ -295,7 +375,8 @@ function posterFrom(video) {
  *
  * @returns {Promise<{
  *   gif: string, stored: string, quality: string, width: number, height: number,
- *   frames: number, duration: number, thumb: string, srcW: number, srcH: number,
+ *   frames: number, duration: number, startSec: number, videoDuration: number,
+ *   thumb: string, srcW: number, srcH: number,
  *   bytes: number, storedBytes: number, liveOnly: boolean
  * }>}
  */
@@ -323,8 +404,10 @@ export async function videoToGif(file, options = {}) {
     const loaded = await ready
     if (!loaded || !video.videoWidth) throw new Error('동영상을 읽지 못했어요.')
 
-    const duration = (await durationBySeek(video)) || clipSeconds(video.duration, preset.maxSeconds)
-    const times = frameTimes(duration, { fps: preset.fps, maxSeconds: preset.maxSeconds })
+    const full = (await durationBySeek(video)) || clipSeconds(video.duration, preset.maxSeconds)
+    // 슬라이더로 고른 시작 지점. 처음 올릴 땐 0초(앞 4초)다.
+    const startSec = clampStart(options.startSec, full, preset.maxSeconds)
+    const times = frameTimes(full, { fps: preset.fps, maxSeconds: preset.maxSeconds, start: startSec })
     const size = fitGifSize(video.videoWidth, video.videoHeight, preset.width)
     const canvas = document.createElement('canvas')
     canvas.width = size.width
@@ -377,7 +460,9 @@ export async function videoToGif(file, options = {}) {
       width: stored.dataUrl ? stored.width : best.width,
       height: stored.dataUrl ? stored.height : best.height,
       frames: stored.dataUrl ? stored.frames : best.frames,
-      duration: clipSeconds(duration, preset.maxSeconds),
+      duration: clipSeconds(full - startSec, preset.maxSeconds),
+      startSec,
+      videoDuration: Math.round(full * 10) / 10,
       thumb,
       srcW: video.videoWidth || 0,
       srcH: video.videoHeight || 0,

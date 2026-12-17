@@ -7,16 +7,20 @@
 //  3) 보관함 용량(4.6MB)을 넘지 않게 동영상 수에 따라 담는 크기를 나눈다
 //  4) 움짤이 캠페인·보관함 저장본에 담기고 다시 열어도 남는다 (예전 글과 호환)
 //  5) 화면 없이도(노드) 동영상 항목을 만들면 오류 없이 첫 장면 없이 넘어간다
+//  6) 4초보다 긴 영상은 시작 지점(슬라이더)을 골라 다른 구간으로 다시 만들 수 있다
 import assert from 'node:assert/strict'
 import {
   GIF_BUDGET,
   GIF_PRESET,
+  GIF_TRIM,
   chooseStoredGif,
+  clampStart,
   clipSeconds,
   dataUrlBytes,
   downscaleFrame,
   encodeGif,
   fitGifSize,
+  formatSec,
   frameTimes,
   gifDataUrl,
   gifFileName,
@@ -27,6 +31,10 @@ import {
   isVideoFile,
   skipFrames,
   toBase64,
+  trimLabel,
+  trimMax,
+  trimRange,
+  trimUiState,
 } from '../src/lib/gif.js'
 import {
   MAX_MEDIA,
@@ -432,6 +440,118 @@ await check('이미 20개면 동영상도 더 읽지 않고 skipped로 센다', 
   assert.equal(res.media.length, 0)
   assert.equal(res.skipped, 1)
   assert.equal(res.gifFailed, 0)
+})
+
+/* ---------------------------------------------------------------- */
+/* 6. 시작 구간 고르기 (슬라이더)                                       */
+/* ---------------------------------------------------------------- */
+await check('구간 슬라이더는 0.5초 단위이고, 마지막 자리는 영상 길이 - 4초', () => {
+  assert.equal(GIF_TRIM.step, 0.5)
+  assert.equal(trimMax(6), 2)
+  assert.equal(trimMax(6.9), 2.5) // 0.5초 단위로 내림 — 4초를 담을 자리를 남긴다
+  assert.equal(trimMax(4), 0) // 딱 4초면 고를 자리가 없다
+  assert.equal(trimMax(3.2), 0)
+  assert.equal(trimMax(0), 0)
+  assert.equal(trimMax(NaN), 0)
+})
+
+await check('시작 지점은 0.5초로 맞춰지고 영상 밖으로 나가지 않는다', () => {
+  assert.equal(clampStart(1.2, 6), 1)
+  assert.equal(clampStart(1.3, 6), 1.5)
+  assert.equal(clampStart(9, 6), 2) // 최대 2초까지만
+  assert.equal(clampStart(-3, 6), 0)
+  assert.equal(clampStart('2', 6), 2)
+  assert.equal(clampStart(NaN, 6), 0)
+  assert.equal(clampStart(2, 3), 0) // 짧은 영상은 늘 0초
+})
+
+await check('고른 구간이 몇 초부터 몇 초까지인지 계산한다', () => {
+  assert.deepEqual(trimRange(6, 2), {
+    start: 2,
+    end: 6,
+    seconds: 4,
+    max: 2,
+    duration: 6,
+    trimmable: true,
+  })
+  const short = trimRange(3.24)
+  assert.equal(short.start, 0)
+  assert.equal(short.end, 3.2)
+  assert.equal(short.duration, 3.2)
+  assert.equal(short.trimmable, false)
+  // 6.9초에서 마지막 자리(2.5초)를 고르면 6.5초까지만 담는다 (영상 끝을 넘지 않는다)
+  const late = trimRange(6.9, 99)
+  assert.equal(late.start, 2.5)
+  assert.equal(late.end, 6.5)
+  assert.equal(late.seconds, 4)
+})
+
+await check('카드에 적는 구간 문구 — "2.0초 ~ 6.0초" / "전체 3.2초"', () => {
+  assert.equal(formatSec(2), '2.0')
+  assert.equal(formatSec(3.24), '3.2')
+  assert.equal(formatSec(-1), '0.0')
+  assert.equal(trimLabel(6, 2), '2.0초 ~ 6.0초')
+  assert.equal(trimLabel(6, 0), '0.0초 ~ 4.0초')
+  assert.equal(trimLabel(3.2), '전체 3.2초')
+  assert.equal(trimLabel(0), '')
+  assert.equal(trimLabel(undefined), '')
+})
+
+await check('카드 상태 — 슬라이더 / 4초 이하 / 원본 없음 / 길이 모름', () => {
+  assert.equal(trimUiState({ duration: 6, startSec: 2 }, true).kind, 'slider')
+  // 새로고침 뒤 — 슬라이더 대신 다시 올리라는 안내 (고른 구간은 그대로 보여 준다)
+  const afterReload = trimUiState({ duration: 6, startSec: 2 }, false)
+  assert.equal(afterReload.kind, 'reupload')
+  assert.equal(afterReload.label, '2.0초 ~ 6.0초')
+  // 4초 이하 — 원본이 없어도 전체를 담았으니 안내만
+  assert.equal(trimUiState({ duration: 3.2 }, false).kind, 'short')
+  assert.equal(trimUiState({ duration: 3.2 }, true).kind, 'short')
+  assert.equal(trimUiState({}, false).kind, 'unknown')
+})
+
+await check('2초부터 시작하면 장면이 2초에서 시작하고, 영상 끝을 넘지 않는다', () => {
+  const times = frameTimes(6, { start: 2 })
+  assert.equal(times.length, 32)
+  assert.equal(times[0], 2)
+  assert.equal(times[1], 2.125)
+  assert.equal(times[times.length - 1], 5.875)
+  assert.ok(times.every((t) => t <= 6))
+  // 끝 자리에서 고르면 남은 길이만큼만 뽑는다
+  const late = frameTimes(6, { start: 2.5 })
+  assert.equal(late[0], 2.5)
+  assert.equal(late.length, 28)
+  assert.equal(late[late.length - 1], 5.875)
+  assert.ok(late.every((t) => t <= 6))
+  // 영상 길이를 넘는 시작 지점도 검은 장면을 만들지 않는다
+  const over = frameTimes(6, { start: 5 })
+  assert.ok(over.every((t) => t <= 6))
+  assert.equal(over[0], 5)
+})
+
+await check('고른 구간 정보가 저장·복원을 거쳐도 남는다', () => {
+  const [m] = normalizeMedia([{ ...videoItem, startSec: 2, duration: 6 }])
+  assert.equal(m.startSec, 2)
+  assert.equal(m.duration, 6)
+  // 범위를 벗어난 값은 0.5초 단위로 잡아 준다
+  const [over] = normalizeMedia([{ ...videoItem, startSec: 99, duration: 6 }])
+  assert.equal(over.startSec, 2)
+  const [neg] = normalizeMedia([{ ...videoItem, startSec: -4, duration: 6 }])
+  assert.equal(neg.startSec, 0)
+})
+
+await check('예전 글(구간 정보 없음)도 그대로 열리고, 사진에는 구간이 안 붙는다', () => {
+  const [old] = normalizeMedia([{ name: 'a.mp4', type: 'video', gif: GIF_URL }])
+  assert.equal(old.startSec, 0)
+  assert.equal(old.duration, 0)
+  const [photo] = normalizeMedia([{ name: 'a.jpg', type: 'image', startSec: 2, duration: 6 }])
+  assert.equal(photo.startSec, 0)
+  assert.equal(photo.duration, 0)
+})
+
+await check('새 동영상 항목은 0초부터 시작하고 길이는 아직 모른다', () => {
+  const [m] = normalizeMedia([{ name: 'a.mp4', type: 'video' }])
+  assert.equal(m.startSec, 0)
+  assert.equal(m.duration, 0)
 })
 
 /* ---------------------------------------------------------------- */

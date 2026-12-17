@@ -17,7 +17,20 @@ import BannerWarning from './BannerWarning.jsx'
 import WriteBar from './WriteBar.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 import { MAX_MEDIA, gifCount, mediaCountText, readMediaFiles } from '../lib/media.js'
-import { gifFileName, gifSizeText, isGifUrl } from '../lib/gif.js'
+import {
+  GIF_PRESET,
+  GIF_TRIM,
+  clampStart,
+  formatSec,
+  gifFileName,
+  gifSizeText,
+  gifStoreCap,
+  isGifUrl,
+  trimLabel,
+  trimUiState,
+  videoToGif,
+} from '../lib/gif.js'
+import { clearVideoFiles, hasVideoFile, videoFileOf } from '../lib/gifSources.js'
 import { downloadDataUrl } from '../lib/clipboard.js'
 import { saveState, withCampaignPatch } from '../lib/store.js'
 
@@ -75,6 +88,10 @@ export default function Step2() {
   const mediaRef = useRef(null)
   // 보관함에 담기엔 커서 담지 못한 움짤 — 이 화면에서만 바로 저장할 수 있게 들고 있는다.
   const liveGifs = useRef({})
+  // 구간 슬라이더를 움직이는 동안의 값 (아직 다시 만들지 않은 값) — id별
+  const [trimPicks, setTrimPicks] = useState({})
+  // 구간을 다시 만드는 중인 동영상 — id별 true
+  const [reMaking, setReMaking] = useState({})
   const [answers, setAnswers] = useState({})
   const draft = campaign.draft
   const cond = campaign.conditions
@@ -179,12 +196,146 @@ export default function Step2() {
   const gifOf = (media) => (media?.id && liveGifs.current[media.id]) || media?.gif || ''
 
   const gifInfoText = (m) => {
+    const trim = Number(m.duration) > GIF_PRESET.maxSeconds ? trimLabel(m.duration, m.startSec) : ''
     if (isGifUrl(m.gif)) {
       const size = gifSizeText(m)
-      return `움짤 ${Number(m.gifFrames) || 0}장면${size ? ` · ${size}` : ''}${m.gifQuality === 'light' ? ' · 가볍게 담음' : ''}`
+      return `움짤 ${Number(m.gifFrames) || 0}장면${trim ? ` · ${trim}` : ''}${size ? ` · ${size}` : ''}${m.gifQuality === 'light' ? ' · 가볍게 담음' : ''}`
     }
     if (gifOf(m) || m.gifLiveOnly) return '보관함에 담기엔 커서 이 화면에서만 저장할 수 있어요'
     return '움짤을 만들지 못해 첫 장면만 담겼어요'
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 움짤 시작 구간 고르기                                               */
+  /* ------------------------------------------------------------------ */
+  // 슬라이더가 가리키는 값 — 아직 안 건드렸으면 저장된 시작 지점
+  const trimValue = (m) => {
+    const picked = trimPicks[m?.id]
+    return picked === undefined ? Number(m?.startSec) || 0 : picked
+  }
+
+  // 카드에 무엇을 보여 줄지: 슬라이더 / 4초 이하 / 원본 없음(새로고침)
+  const trimFor = (m) =>
+    trimUiState({ duration: m?.duration, startSec: trimValue(m) }, Boolean(m?.id) && hasVideoFile(m.id))
+
+  const changeTrim = (m, value) => {
+    const next = clampStart(value, m.duration)
+    setTrimPicks((prev) => ({ ...prev, [m.id]: next }))
+  }
+
+  /**
+   * 고른 구간으로 이 동영상의 움짤을 다시 만든다.
+   * 원본은 이 화면 메모리에만 있으니, 새로고침 뒤에는 다시 올려야 한다.
+   */
+  const remakeGif = async (m) => {
+    const file = videoFileOf(m.id)
+    if (!file) {
+      showToast('새로고침 후에는 구간을 바꾸려면 동영상을 다시 올려야 해요.', 'danger')
+      return
+    }
+    const startSec = clampStart(trimValue(m), m.duration)
+    setReMaking((prev) => ({ ...prev, [m.id]: true }))
+    try {
+      // 동영상 수가 그대로니 처음 올릴 때와 같은 보관함 몫을 쓴다.
+      const cap = gifStoreCap(Math.max(1, videoItems.length))
+      const out = await videoToGif(file, { maxDataUrl: cap, startSec })
+      const next = mediaList.map((x) =>
+        x.id === m.id
+          ? {
+              ...x,
+              gif: out.stored,
+              gifW: out.width,
+              gifH: out.height,
+              gifFrames: out.frames,
+              gifQuality: out.quality,
+              gifLiveOnly: out.liveOnly,
+              startSec: out.startSec,
+              duration: out.videoDuration || x.duration,
+            }
+          : x
+      )
+      // 저장이 실패하면 화면도 바꾸지 않는다 (보관함과 화면이 어긋나지 않게)
+      if (!commitMedia(next)) return
+      if (out.gif && out.gif !== out.stored) liveGifs.current = { ...liveGifs.current, [m.id]: out.gif }
+      else if (liveGifs.current[m.id]) {
+        const rest = { ...liveGifs.current }
+        delete rest[m.id]
+        liveGifs.current = rest
+      }
+      setTrimPicks((prev) => ({ ...prev, [m.id]: out.startSec }))
+      showToast(
+        `${trimLabel(out.videoDuration, out.startSec)} 구간으로 다시 만들었어요. '움짤 저장(.gif)'로 내려받으세요.`
+      )
+    } catch (err) {
+      showToast(`이 구간으로는 움짤을 만들지 못했어요. ${String(err?.message || '').trim()}`.trim(), 'danger')
+    } finally {
+      setReMaking((prev) => {
+        const rest = { ...prev }
+        delete rest[m.id]
+        return rest
+      })
+    }
+  }
+
+  /** 카드 아래 구간 칸 — 슬라이더·짧은 영상 안내·새로고침 안내 */
+  const trimBlock = (m) => {
+    const trim = trimFor(m)
+    const busy = Boolean(reMaking[m.id])
+    if (trim.kind === 'slider') {
+      return (
+        <div
+          className="mt-1 rounded-lg border border-[#e5e8eb] bg-[#fbfcfd] px-2 py-1.5"
+          data-testid="gif-trim"
+          data-trim-kind="slider"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[12.5px] font-semibold text-[#4e5968]">시작 지점</span>
+            <input
+              type="range"
+              min={0}
+              max={trim.max}
+              step={GIF_TRIM.step}
+              value={trimValue(m)}
+              onChange={(e) => changeTrim(m, e.target.value)}
+              disabled={busy}
+              aria-label={`${m.name || '동영상'} 움짤 시작 지점`}
+              data-testid="gif-trim-range"
+              className="h-4 min-w-[90px] flex-1 accent-[#3182f6]"
+            />
+            <span className="text-[12.5px] font-bold text-[#3182f6]" data-testid="gif-trim-label">
+              {trim.label}
+            </span>
+            <button
+              type="button"
+              data-testid="gif-trim-remake"
+              className="btn btn-soft btn-xs flex-none"
+              onClick={() => remakeGif(m)}
+              disabled={busy || trimValue(m) === Number(m.startSec || 0)}
+            >
+              {busy ? '다시 만드는 중…' : '이 구간으로 다시 만들기'}
+            </button>
+          </div>
+          <p className="hint mt-0.5">{`전체 ${formatSec(trim.duration)}초 중 ${formatSec(trim.seconds)}초를 담아요.`}</p>
+        </div>
+      )
+    }
+    if (trim.kind === 'short') {
+      return (
+        <p className="hint mt-1" data-testid="gif-trim-short">
+          {trim.label} · 4초 이하라 구간을 고르지 않고 전체를 담아요.
+        </p>
+      )
+    }
+    if (trim.kind === 'reupload' || trim.kind === 'unknown') {
+      return (
+        <p className="hint mt-1" data-testid="gif-trim-reupload">
+          {trim.kind === 'reupload'
+            ? `새로고침 후에는 구간 변경을 위해 동영상을 다시 올려야 해요. (지금 ${trim.label})`
+            : '구간을 바꾸려면 동영상을 다시 올려 주세요.'}
+        </p>
+      )
+    }
+    return null
   }
 
   const saveGif = (m, i) => {
@@ -581,7 +732,7 @@ export default function Step2() {
                 <p className="hint mt-0.5">
                   {photoMode
                     ? '올린 사진이 글의 [사진] 자리에 순서대로 들어가요. 사진을 바꾸려면 1단계로 돌아가세요.'
-                    : '사진·영상을 올리면 글의 [사진]·[동영상] 자리에 나눠 넣어 보여 드려요. 동영상은 앞 4초를 움짤(GIF·가로 480px)로 바꿔 담아요. 원본 파일은 서버로 보내지 않고, 만든 미리보기만 이 기기 보관함에 저장해 다시 열어도 보여요.'}
+                    : '사진·영상을 올리면 글의 [사진]·[동영상] 자리에 나눠 넣어 보여 드려요. 동영상은 4초를 움짤(GIF·가로 480px)로 바꿔 담고, 카드의 슬라이더로 어느 4초를 담을지 고를 수 있어요. 원본 파일은 서버로 보내지 않고, 만든 미리보기만 이 기기 보관함에 저장해 다시 열어도 보여요.'}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -594,7 +745,16 @@ export default function Step2() {
                   </>
                 )}
                 {!photoMode && previewMedia.length > 0 && (
-                  <button type="button" className="btn btn-line btn-xs" onClick={() => commitMedia([])}>
+                  <button
+                    type="button"
+                    className="btn btn-line btn-xs"
+                    onClick={() => {
+                      // 원본 동영상도 함께 버린다 (더 이상 구간을 고를 수 없다)
+                      clearVideoFiles()
+                      setTrimPicks({})
+                      commitMedia([])
+                    }}
+                  >
                     비우기
                   </button>
                 )}
@@ -676,39 +836,42 @@ export default function Step2() {
                   {videoItems.map(({ m, i }) => (
                     <div
                       key={m.id || i}
-                      className="flex items-center gap-2 rounded-lg border border-[#e5e8eb] bg-white px-2 py-1.5"
+                      className="rounded-lg border border-[#e5e8eb] bg-white px-2 py-1.5"
                     >
-                      {m.gif || m.thumb ? (
-                        <img
-                          src={m.gif || m.thumb}
-                          alt={m.name || '동영상'}
-                          className="h-11 w-11 flex-none rounded-md border border-[#e5e8eb] object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-md border border-dashed border-[#d1d6db] text-[11.5px] text-[#8b95a1]">
-                          🎬
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-semibold text-[#333d4b]">
-                          {i + 1}번 · {m.name || '동영상'}
-                        </p>
-                        <p className="hint truncate">{gifInfoText(m)}</p>
+                      <div className="flex items-center gap-2">
+                        {m.gif || m.thumb ? (
+                          <img
+                            src={m.gif || m.thumb}
+                            alt={m.name || '동영상'}
+                            className="h-11 w-11 flex-none rounded-md border border-[#e5e8eb] object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-md border border-dashed border-[#d1d6db] text-[11.5px] text-[#8b95a1]">
+                            🎬
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13.5px] font-semibold text-[#333d4b]">
+                            {i + 1}번 · {m.name || '동영상'}
+                          </p>
+                          <p className="hint truncate">{gifInfoText(m)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="gif-save-one"
+                          className="btn btn-line btn-xs flex-none"
+                          onClick={() => saveGif(m, i)}
+                          disabled={!gifOf(m)}
+                        >
+                          움짤 저장(.gif)
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        data-testid="gif-save-one"
-                        className="btn btn-line btn-xs flex-none"
-                        onClick={() => saveGif(m, i)}
-                        disabled={!gifOf(m)}
-                      >
-                        움짤 저장(.gif)
-                      </button>
+                      {trimBlock(m)}
                     </div>
                   ))}
                 </div>
                 <p className="hint mt-1">
-                  블로그 글쓰기에서 ‘사진 추가’로 이 .gif를 고르면 본문에서 그대로 움직여요.
+                  블로그 글쓰기에서 ‘사진 추가’로 이 .gif를 고르면 본문에서 그대로 움직여요. 구간을 바꾸면 새 움짤을 다시 내려받으세요.
                 </p>
               </div>
             )}

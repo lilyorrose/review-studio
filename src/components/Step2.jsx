@@ -177,8 +177,6 @@ export default function Step2() {
   /* ------------------------------------------------------------------ */
   // 보관함에 담지 못한 움짤은 이 화면이 들고 있다가 바로 저장하게 해 준다.
   const gifOf = (media) => (media?.id && liveGifs.current[media.id]) || media?.gif || ''
-  const videoItems = mediaList.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'video')
-  const gifItems = videoItems.filter(({ m }) => gifOf(m))
 
   const gifInfoText = (m) => {
     if (isGifUrl(m.gif)) {
@@ -201,19 +199,19 @@ export default function Step2() {
     else showToast('저장하지 못했어요. 브라우저를 바꿔 다시 해 보세요.', 'danger')
   }
 
-  const saveAllGifs = async () => {
-    if (!gifItems.length) return
+  const saveAllGifs = async (items) => {
+    if (!items.length) return
     setSavingGifs(true)
     let saved = 0
     try {
-      for (const { m, i } of gifItems) {
+      for (const { m, i } of items) {
         if (downloadDataUrl(gifFileName(m, i), gifOf(m))) saved += 1
         // 브라우저가 연달아 내려받지 못하게 한 장씩 조금씩 띄운다.
         await new Promise((resolve) => setTimeout(resolve, 300))
       }
       showToast(
         `움짤 ${saved}개를 .gif로 저장했어요.${
-          saved < gifItems.length ? ' 나머지는 브라우저가 막았어요. 하나씩 저장해 주세요.' : ''
+          saved < items.length ? ' 나머지는 브라우저가 막았어요. 하나씩 저장해 주세요.' : ''
         }`
       )
     } finally {
@@ -244,6 +242,9 @@ export default function Step2() {
     gif: m.gif || '',
   }))
   const previewMedia = photoMode ? keptPhotos : keptMedia
+  // 동영상·움짤 목록 — mediaList가 정해진 뒤에 센다.
+  const videoItems = mediaList.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'video')
+  const gifItems = videoItems.filter(({ m }) => gifOf(m))
 
   const reviseWithAnswers = async () => {
     const filled = questions
@@ -665,7 +666,7 @@ export default function Step2() {
                     type="button"
                     data-testid="gif-save-all"
                     className="btn btn-soft btn-xs"
-                    onClick={saveAllGifs}
+                    onClick={() => saveAllGifs(gifItems)}
                     disabled={savingGifs || !gifItems.length}
                   >
                     {savingGifs ? '저장 중…' : `움짤 일괄 저장 (${gifItems.length}개)`}

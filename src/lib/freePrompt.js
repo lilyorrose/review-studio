@@ -16,7 +16,10 @@ export function buildFreePrompt(campaign) {
   const name = clean(biz.name || place.name || c.name)
   // 작성 과정 문장("제공된 정보", "브리프", "확인 필요")은 AI에게 넘기기 전에 덜어 낸다.
   const memo = stripMetaTalk(String(c.memo || '').trim())
-  const target = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
+  const noMemo = !memo
+  const baseTarget = Math.max(Number(cond.minChars) || 0, lengthChars(c.length))
+  // 소감이 없으면 노마드 GPTs처럼 안내 블록으로 분량을 만든다. ('짧게(1000자)' 선택은 지킴)
+  const target = noMemo && c.length !== 'short' ? Math.max(baseTarget, 1500) : baseTarget
   const keywords = (cond.keywords || []).filter(Boolean)
   const style = c.tone?.referenceStyle || 'custom-gpt'
   const numbered = style === 'gpts'
@@ -32,7 +35,9 @@ export function buildFreePrompt(campaign) {
   const fair =
     cond.needFairTrade === false
       ? ''
-      : `${name}에서 ${provide || '제공받은 체험'}을 제공받아 작성했습니다.`
+      : provide
+      ? `${name}에서 ${provide}을 제공받아 작성했습니다.`
+      : `${name}에서 체험을 제공받아 작성했습니다.`
 
   const headingRule = numbered
     ? '소제목은 "■ 1. 위치", "■ 2. 규모와 시설"처럼 ■ + 번호 + 짧은 한 줄. 총 6개.'
@@ -46,6 +51,12 @@ export function buildFreePrompt(campaign) {
     `- 한 줄은 2~4어절로 짧게 끊고, 한 문단은 1~5줄. 폰에서 읽기 좋게.`,
     `- 소감 원문을 그대로 베끼지 말고, 말버릇·중복을 덜어 자연스러운 문장으로 다듬어라. 문장을 중간에서 자르지 마라.`,
     `- 소감에 없는 가격·영업시간·주차·전화·메뉴는 쓰지 말고 [확인 필요]로 둔다.`,
+    noMemo
+      ? `- 소감이 없어도 위 구성을 모두 채워 **반드시 공백 제외 ${target}자 이상**으로 쓴다. 짧게 요약하지 말고, 위치·오시는 길·방문 전 확인·이용 순서·추천 대상·체크리스트·총평을 문단으로 풀어 쓴다.`
+      : null,
+    noMemo
+      ? `- 소감이 없으니 맛·향·식감·직원 응대·대기 시간·만족도 같은 경험은 만들지 않는다. 대신 이용 방법·방문 준비·확인할 점을 자세히 안내한다.`
+      : null,
     `- "제공된 자료·브리프·수집된 정보·확인 필요"처럼 작업 과정을 설명하는 말은 본문에 쓰지 마라.`,
     `- 두피·탈모·피부·의료·건강기능식품 업종은 치료·완치·재생·발모·"개선됐어요"·"부작용 없음" 같은 효능 단정을 쓰지 마라.`,
     `- ${headingRule}`,
@@ -65,7 +76,9 @@ export function buildFreePrompt(campaign) {
     `- 글자 수: 공백 제외 ${target}자 이상`,
     '',
     `[내 소감]`,
-    memo ? memo.slice(0, 1200) : '(없음) 방문은 했고 소감은 짧다. 확인된 정보 위주로 써라.',
+    noMemo
+      ? `(없음) 방문은 했고 소감은 아직 적지 않았다. 위 [업체 정보]에서 확인된 사실과 이용 안내로 위 구성을 모두 채워 ${target}자 이상으로 써라.`
+      : memo.slice(0, 1200),
     '',
     `[글 순서]`,
     fair ? `1. 맨 위에 공정위 문구 한 줄: "${fair}" → 빈 줄` : null,
@@ -74,6 +87,10 @@ export function buildFreePrompt(campaign) {
     `4. 빈 줄 → "■ ✅ 3줄 요약" 아래 "・ "로 시작하는 3줄(① 어디에 있는 무엇 ② 확인된 사실 ③ 소감 요약)`,
     `   바로 이어서 "✔ 주소 : ..." "✔ 영업시간 : ..." "✔ 주차 : ..." 3줄(모르면 [확인 필요])`,
     `5. 소제목과 본문 — 소감을 장면 순서대로. 아쉬운 점은 여기서 길게 쓰지 말고 마무리 블록에 1줄.`,
+    noMemo ? `5-1. "■ 🧭 이용 순서는 이렇게" — 방문해서 무엇부터 하면 되는지 순서대로(접수→주문·상담→이용→계산)` : null,
+    noMemo ? `5-2. "■ 📷 사진은 이렇게 남겨 보세요" — 찍을 컷과 주의점(얼굴 모자이크)` : null,
+    noMemo ? `5-3. "■ 🎒 가기 전에 챙기면 좋은 것" — 예약 확인·결제 수단·준비물` : null,
+    noMemo ? `5-4. "■ ✅ 방문 전에 확인하면 좋은 점" — 영업시간·휴무·주차·예약을 확인하라는 안내(모르는 값은 [확인 필요])` : null,
     `6. "■ ✅ 좋은 점과 아쉬운 점" → "좋은 점" 아래 "1. " "2. " "3. ", "아쉬운 점" 아래 "1. " (완결된 존댓말 문장)`,
     `7. "■ 💬 총평" — 이번 방문 요약 + 재방문 의사 한두 문장`,
     `8. "[지도] 네이버 지도 ${name} 첨부" 한 줄`,

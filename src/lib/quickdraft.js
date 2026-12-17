@@ -14,6 +14,7 @@ import { lengthChars } from './length.js'
 import { toneStyle } from './blogTone.js'
 import { suggestKeywords } from './placeInfo.js'
 import { sectionHeading } from './headings.js'
+import { nomemoBlocks, nomemoClosing, nomemoSummaryLine, NOMEMO_FLOOR } from './nomemo.js'
 import {
   spotPhrase,
   situationOf,
@@ -672,7 +673,7 @@ function priceLabel(kind, industry) {
 }
 
 // 도입 직후 3줄 요약 — 소감 원문이 아니라 '어디·무엇 / 확인된 사실 / 방문 요약'으로 만든다. (사각사마식)
-function summaryBullets({ spot, region, keyword, nameShort, kind, analysis, menuNames = [], biz = {}, facts = null, industry = '', companion = '', price = '' }) {
+function summaryBullets({ spot, region, keyword, nameShort, kind, analysis, menuNames = [], biz = {}, facts = null, industry = '', companion = '', price = '', fallback = '' }) {
   const out = []
   // 1) 어디에 있는 무엇인지 (검색어 + 위치 + 규모/업종)
   const kw =
@@ -696,13 +697,18 @@ function summaryBullets({ spot, region, keyword, nameShort, kind, analysis, menu
   } else {
     const said = memoLine([...analysis.space, ...analysis.service, ...analysis.fun], 38)
     if (said) out.push(said)
+    // 소감이 없으면 확인된 정보로 세 번째 줄을 채운다. (소개 문구를 비워 두지 않는다)
+    else if (fallback) {
+      const lines = Array.isArray(fallback) ? fallback : [fallback]
+      lines.filter(Boolean).forEach((line) => out.push(String(line).replace(/[.]+$/, '')))
+    }
   }
   return out.filter(Boolean)
 }
 
 // 좋은 점 3개 — 소감의 태그와 확인된 사실로 완결된 존댓말 문장을 만든다.
 // (원문 문장을 그대로 옮기면 반말·중간 끊김이 남으므로, 뜻만 살려 다시 쓴다)
-function prosOf({ analysis, kind, industry = '', facts = null, menuNames = [], biz = {}, companion = '', weather = false }) {
+function prosOf({ analysis, kind, industry = '', facts = null, menuNames = [], biz = {}, companion = '', weather = false, noMemo = false, mainKeyword = '' }) {
   const out = []
   const add = (line) => {
     const v = String(line || '').trim()
@@ -726,7 +732,8 @@ function prosOf({ analysis, kind, industry = '', facts = null, menuNames = [], b
   if (String(biz.parking || '').trim()) add(`주차는 ${String(biz.parking).trim()}`)
   if (menuNames[0]) add(`${priceLabel(kind, industry)} ${clipSentence(menuNames[0], 26)}이에요`)
   if (out.length < 3) add(String(biz.hours || '').trim() ? `영업시간은 ${String(biz.hours).trim()}이에요` : '')
-  if (out.length < 3) add(`${kind.label}을 찾을 때 생각나는 곳이에요`)
+  if (out.length < 3 && noMemo && kind.indoor) add('실내 공간이라 날씨가 좋지 않은 날에도 일정을 잡기 좋아요')
+  if (out.length < 3) add(noMemo && mainKeyword ? `${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 후보로 놓아 볼 만한 ${kind.place}이에요` : `${kind.label}을 찾을 때 생각나는 곳이에요`)
   return out.slice(0, 3)
 }
 
@@ -776,7 +783,11 @@ export function buildQuickDraft(campaign) {
   const kind = kindOf(industry)
   const tone = toneStyle(c.blog)
   const length = c.length || 'normal'
-  const target = Math.max(lengthChars(length), Number(cond.minChars) || 0)
+  // 소감(메모)이 비어 있으면 노마드 GPTs처럼 안내 블록으로 최소 분량을 채운다.
+  // ('짧게(1000자)'를 고른 경우에는 그 선택을 지킨다)
+  const noMemo = !String(c.memo || '').trim()
+  const floor = noMemo && length !== 'short' ? NOMEMO_FLOOR : 0
+  const target = Math.max(lengthChars(length), Number(cond.minChars) || 0, floor)
   const name = pick(biz.name || place?.name || c.name, '이 곳')
   const nameShort = shortName(name) || name
   const keywords = (cond.keywords || []).filter(Boolean)
@@ -910,6 +921,7 @@ export function buildQuickDraft(campaign) {
         industry,
         companion,
         price: provide,
+        fallback: noMemo ? nomemoSummaryLine({ biz, place, kind, menuNames, industry }) : '',
       }),
       info: checkInfoLines({
         address,
@@ -1156,7 +1168,11 @@ export function buildQuickDraft(campaign) {
     recParas.push('아이들과 팀을 나눠 하면 어른도 아이도 같이 웃을 수 있어요.')
   }
   if (!recParas.length) {
-    recParas.push(`${nameShort}${josa(nameShort, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 먼저 떠오르는 곳이에요. 다음에도 또 들러 보고 싶어요.`)
+    recParas.push(
+      noMemo
+        ? `${nameShort}${josa(nameShort, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 처음 찾는 분도 비교해 보기 좋은 ${kind.place}이에요. 예약과 주차만 미리 확인해 두시면 됩니다.`
+        : `${nameShort}${josa(nameShort, '은', '는')} ${mainKeyword}${josa(mainKeyword, '을', '를')} 찾을 때 먼저 떠오르는 곳이에요. 다음에도 또 들러 보고 싶어요.`
+    )
   }
   paragraphs(recParas).forEach((p) => {
     push(p)
@@ -1173,10 +1189,44 @@ export function buildQuickDraft(campaign) {
   photoSlots(2)
   gap()
 
+  /* ---------- 소감이 없을 때: 이용 안내 블록을 목표 분량까지 채운다 ---------- */
+  let nomemoReserve = []
+  if (noMemo) {
+    const guide = nomemoBlocks({
+      industry,
+      kind,
+      name,
+      nameShort,
+      mainKeyword,
+      region,
+      biz,
+      place,
+      cond,
+      companion,
+      bodyText: lines.join('\n'),
+    })
+    const sections = guide.sections || []
+    const tail = 160 // 마무리 '좋은 점/아쉬운 점' + 총평 몫을 남겨 둔다
+    const remaining = () => target - charsNoSpace(lines.join('\n')) - tail
+    let next = 0
+    for (; next < sections.length; next += 1) {
+      if (remaining() <= 0) break
+      const sec = sections[next]
+      push(heading(sec.slot, sec.title))
+      gap()
+      paragraphs(sec.sentences).forEach((p) => {
+        push(p)
+        gap()
+      })
+    }
+    // 넣지 못한 안내 문장은 뒤에서 분량이 모자랄 때 한 문장씩 쓴다.
+    nomemoReserve = [...sections.slice(next).flatMap((sec) => sec.sentences), ...(guide.extra || [])]
+  }
+
   /* ---------- ■ ✅ 좋은 점 1·2·3 / 아쉬운 점 1 (마무리 앞) ---------- */
   push(
     ...prosConsBlock({
-      pros: prosOf({ analysis, kind, industry, facts, menuNames, biz, companion, weather: analysis.weather }),
+      pros: prosOf({ analysis, kind, industry, facts, menuNames, biz, companion, weather: analysis.weather, noMemo, mainKeyword }),
       cons: consOf({ analysis, biz, parkingLine }),
     })
   )
@@ -1186,8 +1236,15 @@ export function buildQuickDraft(campaign) {
   push(heading('review', `${nameShort} 총평`))
   gap()
   const closingParas = []
+  // 소감이 없으면 '맛있게/달콤하게'처럼 느낀 점을 단정하지 않고, 한 일만 적는다.
+  const neutralDay =
+    industry === 'product'
+      ? '처음 써 본 날이었어요'
+      : kind.act === '다녀오고'
+      ? '다녀온 날이었어요'
+      : `${kind.act} 온 날이었어요`
   closingParas.push(
-    `이번 ${keywordHasRegion || !region ? '' : `${region} `}${mainKeyword} ${nameShort} 방문은 ${kind.closingDay}`
+    `이번 ${keywordHasRegion || !region ? '' : `${region} `}${mainKeyword} ${nameShort} 방문은 ${noMemo ? neutralDay : kind.closingDay}`
   )
   if (analysis.buckets.past.length && analysis.buckets.game2.length) {
     closingParas.push('예전에 처음 왔을 때의 재미가 이번에도 그대로 남아 있었어요.')
@@ -1204,6 +1261,13 @@ export function buildQuickDraft(campaign) {
       : '다음에도 생각나면 한 번 더 들러야겠어요.'
   )
   closingParas.push(`${mainKeyword} 찾으신다면 ${nameShort}도 한번 살펴보셔도 좋을 것 같아요.`)
+  if (noMemo) {
+    // 소감이 없을 때 총평은 확인된 정보 위주로 한두 문장만 덧붙인다.
+    const closing = nomemoClosing({ nameShort, mainKeyword, kind })
+    if (!String(c.memo || '').trim()) {
+      closingParas.push(closing[0])
+    }
+  }
   paragraphs(closingParas).forEach((p) => {
     push(p)
     gap()
@@ -1211,7 +1275,7 @@ export function buildQuickDraft(campaign) {
 
   /* ---------- 분량 채우기 (확인된 정보만) — 마무리 문단 뒤, 지도·사진 앞 ---------- */
   const needChars = () => target - charsNoSpace(lines.join('\n'))
-  if (needChars() > 0) {
+  if (needChars() > 0 && !noMemo) {
     const already = new Set(lines.map((l) => l.trim()))
     const bodyText = lines.join(' ')
     // 이미 ✔ 블록·본문에서 다룬 이야기(주차·예약·영업시간)를 또 쓰지 않는다.
@@ -1229,21 +1293,42 @@ export function buildQuickDraft(campaign) {
       const para = paragraphs(guideLines.slice(i, i + 2))[0]
       if (para) guideParas.push(para)
     }
-    const candidates = [...infoParagraphs({ campaign, place, name, kind, mainKeyword, industry }), ...guideParas].filter(
-      (para) => para && !already.has(para.trim())
-    )
+    const candidates = [
+      ...infoParagraphs({ campaign, place, name, kind, mainKeyword, industry }),
+      ...guideParas,
+    ].filter((para) => para && !already.has(para.trim()))
     let headed = false
     let added = 0
+    const maxAdd = noMemo ? 6 : 4
     for (const para of candidates) {
-      if (needChars() <= 0 || added >= 4) break
+      if (needChars() <= 0 || added >= maxAdd) break
       if (!headed) {
-        push(heading('check', '방문 전에 알면 좋은 점'))
+        push(heading('check', noMemo ? '하나 더 챙기면 좋은 점' : '방문 전에 알면 좋은 점'))
         gap()
         headed = true
       }
       push(para)
       gap()
       added += 1
+    }
+  }
+
+  /* ---------- 소감이 없을 때: 남은 안내 문장으로 목표 분량을 채운다 ---------- */
+  if (noMemo && (nomemoReserve.length || GUIDE_COMMON.length)) {
+    const already = new Set(lines.map((l) => l.trim()))
+    let headed = false
+    while (charsNoSpace(lines.join('\n')) < target && (nomemoReserve.length || GUIDE_COMMON.length)) {
+      const line = nomemoReserve.length ? nomemoReserve.shift() : GUIDE_COMMON.shift()
+      const para = line ? paragraphs([line])[0] : ''
+      if (!para || already.has(para.trim())) continue
+      already.add(para.trim())
+      if (!headed) {
+        push(heading('check', '하나 더 챙기면 좋은 점'))
+        gap()
+        headed = true
+      }
+      push(para)
+      gap()
     }
   }
 

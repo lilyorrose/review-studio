@@ -33,6 +33,16 @@ export const SLOT_EMOJI = {
   shop: { place: '📍', menu: '🏪', mood: '📸', recommend: '🙌', review: '💬', check: '✅' },
 }
 
+// 소감이 없을 때 채우는 '안내 블록'의 소제목 자리 — 업종표에 함께 둔다.
+export const GUIDE_SLOT_EMOJI = {
+  check: '✅',
+  howto: '🧭',
+  recommend: '🙌',
+  photo: '📷',
+  prepare: '🎒',
+  review: '💬',
+}
+
 export const defaultSlotEmoji = () => SLOT_EMOJI.shop
 
 // 같은 이모지가 소제목마다 2~3번 연달아 나오지 않도록 자리마다 후보를 둔다.
@@ -47,14 +57,25 @@ export const SLOT_EMOJI_POOL = {
   shop: { place: ['📍'], menu: ['🏪', '🛍️', '📦'], mood: ['📸', '✨'], recommend: ['🙌', '👍'], review: ['💬', '✍️'], check: ['✅', '📝'] },
 }
 
+// 소감 없이 채우는 안내 블록은 업종과 상관없이 같은 이모지를 쓴다. (한 글에 한 번씩만)
+export const GUIDE_SLOT_POOL = {
+  check: ['✅', '📝'],
+  howto: ['🧭', '📋'],
+  recommend: ['🙌', '👍'],
+  photo: ['📷', '📸'],
+  prepare: ['🎒', '🧺'],
+  review: ['💬', '✍️'],
+}
+
 export function slotEmoji(industry, slot) {
   const set = SLOT_EMOJI[industry] || SLOT_EMOJI.shop
-  return set[slot] || set.check
+  return set[slot] || GUIDE_SLOT_EMOJI[slot] || set.check
 }
 
 /** 자리 후보 중 아직 안 쓴 이모지. used(Set)를 넘기면 표시해 둔다. */
 export function pickSlotEmoji(industry, slot, used) {
-  const pool = (SLOT_EMOJI_POOL[industry] || SLOT_EMOJI_POOL.shop)[slot] || [slotEmoji(industry, slot)]
+  const set = (SLOT_EMOJI_POOL[industry] || SLOT_EMOJI_POOL.shop)[slot]
+  const pool = set || GUIDE_SLOT_POOL[slot] || [slotEmoji(industry, slot)]
   const free = pool.find((e) => !used || !used.has(e))
   const picked = free || pool[pool.length - 1]
   if (used) used.add(picked)

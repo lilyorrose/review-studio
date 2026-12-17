@@ -4,6 +4,8 @@ import { generateDraft, generateFree } from './api.js'
 import { buildPrompt, splitDraft } from './prompt.js'
 import { buildFreePrompt } from './freePrompt.js'
 import { buildQuickDraft } from './quickdraft.js'
+import { kindOf } from './quickdraft.js'
+import { nomemoBlocks } from './nomemo.js'
 import { longTailFirstLine } from './checks.js'
 import { lengthChars } from './length.js'
 import { isStrongMetaTalk } from './metaTalk.js'
@@ -37,12 +39,53 @@ function insertAfterIntro(body, block) {
   return paras.join('\n\n')
 }
 
-// 마무리 소제목·지도 바로 앞에 블록을 끼워 넣는다.
+// 내장 생성기 본문에서 ■ 소제목으로 시작하는 블록을 모두 떼어 낸다. (소제목 줄이 기준)
+function blocksFrom(text) {
+  const lines = String(text || '').split('\n')
+  const blocks = []
+  let cur = null
+  lines.forEach((l) => {
+    if (/^\s*■/.test(l)) {
+      if (cur) blocks.push(cur.join('\n').trim())
+      cur = [l]
+      return
+    }
+    if (!cur) return
+    if (/^\s*\[(사진|동영상|지도|해시태그|배너)/.test(l)) return
+    cur.push(l)
+  })
+  if (cur) blocks.push(cur.join('\n').trim())
+  return blocks.filter(Boolean)
+}
+
+// 공백 제외 글자 수 (사진·지도 자리 제외)
+const noSpaceChars = (text) =>
+  String(text || '')
+    .replace(/^\[(사진|동영상|지도|배너)[^\]]*\]\s*.*$/gm, '')
+    .replace(/\s/g, '').length
+
+// 같은 자리를 두 번 만들지 않기 위한 개념 표 — [이름, 그 자리를 알아보는 정규식]
+const CONCEPTS = [
+  ['summary', /3\s*줄\s*요약/],
+  ['pros', /좋은\s*점과\s*아쉬운|^\s*■?\s*좋은\s*점\s*$|좋았던\s*점/],
+  ['review', /총평/],
+  ['place', /위치/],
+  ['menu', /(메뉴와\s*가격|시술\s*메뉴|규모|시설|이용\s*안내)/],
+  ['recommend', /추천하는\s*이유|추천해요/],
+]
+
+// 마무리 소제목·지도 바로 앞에 블록을 끼워 넣는다. (좋은 점 블록이 있으면 그 앞)
 function insertBeforeClosing(body, block) {
   const text = String(body || '')
-  const m = text.match(/\n(?=\s*(■\s*[^\n]*총평|\[지도\]|\[해시태그\]))/)
-  if (m && m.index !== undefined) {
-    return `${text.slice(0, m.index).replace(/\s+$/, '')}\n\n${block}\n${text.slice(m.index)}`
+  const spots = [
+    text.search(/\n\s*■[^\n]*좋은\s*점/),
+    text.search(/\n\s*■[^\n]*총평/),
+    text.search(/\n\s*\[지도\]/),
+    text.search(/\n\s*\[해시태그\]/),
+  ].filter((i) => i >= 0)
+  if (spots.length) {
+    const at = Math.min(...spots)
+    return `${text.slice(0, at).replace(/\s+$/, '')}\n\n${block}\n${text.slice(at).replace(/^\s+/, '\n')}`.replace(/\n{3,}/g, '\n\n')
   }
   return `${text.replace(/\s+$/, '')}\n\n${block}`
 }
@@ -135,12 +178,65 @@ export function ensureDevices(body, campaign) {
     if (add.length) out = spreadPhotos(out, add)
   }
 
-  // 6) 분량 — 목표 글자에 못 미치면 '방문 전에 알면 좋은 점' 블록으로 확인된 정보를 더한다.
+  // 6) 분량 — 목표에 못 미치면 내장 초안의 안내 블록으로 채운다.
+  //    소감이 없으면 q.target에 이미 1,500자 하한이 들어 있고, AI가 그보다 짧게 오면
+  //    (보통 1,300자 미만) 안내 블록을 목표까지 덧붙인다. 소감이 있으면 고른 길이를 따른다.
   const target = q.target || 0
-  const chars = out.replace(/^\[(사진|동영상|지도|배너)[^\]]*\]\s*.*$/gm, '').replace(/\s/g, '').length
-  if (target && chars < target && !/방문 전에 알면 좋은 점/.test(out)) {
-    const block = blockFrom(builtin, /^■\s*✅?\s*방문 전에 알면 좋은 점/)
-    if (block) out = insertBeforeClosing(out, block)
+  const noMemo = !String(campaign?.memo || '').trim()
+  const need = noMemo && campaign?.length !== 'short' ? Math.max(target, 1500) : target
+  if (need && noSpaceChars(out) < need) {
+    const heads = new Set(
+      String(out)
+        .split('\n')
+        .filter((l) => /^\s*■/.test(l))
+        .map((l) => l.replace(/\s/g, ''))
+    )
+    const pool = blocksFrom(builtin)
+    let added = 0
+    for (const block of pool) {
+      if (noSpaceChars(out) >= need || added >= 12) break
+      const head = (block.split('\n')[0] || '').replace(/\s/g, '')
+      if (!head || heads.has(head)) continue
+      // 같은 자리(3줄 요약·위치·메뉴·추천·좋은 점·총평)가 이미 있으면 넣지 않는다.
+      const concept = CONCEPTS.find(([, re]) => re.test(block.split('\n')[0] || ''))
+      if (concept && concept[1].test(out)) continue
+      // 이미 같은 내용이 들어 있으면 건너뛴다.
+      const probe = block.split('\n')[1] || ''
+      if (probe && probe.length > 12 && String(out).includes(probe.trim())) continue
+      out = insertBeforeClosing(out, block)
+      heads.add(head)
+      added += 1
+    }
+  }
+
+  // 6-1) 그래도 모자라면(소감이 없을 때) 안내 문장을 새로 만들어 한 문단씩 붙인다.
+  if (noMemo && noSpaceChars(out) < need) {
+    const guide = nomemoBlocks({
+      industry: campaign?.industry || 'food',
+      kind: kindOf(campaign?.industry || 'food'),
+      name: campaign?.business?.name || campaign?.name || '',
+      nameShort: campaign?.business?.name || campaign?.name || '',
+      mainKeyword: (campaign?.conditions?.keywords || [])[0] || '',
+      biz: campaign?.business || {},
+      place: campaign?.placeInfo || null,
+      cond: campaign?.conditions || {},
+    })
+    const reserve = [...guide.sections.flatMap((sec) => sec.sentences), ...(guide.extra || [])]
+    const picked = []
+    while (reserve.length && noSpaceChars(`${out} ${picked.join(' ')}`) < need && picked.length < 20) {
+      const line = reserve.shift()
+      if (!line || String(out).includes(line)) continue
+      picked.push(line)
+    }
+    if (picked.length) {
+      const paras = []
+      for (let i = 0; i < picked.length; i += 2) paras.push(picked.slice(i, i + 2).join(' '))
+      // 같은 이름의 소제목이 이미 있으면 새로 만들지 않고 문단만 붙인다.
+      const block = /하나\s*더\s*챙기면\s*좋은\s*점/.test(out)
+        ? paras.join('\n\n')
+        : ['■ ✅ 하나 더 챙기면 좋은 점', '', ...paras].join('\n\n')
+      out = insertBeforeClosing(out, block)
+    }
   }
 
   // 7) [구분선] 표시는 화면·복사본에 글자로 남기지 않는다. (소제목 자체가 구분선 역할)

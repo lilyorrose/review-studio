@@ -52,7 +52,7 @@ export default function DraftView({ body, media = [] }) {
       if (m.gif) {
         return (
           <span key={key} className="relative my-1 inline-block">
-            <img src={m.gif} alt={m.name} className="max-h-[320px] rounded-lg object-contain" />
+            <img src={m.gif} alt={m.name} className="h-auto max-h-[320px] w-auto max-w-full rounded-lg object-contain" />
             <span className="absolute bottom-2 left-2 rounded bg-[#191f28]/80 px-1.5 py-0.5 text-[12px] font-bold text-white">
               움짤
             </span>
@@ -61,13 +61,13 @@ export default function DraftView({ body, media = [] }) {
       }
       return m.poster ? (
         <span key={key} className="relative my-1 inline-block">
-          <img src={m.url} alt={m.name} className="max-h-[320px] rounded-lg object-contain" />
+          <img src={m.url} alt={m.name} className="h-auto max-h-[320px] w-auto max-w-full rounded-lg object-contain" />
           <span className="absolute bottom-2 left-2 rounded bg-[#191f28]/80 px-1.5 py-0.5 text-[12px] font-bold text-white">
             동영상 미리보기
           </span>
         </span>
       ) : (
-        <video key={key} src={m.url} controls className="my-1 max-h-[320px] rounded-lg" />
+        <video key={key} src={m.url} controls className="my-1 max-h-[320px] max-w-full rounded-lg" />
       )
     }
     return (

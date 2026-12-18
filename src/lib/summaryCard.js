@@ -142,6 +142,8 @@ function visitCheckItems(campaign) {
   const push = (text) => {
     const t = clean(text).replace(/^[・·•\-]\s*/, '')
     if (t.length < 2) return
+    // 초안의 임시 자리표시([직접 보완]·해 주세요 등)는 카드에 넣지 않는다
+    if (/^\[(직접\s*보완|확인\s*필요)\]|해\s*주세요|확인\s*필요/.test(t)) return
     if (out.some((x) => x === t)) return
     out.push(t.slice(0, 34))
   }

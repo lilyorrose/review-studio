@@ -79,12 +79,16 @@ function deriveHook(c) {
   const cond = c.conditions || {}
   const biz = c.business || {}
   const store = cleanStoreName(biz.name || c.name, biz.address || cond.place)
+  const dupOfStore = (text) => Boolean(store) && (text === store || text.includes(store) || store.includes(text))
 
   // 1) 원고 제목 뒷부분 — "지역 매장명, 오늘은 여기서 이걸 먹었어요"
+  //    제목이 한 덩어리면(예: '포항 대잠동 두피케어 모모두피 헤드스파') 제목 전체를 후킹으로 쓰지 않는다.
   const parts = clausesFromTitle(c.draft?.title)
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i].replace(/^(그리고|그런데|그래서)\s+/, '').trim()
-    if (p.length >= 4 && p.length <= 26 && p !== store) return p
+  if (parts.length >= 2) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i].replace(/^(그리고|그런데|그래서)\s+/, '').trim()
+      if (p.length >= 4 && p.length <= 26 && !dupOfStore(p)) return p
+    }
   }
 
   // 2) 제공 내역 — "파티룸 프라이빗 룸 3시간 이용 (4인 기준) + 생일 데코 세팅"
@@ -93,20 +97,21 @@ function deriveHook(c) {
       .split(/[+·]/)[0]
       .replace(/\([^)]*\)/g, '')
       .trim()
-    if (p.length >= 4) return cut(p, 26)
+    if (p.length >= 4 && !dupOfStore(p)) return cut(p, 26)
   }
 
   // 3) 방문 메모 첫 줄 — "- 4명이서 방문, 룸 넓고 조용했음"
+  //    (사진별 소감 줄 '- 사진 1(...): …'은 뒤로 미루고 일반 메모를 먼저 쓴다)
   if (c.memo) {
-    const line = String(c.memo)
+    const lines = String(c.memo)
       .split('\n')
       .map((l) => l.replace(/^[\s\-•·*]+/, '').trim())
-      .find((l) => l.length >= 4)
+      .filter((l) => l.length >= 4)
+    const ordered = [...lines.filter((l) => !/^사진\s*\d+/.test(l)), ...lines.filter((l) => /^사진\s*\d+/.test(l))]
+    const line = ordered.find((l) => !dupOfStore(l))
     if (line) return cut(line.split(',')[0].trim(), 26)
   }
 
-  // 4) 제목이 길면 첫 절을 잘라서
-  if (parts.length) return cut(parts[parts.length - 1], 26)
   return ''
 }
 
@@ -129,6 +134,9 @@ export function effectiveThumb(c) {
     store: String(t.store || '').trim() || auto.store,
     hook: String(t.hook || '').trim() || auto.hook,
     dark: t.dark ?? 1,
+    // 해폭칼형(다크) 기본 · 크림 프레임형 선택
+    preset: t.preset === 'cream' ? 'cream' : 'dark',
+    badge: badgeText(c),
     auto,
     filled: {
       label: !String(t.label || '').trim(),
@@ -136,4 +144,28 @@ export function effectiveThumb(c) {
       hook: !String(t.hook || '').trim(),
     },
   }
+}
+
+/** 체험단(협찬) 글인지 — 좌상단 알약 배지 문구를 고른다. */
+export function isSponsored(c) {
+  const cond = c?.conditions || {}
+  if (cond.needFairTrade === false) return false
+  if (cond.needFairTrade === true) return true
+  if (cond.platform) return true
+  if (String(cond.provide || '').trim()) return true
+  return false
+}
+
+/** 좌상단 알약 배지 — 솔직컨슈머 · 내돈내산 / 솔직컨슈머 · 협찬 */
+export const badgeText = (c) =>
+  isSponsored(c) ? '솔직컨슈머 · 협찬' : '솔직컨슈머 · 내돈내산'
+
+/** 썸네일 배경으로 쓸 사진 — ★대표사진, 없으면 첫 사진(사진 모드 photos → 리뷰 미디어 순) */
+export function pickThumbPhoto(c) {
+  const photos = (Array.isArray(c?.photos) ? c.photos : []).filter((p) => p && (p.thumb || p.id))
+  if (photos.length) return photos.find((p) => p.starred) || photos[0]
+  const media = (Array.isArray(c?.media) ? c.media : []).filter(
+    (m) => m && m.type !== 'video' && m.thumb
+  )
+  return media[0] || null
 }

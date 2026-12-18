@@ -9,6 +9,7 @@ import { nomemoBlocks } from './nomemo.js'
 import { longTailFirstLine } from './checks.js'
 import { lengthChars } from './length.js'
 import { isStrongMetaTalk } from './metaTalk.js'
+import { mergeTitleCandidates } from './titleGen.js'
 
 /* ------------------------------------------------------------------ */
 /* AI 결과 보정 — 형식 장치(3줄 요약·쳌 정보·좋은 점/아쉬운 점)는           */
@@ -419,7 +420,8 @@ export function useGeneration() {
 
   // AI 결과를 제목·본문·해시태그(+부가 산출물)로 나눠 담는다.
   const apply = useCallback(
-    (text, { goComplete = true } = {}) => {
+    (text, { goComplete = true, campaignOverride = null } = {}) => {
+      const c = campaignOverride || campaign
       // 작성 과정 설명·사진 교체 안내처럼 글에 남으면 안 되는 줄은 지우고, 줄 끝 공백을 정리한다.
       const META = /주세요\.?$|가려\s*주세요|적지(는)?\s*않|본문에는 적지|확인하지 못해|영업시간으로 적지|않을게요|기록하지|옮기지 않|적어둘게요|제 경험으로만|직접 겪은 일이 아니|메모에 (남기지|없)|덧붙이지|다듬을 부분/
       text = String(text || '')
@@ -429,29 +431,31 @@ export function useGeneration() {
         .map((l) => l.replace(/[ \t]+$/, ''))
         .filter((l) => !(/^\s*사진\s*:/.test(l) && META.test(l)) && !(META.test(l) && !/^\s*\[/.test(l) && /적지|못해|영업시간으로|않을게요|기록하지|옮기지|적어둘게요|제 경험으로만|겪은 일이|메모에|덧붙이지|다듬을 부분/.test(l)))
         .join('\n')
-      text = tidyAiBody(text, campaign)
-      text = ensureDevices(text, campaign)
+      text = tidyAiBody(text, c)
+      text = ensureDevices(text, c)
       const parts = splitDraft(text)
       if (!parts.body && !parts.title) {
         showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')
         return false
       }
-      patch((c) => ({
+      // 제목 25자 자동 추천 — AI 후보와 규칙 5안을 합쳐 1순위(추천)를 자동으로 제목에 넣는다.
+      const mergedTitles = mergeTitleCandidates(c, [parts.title, ...(parts.titleCandidates || [])].filter(Boolean))
+      patch((prev) => ({
         draft: {
-          ...c.draft,
-          title: parts.title || c.draft.title,
-          body: parts.body || c.draft.body,
-          hashtags: parts.hashtags ? ensureHashtags(parts.hashtags, campaign) : c.draft.hashtags,
-          titleCandidates: parts.titleCandidates?.length ? parts.titleCandidates : c.draft.titleCandidates,
+          ...prev.draft,
+          title: mergedTitles[0] || parts.title || prev.draft.title,
+          body: parts.body || prev.draft.body,
+          hashtags: parts.hashtags ? ensureHashtags(parts.hashtags, c) : prev.draft.hashtags,
+          titleCandidates: mergedTitles.length ? mergedTitles : prev.draft.titleCandidates,
         },
         extras: {
-          receipt: parts.receipt || c.extras.receipt,
-          clip: parts.clip || c.extras.clip,
-          caption: parts.caption || c.extras.caption,
-          thread: parts.thread || c.extras.thread,
-          tips: parts.tips || c.extras.tips,
-          postCheck: parts.postCheck || c.extras.postCheck,
-          checkList: parts.checkList || c.extras.checkList || '',
+          receipt: parts.receipt || prev.extras.receipt,
+          clip: parts.clip || prev.extras.clip,
+          caption: parts.caption || prev.extras.caption,
+          thread: parts.thread || prev.extras.thread,
+          tips: parts.tips || prev.extras.tips,
+          postCheck: parts.postCheck || prev.extras.postCheck,
+          checkList: parts.checkList || prev.extras.checkList || '',
         },
         ...(goComplete ? { step: 2 } : {}),
       }))
@@ -461,7 +465,8 @@ export function useGeneration() {
   )
 
   const generate = useCallback(
-    async (promptOverride, { goComplete = true } = {}) => {
+    async (promptOverride, { goComplete = true, campaignOverride = null } = {}) => {
+      const c = campaignOverride || campaign
       setError('')
       setLoading(true)
       try {
@@ -470,8 +475,8 @@ export function useGeneration() {
           typeof promptOverride === 'string'
             ? promptOverride
             : canGenerate
-            ? buildPrompt({ campaign, settings: state.settings, voice: state.voice })
-            : buildFreePrompt(campaign)
+            ? buildPrompt({ campaign: c, settings: state.settings, voice: state.voice })
+            : buildFreePrompt(c)
         const { text } = canGenerate
           ? await generateDraft({ provider, key, model, prompt: usePrompt })
           : await generateFree({
@@ -480,7 +485,7 @@ export function useGeneration() {
               onWait: (sec) =>
                 showToast(`무료 AI가 쉬는 시간이에요. ${sec}초 뒤 자동으로 다시 시도해요.`, 'info'),
             })
-        const ok = apply(text, { goComplete })
+        const ok = apply(text, { goComplete, campaignOverride: c })
         if (ok) showToast('초안을 만들었어요. 2단계에서 검수하고 썸네일까지 마무리하세요.')
         return ok
       } catch (err) {

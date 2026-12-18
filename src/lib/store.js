@@ -91,7 +91,13 @@ export const emptyThumb = () => ({
   store: '', // 매장명 (예: 퐝물회)
   hook: '', // 한 줄 후킹 (예: 물회에 오징어통숙회까지!)
   dark: 1, // 하단 그라데이션 세기 0.6 ~ 1
+  preset: 'dark', // dark(해폭칼형) | cream(크림 프레임형)
+  saved: false, // 썸네일 JPG 저장 여부 (검수용)
+  savedAt: '',
 })
+
+// 정리 카드 인포그래픽(표지·매장정보·메뉴가격·방문체크) 저장 여부
+export const emptySummaryCard = () => ({ saved: false, savedAt: '' })
 
 export const newCampaign = (patch = {}) => ({
   id: uid(),
@@ -122,6 +128,7 @@ export const newCampaign = (patch = {}) => ({
   draft: emptyDraft(),
   extras: emptyExtras(),
   thumb: emptyThumb(),
+  summaryCard: emptySummaryCard(),
   checklist: {},
   step: 0, // 0: 한 번에 시작 · 1: 입력 · 2: 완성본
   savedAt: new Date().toISOString(),
@@ -208,6 +215,17 @@ export const defaultState = () => {
   }
 }
 
+// 대표사진(★)은 한 장만 — 여러 장이 켜져 있으면 첫 번째만 남긴다.
+const ensureOneStar = (photos) => {
+  let seen = false
+  return photos.map((p) => {
+    if (!p.starred) return p
+    if (seen) return { ...p, starred: false }
+    seen = true
+    return p
+  })
+}
+
 export function normalizeState(parsed) {
   if (!parsed || !Array.isArray(parsed.campaigns) || parsed.campaigns.length === 0) return null
   const base = defaultState()
@@ -229,19 +247,24 @@ export function normalizeState(parsed) {
       length: ['short', 'normal', 'long'].includes(c.length) ? c.length : 'normal',
       media: normalizeMedia(c.media),
       photos: Array.isArray(c.photos)
-        ? c.photos
-            .filter((p) => p && typeof p === 'object')
-            .slice(0, 30)
-            .map((p, i) => ({
-              id: p.id || `p${i}`,
-              name: String(p.name || ''),
-              caption: String(p.caption || ''),
-              thumb: String(p.thumb || ''),
-              w: Number(p.w) || 0,
-              h: Number(p.h) || 0,
-              // 보정 값·모자이크 영역만 저장한다. (사진 원본은 기기 메모리에만 있다)
-              edit: normalizeEdit(p.edit),
-            }))
+        ? ensureOneStar(
+            c.photos
+              .filter((p) => p && typeof p === 'object')
+              .slice(0, 30)
+              .map((p, i) => ({
+                id: p.id || `p${i}`,
+                name: String(p.name || ''),
+                caption: String(p.caption || ''),
+                // 사진 먼저 + 사진별 소감 — 예전 글에는 없으므로 빈 값으로 채운다 (하위 호환)
+                note: String(p.note || ''),
+                starred: Boolean(p.starred),
+                thumb: String(p.thumb || ''),
+                w: Number(p.w) || 0,
+                h: Number(p.h) || 0,
+                // 보정·꾸미기(스티커)·모자이크 값만 저장한다. (사진 원본은 기기 메모리에만 있다)
+                edit: normalizeEdit(p.edit),
+              }))
+          )
         : [],
       placeLink: typeof c.placeLink === 'string' ? c.placeLink : '',
       placeInfo: c.placeInfo || null,
@@ -251,6 +274,7 @@ export function normalizeState(parsed) {
       draft: { ...emptyDraft(), ...(c.draft || {}) },
       extras: { ...emptyExtras(), ...(c.extras || {}) },
       thumb: { ...emptyThumb(), ...(c.thumb || {}) },
+      summaryCard: { ...emptySummaryCard(), ...(c.summaryCard || {}) },
       checklist: c.checklist || {},
       // 3단계 → 2단계로 합쳐진 구조. 예전에 3단계에서 저장한 캠페인은 2단계로 옮긴다.
       // 0단계(한 번에 시작)는 체험단 리뷰에만 있고, 사진·홍보 글은 1단계부터 시작한다.

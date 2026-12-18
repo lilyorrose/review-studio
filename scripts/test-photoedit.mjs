@@ -295,9 +295,9 @@ check('서식: 클립보드 크기를 재서 너무 무거우면 걸러 낸다',
 })
 
 /* 6. 저장·내보내기 이름 */
-check('파일명: 순서 번호와 설명으로 만든다', () => {
-  assert.equal(photoFileName({ name: 'KakaoTalk_1.jpg', caption: '건물 외관' }, 0), '01-건물 외관.jpg')
-  assert.equal(photoFileName({ name: 'IMG_0032.jpeg', caption: '' }, 11), '12-IMG_0032.jpg')
+check('파일명: 순서 번호와 설명으로 만든다 (01_… 순서)', () => {
+  assert.equal(photoFileName({ name: 'KakaoTalk_1.jpg', caption: '건물 외관' }, 0), '01_건물 외관.jpg')
+  assert.equal(photoFileName({ name: 'IMG_0032.jpeg', caption: '' }, 11), '12_IMG_0032.jpg')
 })
 
 check('파일명: 윈도에서 못 쓰는 글자는 지운다', () => {

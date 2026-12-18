@@ -6,6 +6,10 @@ import { BIZ_FIELDS, noticeToPatch, noticeFoundText } from '../lib/noticeMerge.j
 import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, REFERENCE_STYLES, referenceStyle } from '../lib/templates.js'
 import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
+import { buildPhotoDraft, photoExtras } from '../lib/photoDraft.js'
+import { buildPrompt } from '../lib/prompt.js'
+import { mergePhotoNotes } from '../lib/photo.js'
+import PhotoPad from './PhotoPad.jsx'
 import { countChars } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
 import { blogPreset } from '../lib/blogTone.js'
@@ -49,7 +53,7 @@ function Tri({ label, value, onChange }) {
 }
 
 export default function Step1() {
-  const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT } = useApp()
+  const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT, state } = useApp()
   const { loading, error, canGenerate, provider, model, generate } = useGeneration()
   const quickRef = useRef(null)
   const dictation = useMemoDictation({
@@ -60,6 +64,7 @@ export default function Step1() {
   })
   const cond = campaign.conditions
   const biz = campaign.business
+  const photos = campaign.photos || []
   const [kwText, setKwText] = useState((cond.keywords || []).join(', '))
   const [placeText, setPlaceText] = useState('')
   const [placeResult, setPlaceResult] = useState(null)
@@ -68,6 +73,7 @@ export default function Step1() {
   const lastPlaceLink = useRef('')
   const [quickBusy, setQuickBusy] = useState(false)
   const [quickOpen, setQuickOpen] = useState(true)
+  const [photoBusy, setPhotoBusy] = useState(false)
 
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
@@ -199,7 +205,7 @@ export default function Step1() {
   /* ------------------------------------------------------------------ */
   /* 음성 메모 → 바로 아래에 완성글 (3박자 흐름)                           */
   /* ------------------------------------------------------------------ */
-  const applyQuick = (q) => {
+  const applyQuick = (q, extras = quickExtras(q)) => {
     patch((c) => ({
       draft: {
         ...c.draft,
@@ -208,7 +214,7 @@ export default function Step1() {
         hashtags: q.hashtags,
         titleCandidates: q.titleCandidates || [],
       },
-      extras: { ...c.extras, ...quickExtras(q) },
+      extras: { ...c.extras, ...extras },
     }))
     setQuickOpen(true)
     showToast(
@@ -219,7 +225,9 @@ export default function Step1() {
   }
 
   const runQuick = async (auto = false) => {
-    const memo = String(campaign.memo || '').trim()
+    // 사진별 소감(note)이 있으면 방문 메모에 이어 붙이고, 사진이 있으면 사진 자리까지 잡는다.
+    const merged = { ...campaign, memo: mergePhotoNotes(campaign.memo, campaign.photos) }
+    const memo = String(merged.memo || '').trim()
     if (memo.length < 12) {
       if (!auto) showToast('먼저 오늘 소감을 🎤 음성으로 말해 주세요.', 'danger')
       return
@@ -227,18 +235,68 @@ export default function Step1() {
     setQuickOpen(true)
     setQuickBusy(true)
     try {
+      const hasPhotos = (campaign.photos || []).length > 0
+      const q = hasPhotos ? buildPhotoDraft(merged) : buildQuickDraft(merged)
+      const extras = hasPhotos ? photoExtras(q) : quickExtras(q)
+      if (merged.memo !== campaign.memo) patch({ memo: merged.memo })
       if (canGenerate) {
-        const ok = await generate(undefined, { goComplete: false })
+        const prompt = buildPrompt({ campaign: merged, settings: state.settings, voice: state.voice })
+        const ok = await generate(prompt, { goComplete: false, campaignOverride: merged })
         if (ok) setQuickOpen(true)
-        else applyQuick(buildQuickDraft(campaign)) // API가 실패해도 바로 보여 준다
+        else applyQuick(q, extras) // API가 실패해도 바로 보여 준다
       } else {
-        applyQuick(buildQuickDraft(campaign))
+        applyQuick(q, extras)
       }
     } finally {
       setQuickBusy(false)
     }
   }
   quickRef.current = runQuick
+
+  /* ------------------------------------------------------------------ */
+  /* 사진 먼저 → 사진별 소감 → 한 번에 글 (어사이드 흐름)                    */
+  /* ------------------------------------------------------------------ */
+  const applyPhotoFirst = (camp, q) => {
+    patch((c) => ({
+      draft: {
+        ...c.draft,
+        title: q.title,
+        body: q.body,
+        hashtags: q.hashtags,
+        titleCandidates: q.titleCandidates || [],
+      },
+      extras: { ...c.extras, ...photoExtras(q) },
+      thumb: { ...(c.thumb || {}), store: c.thumb?.store || c.business?.name || '' },
+      step: 2,
+    }))
+    showToast(
+      `사진 ${(camp.photos || []).length}장과 사진별 소감으로 글을 만들었어요. 검수·썸네일 화면에서 마무리하세요.`
+    )
+    window.scrollTo({ top: 0 })
+  }
+
+  const runPhotoFirst = async () => {
+    const list = campaign.photos || []
+    if (!list.length) {
+      showToast('사진을 먼저 올려 주세요.', 'danger')
+      return
+    }
+    setPhotoBusy(true)
+    try {
+      const merged = { ...campaign, memo: mergePhotoNotes(campaign.memo, list) }
+      if (merged.memo !== campaign.memo) patch({ memo: merged.memo })
+      const q = buildPhotoDraft(merged)
+      if (canGenerate) {
+        const prompt = buildPrompt({ campaign: merged, settings: state.settings, voice: state.voice })
+        const ok = await generate(prompt, { goComplete: true, campaignOverride: merged })
+        if (!ok) applyPhotoFirst(merged, q)
+      } else {
+        applyPhotoFirst(merged, q)
+      }
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   const draftChars = countChars(campaign.draft?.body).noSpace
 
@@ -248,8 +306,53 @@ export default function Step1() {
   const applyComment = `사진 ${photoN}컷·후기 ${charN.toLocaleString()}자 이상 꼼꼼히 작성하겠습니다!\n대표 포스팅: [링크]`
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
+        {/* 📷 사진 먼저 + 사진별 소감 — 어사이드 흐름 */}
+        <section className="card border-[#3182f6] p-4" data-testid="photo-first-section">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#191f28]">
+                <span className="flex h-5 items-center rounded-md bg-[#e8f3ff] px-2 text-[12.5px] font-bold text-[#1b64da]">
+                  사진 먼저
+                </span>
+                📷 사진 올리고 사진별 소감 → 한 번에 글
+              </h2>
+              <p className="hint mt-1">
+                사진 먼저 올리고 각 사진에 짧은 소감을 적거나 🎤로 말하세요. 사진 카드의{' '}
+                <b className="font-semibold text-[#7a5c00]">★ 대표</b>를 누르면 그 사진이 썸네일과 대표사진이 돼요.
+                소감이 없어도 안내문·메뉴·가격 정보로 1,500자 이상 채워 드려요.
+              </p>
+            </div>
+            <Badge tone={photos.length ? 'ok' : 'gray'}>사진 {photos.length}장</Badge>
+          </div>
+
+          <div className="mt-3">
+            <PhotoPad
+              photos={photos}
+              onChange={(next) => patch({ photos: next })}
+              showBulk={false}
+              emptyText="여러 장을 한 번에 고르면 올린 순서대로 [사진] 자리가 잡혀요"
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="photo-first-generate"
+            onClick={runPhotoFirst}
+            disabled={photoBusy || loading || !photos.length}
+            className="btn btn-primary mt-3 h-[52px] w-full text-[17px] font-bold"
+          >
+            <Icon name="spark" className="h-5 w-5" />
+            {photoBusy || loading ? '사진으로 글을 쓰는 중…' : '✨ 이 사진들로 글 만들기'}
+          </button>
+          <p className="mt-1.5 text-center text-[13px] leading-relaxed text-[#2b6fd6]">
+            {photos.length
+              ? `사진 ${photos.length}장 · ★대표사진 ${photos.findIndex((p) => p.starred) >= 0 ? `${photos.findIndex((p) => p.starred) + 1}번` : '첫 사진'} · 소제목과 [사진] 자리를 소감 위치에 맞춰 배치해요`
+              : '사진을 올리면 이 버튼이 켜져요.'}
+          </p>
+        </section>
+
         <section className="card flex flex-wrap items-center gap-2 px-4 py-2.5">
           <Icon name="voice" className="h-4 w-4 text-[#6b7684]" />
           <span className="text-[13.5px] text-[#4e5968]">

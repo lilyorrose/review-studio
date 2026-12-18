@@ -20,6 +20,8 @@ export function snapshotPhotos(campaign) {
       id: String(p.id || `p${i}`),
       name: String(p.name || ''),
       caption: String(p.caption || ''),
+      note: String(p.note || ''),
+      starred: Boolean(p.starred),
       thumb: String(p.thumb || ''),
       w: Number(p.w) || 0,
       h: Number(p.h) || 0,

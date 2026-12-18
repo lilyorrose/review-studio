@@ -31,6 +31,8 @@ export const newPhoto = (patch = {}) => ({
   id: photoId(),
   name: '',
   caption: '', // 내가 적은 한 줄 설명 (예: 대표 메뉴 클로즈업)
+  note: '', // 사진별 소감 — 이 사진에서 하고 싶은 말 (1~3문장, 말하기로도 붙는다)
+  starred: false, // 대표사진(★) — 썸네일 배경으로 쓰인다 (한 장만)
   thumb: '', // 미리보기용 data URL (작은 크기)
   w: 0,
   h: 0,
@@ -81,8 +83,43 @@ export function groupPhotos(photos = []) {
 export function photoListText(photos = []) {
   if (!photos.length) return '(올린 사진 없음)'
   return photos
-    .map((p, i) => `${i + 1}. ${p.name || '사진'}${p.caption ? ` — ${p.caption}` : ' — 캡션 없음'}`)
+    .map((p, i) => {
+      const note = String(p.note || '').trim()
+      return `${i + 1}. ${p.name || '사진'}${p.caption ? ` — ${p.caption}` : ' — 캡션 없음'}${
+        note ? ` / 소감: ${note}` : ''
+      }`
+    })
     .join('\n')
+}
+
+/** 사진별 소감을 메모에 붙일 줄로 만든다. — '- 사진 1(대표 메뉴): 국물이 진해요' */
+export function photoNoteLines(photos = []) {
+  return (Array.isArray(photos) ? photos : [])
+    .map((p, i) => {
+      const note = String(p?.note || '').trim()
+      if (!note) return ''
+      const cap = captionOf(p)
+      return `- 사진 ${i + 1}${cap ? `(${cap})` : ''}: ${note}`
+    })
+    .filter(Boolean)
+}
+
+/** 기존 방문 메모 뒤에 사진별 소감을 안 겹치게 이어 붙인다. */
+export function mergePhotoNotes(memo, photos = []) {
+  const base = String(memo || '').trim()
+  const lines = photoNoteLines(photos).filter((line) => !base.includes(line))
+  return [base, ...lines].filter(Boolean).join('\n')
+}
+
+/** 대표사진(★)을 맨 앞으로 — 내보낼 때 01번이 대표가 된다. */
+export function orderPhotosForSave(photos = []) {
+  const list = Array.isArray(photos) ? photos.slice() : []
+  const at = list.findIndex((p) => p && p.starred)
+  if (at > 0) {
+    const [star] = list.splice(at, 1)
+    list.unshift(star)
+  }
+  return list
 }
 
 export const captionOf = (photo) => String(photo?.caption || '').trim()

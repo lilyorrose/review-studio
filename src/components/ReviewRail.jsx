@@ -2,6 +2,7 @@ import React from 'react'
 import { useApp } from '../context.js'
 import { Badge, Bar, Icon } from '../ui.jsx'
 import BannerWarning from './BannerWarning.jsx'
+import { cutTitle } from '../lib/titleGen.js'
 
 // 홍보 모드에서는 글자 수 눈금 이름을 홍보 글로 바꾼다.
 const PROMO_TIER_LABEL = { 1000: '짧은 글', 1300: '안정권', 1800: '충실한 글' }
@@ -55,6 +56,19 @@ export default function ReviewRail({ campaign, analysis }) {
   return (
     <div className="space-y-3">
       {!promo && <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />}
+
+      {!promo && analysis.checklist?.find((i) => i.id === 'disclosure_banner')?.auto === false && (
+        <section className="card overflow-hidden border-[#f0c9c4]" data-testid="disclosure-top-warning">
+          <div className="flex items-center justify-between gap-2 border-b border-[#f7e2df] bg-[#fdf1ef] px-3.5 py-2.5">
+            <h3 className="text-[14px] font-bold text-[#b9473f]">⚠️ 공정위 문구·배너가 맨 위에 없어요</h3>
+            <Badge tone="danger">누락</Badge>
+          </div>
+          <div className="px-3.5 py-3 text-[13px] leading-relaxed text-[#8a3c34]">
+            체험단 글은 본문 맨 위에 공정위 문구(또는 [배너] 자리)가 있어야 해요. 백밀칼국수 글처럼 배너가 빠지면
+            검수·신뢰도에 불리해요.
+          </div>
+        </section>
+      )}
 
       {timeIssues.length > 0 && (
         <section className="card overflow-hidden border-[#f0c9c4]">
@@ -209,6 +223,17 @@ export default function ReviewRail({ campaign, analysis }) {
               <div className="rounded-lg bg-[#fdf9ef] px-2.5 py-2 text-[13px] leading-[1.55] text-[#8f6623]">
                 <b className="font-semibold">25자보다 {titleInfo.over}자 길어요</b>
                 <span className="mt-0.5 block">뒤의 후킹 꼬리부터 줄이고, 지역·업종·상호는 남겨 주세요.</span>
+                <button
+                  type="button"
+                  data-testid="title-autocut"
+                  className="btn btn-soft btn-xs mt-1.5"
+                  onClick={() => {
+                    patch((c) => ({ draft: { ...c.draft, title: cutTitle(c.draft.title) } }))
+                    showToast('뒤쪽 꼬리부터 덜어 25자에 맞췄어요.')
+                  }}
+                >
+                  25자로 자르기
+                </button>
               </div>
             )}
             {titleInfo.specials.length > 0 && (

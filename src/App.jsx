@@ -586,6 +586,10 @@ export default function App() {
         mode: campaignMode(campaign),
         memo: campaign?.memo,
         industry: campaign?.industry,
+        thumb: campaign?.thumb,
+        photos: campaign?.photos,
+        media: campaign?.media,
+        summaryCard: campaign?.summaryCard,
       }),
     [campaign, state.settings]
   )

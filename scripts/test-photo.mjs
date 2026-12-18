@@ -173,9 +173,9 @@ check('사진: 프롬프트용 목록에 순서와 캡션이 그대로 들어간
 })
 
 /* 3. 내장 생성기 — 원샷 풀세트 */
-check('생성: 제목 후보 3개 · 25자 이내 · 특수문자 없음 · 키워드 포함', () => {
+check('생성: 제목 후보 5개 · 25자 이내 · 특수문자 없음 · 키워드 포함', () => {
   const q = buildPhotoDraft(richCampaign())
-  assert.equal(q.titleCandidates.length, 3)
+  assert.equal(q.titleCandidates.length, 5)
   assert.ok(q.title.length <= 25, `${q.title} (${q.title.length}자)`)
   assert.equal(titleInfo(q.title).specials.length, 0)
   assert.ok(q.title.includes('포항 이자카야') || q.title.includes('헤와다이닝'))

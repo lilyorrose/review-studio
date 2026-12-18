@@ -16,7 +16,8 @@ const escapeHtml = (s) =>
     .replace(/"/g, '&quot;')
 
 const PHOTO_LINE = /^\s*\[사진[^\]]*\]/
-const MARKER_LINE = /^\s*\[(사진|지도|배너|동영상|영상|GIF)/
+const CARD_LINE = /^\s*\[정리\s*카드[^\]]*\]/
+const MARKER_LINE = /^\s*\[(사진|지도|배너|동영상|영상|GIF|정리\s*카드)/
 
 /**
  * 본문(마크다운 비슷한 초안)을 네이버 붙여넣기용 HTML로 바꾼다.
@@ -40,6 +41,17 @@ export function buildPostHtml(body, { images = null } = {}) {
       if (/^(#{2,3}\s+|■\s*)/.test(first) && lines.length === 1) {
         const t = escapeHtml(first.replace(/^(#{2,3}\s+|■\s*)/, '■ '))
         return '<hr><p style="' + C + 'font-size:19px;"><b>' + t + '</b></p>'
+      }
+      if (CARD_LINE.test(first)) {
+        // 정리 카드 자리 — 실제 이미지는 네이버 글쓰기에서 넣는다.
+        return (
+          '<p style="' +
+          C +
+          'font-size:13px;color:#8b95a1;border:1px dashed #d1d6db;border-radius:10px;padding:14px 10px;">' +
+          '🖼️ 정리 카드 이미지를 여기에 넣어 주세요 (' +
+          escapeHtml(first.replace(CARD_LINE, '').trim() || '표지·매장정보·메뉴가격·방문체크') +
+          ')</p>'
+        )
       }
       if (MARKER_LINE.test(first)) {
         // 사진 자리 번호는 글 순서대로 센다. (사진·지도·동영상 자리를 모두 지나간다)

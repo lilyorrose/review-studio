@@ -35,7 +35,15 @@ export default function WriteBar({ campaign, compact = false }) {
   const photos = (campaign?.photos || []).filter((p) => p && p.thumb)
   // '체험단 리뷰' 모드에서 2단계에 올린 사진도 함께 붙여넣을 수 있게 한다. (영상은 뺀다)
   const mediaPhotos = (campaign?.media || []).filter((m) => m && m.thumb && m.type !== 'video')
-  const pastePhotos = photos.length ? photos : mediaPhotos
+  // 체험단 리뷰 모드에서 1단계 '사진 먼저' 사진과 2단계 미디어 사진을 함께 쓴다.
+  const pastePhotos =
+    campaign?.mode === 'photo'
+      ? photos
+      : photos.length && mediaPhotos.length
+      ? [...photos, ...mediaPhotos]
+      : photos.length
+      ? photos
+      : mediaPhotos
   const slots = photoSlotCount(draft.body)
   const canPhotos = pastePhotos.length > 0 && slots > 0
   const photoCount = Math.min(pastePhotos.length, slots, MAX_CLIPBOARD_PHOTOS)

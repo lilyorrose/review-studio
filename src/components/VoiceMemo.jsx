@@ -214,3 +214,153 @@ export function DictationStatus({ dictation, className = '' }) {
     </>
   )
 }
+
+/**
+ * 사진별 소감(note)용 음성 입력 훅.
+ * 확정된 말을 onFinal(text)로 넘긴다 — 화면 쪽에서 그 사진의 note에 이어 붙인다.
+ * (방문 메모 훅과 같은 규칙: 앞에 쓴 글은 지우지 않고 뒤에 이어 붙인다)
+ */
+export function useNoteDictation({ onFinal, onStop } = {}) {
+  const [supported] = useState(() => Boolean(getRecognitionCtor()))
+  const [listening, setListening] = useState(false)
+  const [interim, setInterim] = useState('')
+  const [notice, setNotice] = useState(null)
+  const recRef = useRef(null)
+  const wantRef = useRef(false)
+  const onFinalRef = useRef(onFinal)
+  const onStopRef = useRef(onStop)
+  onFinalRef.current = onFinal
+  onStopRef.current = onStop
+
+  const stop = useCallback(() => {
+    const wasListening = wantRef.current
+    wantRef.current = false
+    setListening(false)
+    setInterim('')
+    const rec = recRef.current
+    if (rec) {
+      try {
+        rec.stop()
+      } catch {}
+    }
+    if (wasListening && typeof onStopRef.current === 'function') {
+      setTimeout(() => onStopRef.current(), 400)
+    }
+  }, [])
+
+  const start = useCallback(() => {
+    const Ctor = getRecognitionCtor()
+    if (!Ctor) {
+      setNotice({ tone: 'warn', text: UNSUPPORTED_NOTICE })
+      return false
+    }
+    if (recRef.current) {
+      try {
+        recRef.current.abort()
+      } catch {}
+      recRef.current = null
+    }
+    const rec = new Ctor()
+    rec.lang = 'ko-KR'
+    rec.continuous = true
+    rec.interimResults = true
+    rec.maxAlternatives = 1
+    recRef.current = rec
+    wantRef.current = true
+    setNotice(null)
+    setInterim('')
+
+    rec.onresult = (event) => {
+      let live = ''
+      let finals = ''
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i]
+        const text = result[0]?.transcript || ''
+        if (result.isFinal) finals += text
+        else live += text
+      }
+      if (finals.trim() && typeof onFinalRef.current === 'function') {
+        onFinalRef.current(finals.trim())
+      }
+      setInterim(live.trim())
+    }
+
+    rec.onerror = (event) => {
+      const code = event?.error || ''
+      wantRef.current = false
+      setListening(false)
+      setInterim('')
+      const message = speechErrorMessage(code)
+      setNotice(message ? { tone: 'danger', text: message } : null)
+    }
+
+    rec.onend = () => {
+      if (wantRef.current) {
+        try {
+          rec.start()
+          return
+        } catch {
+          wantRef.current = false
+        }
+      }
+      recRef.current = null
+      setListening(false)
+      setInterim('')
+    }
+
+    try {
+      rec.start()
+      setListening(true)
+      return true
+    } catch {
+      wantRef.current = false
+      recRef.current = null
+      setListening(false)
+      setNotice({ tone: 'danger', text: '마이크를 켜지 못했어요. 잠시 뒤 다시 눌러 주세요.' })
+      return false
+    }
+  }, [])
+
+  const toggle = useCallback(() => {
+    if (wantRef.current) stop()
+    else start()
+  }, [start, stop])
+
+  const dismissNotice = useCallback(() => setNotice(null), [])
+
+  useEffect(
+    () => () => {
+      wantRef.current = false
+      const rec = recRef.current
+      recRef.current = null
+      if (rec) {
+        try {
+          rec.abort()
+        } catch {}
+      }
+    },
+    []
+  )
+
+  return { supported, listening, interim, notice, toggle, dismissNotice }
+}
+
+/** 사진별 소감 입력줄 아래에 붙는 작은 음성 버튼 */
+export function NoteMicButton({ dictation, label = '🎤 말하기' }) {
+  const { listening, toggle } = dictation
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={listening}
+      aria-label={listening ? '이 사진 소감 말하기 멈추기' : '이 사진 소감 말하기'}
+      className={`btn btn-xs flex-none ${
+        listening
+          ? 'border-transparent bg-[#e5484d] text-white hover:bg-[#cf3b40]'
+          : 'btn-soft'
+      }`}
+    >
+      {listening ? '🔴 듣는 중…' : label}
+    </button>
+  )
+}

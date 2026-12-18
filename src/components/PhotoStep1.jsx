@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { useApp } from '../context.js'
 import { useGeneration } from '../lib/generation.js'
 import { Badge, Icon } from '../ui.jsx'
@@ -12,10 +12,9 @@ import {
 } from '../lib/campaignInfo.js'
 import { parseNotice } from '../lib/parse.js'
 import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
-import { MAX_PHOTOS, THUMB, captionOf, movePhoto, readPhotoFiles, refreshThumb, exportPhoto } from '../lib/photo.js'
-import { BLOG_PHOTO, autoEdit, editLabel, emptyEdit, sourceOf } from '../lib/photoEdit.js'
-import { downloadDataUrl } from '../lib/clipboard.js'
-import PhotoEditor from './PhotoEditor.jsx'
+import { THUMB, mergePhotoNotes } from '../lib/photo.js'
+import { BLOG_PHOTO } from '../lib/photoEdit.js'
+import PhotoPad from './PhotoPad.jsx'
 import { buildPhotoDraft, photoExtras } from '../lib/photoDraft.js'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 
@@ -27,16 +26,10 @@ import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 export default function PhotoStep1() {
   const { campaign, patch, showToast, promptText, copy, openClaude, openChatGPT } = useApp()
   const { canGenerate, loading, provider, generate } = useGeneration()
-  const fileRef = useRef(null)
-  const [reading, setReading] = useState(false)
-  const [dragOver, setDragOver] = useState(false)
   const [placeBusy, setPlaceBusy] = useState(false)
   const [campaignBusy, setCampaignBusy] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
-  const [editorIndex, setEditorIndex] = useState(null)
-  const [tuningAll, setTuningAll] = useState(false)
-  const [savingAll, setSavingAll] = useState(false)
 
   const photos = campaign.photos || []
   const cond = campaign.conditions || {}
@@ -57,113 +50,6 @@ export default function PhotoStep1() {
   const KEEP_NAME = ['사진 넣고 쓰기', '새 캠페인']
   const nameAfter = (c, next) =>
     KEEP_NAME.includes(String(c.name || '').trim()) ? next.business?.name || next.name || c.name : c.name
-
-  /* ------------------------------------------------------------------ */
-  /* 사진 올리기                                                          */
-  /* ------------------------------------------------------------------ */
-  const addPhotos = async (fileList) => {
-    const files = Array.from(fileList || [])
-    if (!files.length) return
-    setReading(true)
-    try {
-      const { photos: picked, skipped, notImage } = await readPhotoFiles(files, { existing: photos.length })
-      if (picked.length) {
-        patch((c) => ({ photos: [...(c.photos || []), ...picked] }))
-        showToast(`사진 ${picked.length}장을 올렸어요. 올린 순서대로 글이 나가요.`)
-      }
-      if (skipped > 0) showToast(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요. ${skipped}장은 넣지 못했어요.`, 'danger')
-      else if (!picked.length && notImage) showToast('사진 파일(jpg·png·heic)만 올릴 수 있어요.', 'danger')
-    } finally {
-      setReading(false)
-      if (fileRef.current) fileRef.current.value = ''
-    }
-  }
-
-  const onDrop = (e) => {
-    e.preventDefault()
-    setDragOver(false)
-    addPhotos(e.dataTransfer?.files)
-  }
-
-  const updatePhoto = (index, patchObj) =>
-    patch((c) => ({
-      photos: (c.photos || []).map((p, i) => (i === index ? { ...p, ...patchObj } : p)),
-    }))
-
-  const removePhoto = (index) =>
-    patch((c) => ({ photos: (c.photos || []).filter((_, i) => i !== index) }))
-
-  const shiftPhoto = (index, delta) =>
-    patch((c) => ({ photos: movePhoto(c.photos || [], index, delta) }))
-
-  /* ------------------------------------------------------------------ */
-  /* 사진 보정·모자이크·내보내기                                            */
-  /* ------------------------------------------------------------------ */
-  const savePhotoEdit = async (index, nextEdit) => {
-    const target = (photos || [])[index]
-    if (!target) return
-    const next = { ...target, edit: nextEdit }
-    updatePhoto(index, { edit: nextEdit })
-    const refreshed = await refreshThumb(next)
-    if (refreshed.thumb && refreshed.thumb !== target.thumb) updatePhoto(index, { thumb: refreshed.thumb })
-    showToast(nextEdit.on || nextEdit.mosaic.length ? '보정을 저장했어요. 블로그용 크기로 나갈 때 그대로 적용돼요.' : '보정을 지웠어요.')
-  }
-
-  const tuneAll = async (makeEdit, doneText) => {
-    if (!photos.length) return
-    setTuningAll(true)
-    try {
-      for (let i = 0; i < photos.length; i += 1) {
-        const photo = photos[i]
-        const next = { ...photo, edit: makeEdit(photo) }
-        updatePhoto(i, { edit: next.edit })
-        const refreshed = await refreshThumb(next)
-        if (refreshed.thumb && refreshed.thumb !== photo.thumb) updatePhoto(i, { thumb: refreshed.thumb })
-      }
-      showToast(doneText)
-    } finally {
-      setTuningAll(false)
-    }
-  }
-
-  const enhanceAll = () =>
-    tuneAll(
-      (photo) => ({ ...autoEdit(), mosaic: (photo.edit?.mosaic || []).map((r) => r) }),
-      `사진 ${photos.length}장에 자동 보정을 걸었어요. 사진을 눌러 한 장씩 다듬을 수 있어요.`
-    )
-
-  const clearAllEdits = () =>
-    tuneAll(
-      (photo) => ({ ...emptyEdit(), mosaic: photo.edit?.mosaic || [] }),
-      '보정을 모두 껐어요. 모자이크는 그대로 두었어요.'
-    )
-
-  const saveAllPhotos = async () => {
-    if (!photos.length) return
-    setSavingAll(true)
-    let saved = 0
-    let lowRes = 0
-    try {
-      for (let i = 0; i < photos.length; i += 1) {
-        const photo = photos[i]
-        try {
-          const { name, dataUrl } = await exportPhoto(photo, i)
-          if (downloadDataUrl(name, dataUrl)) saved += 1
-          if (!sourceOf(photo.id)) lowRes += 1
-        } catch (err) {
-          // 이 사진은 건너뛴다
-        }
-        await new Promise((resolve) => setTimeout(resolve, 220))
-      }
-      showToast(
-        `${saved}장을 블로그용(가로 ${BLOG_PHOTO.width}px)으로 저장했어요.${
-          lowRes ? ` 원본이 없는 ${lowRes}장은 미리보기 크기로 저장됐어요.` : ''
-        }`
-      )
-    } finally {
-      setSavingAll(false)
-    }
-  }
 
   /* ------------------------------------------------------------------ */
   /* 업체·체험단 링크                                                     */
@@ -257,8 +143,11 @@ export default function PhotoStep1() {
       if (!auto) showToast('사진을 먼저 올려 주세요.', 'danger')
       return
     }
-    const q = buildPhotoDraft(campaign)
+    // 사진별 소감(note)을 방문 메모에 이어 붙인 뒤 글을 만든다.
+    const merged = { ...campaign, memo: mergePhotoNotes(campaign.memo, campaign.photos) }
+    const q = buildPhotoDraft(merged)
     patch((c) => ({
+      ...(merged.memo !== c.memo ? { memo: merged.memo } : {}),
       draft: {
         ...c.draft,
         title: q.title,
@@ -290,174 +179,34 @@ export default function PhotoStep1() {
   const target = Math.max(2000, Number(cond.minChars) || 0)
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="space-y-3">
-        {/* 1. 사진 올리기 */}
-        <section className="card p-4">
+        {/* 1. 사진 올리기 — 사진 먼저 + 사진별 소감 + ★대표사진 */}
+        <section className="card p-4" data-testid="photo-section">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#191f28]">
                 <span className="flex h-6 items-center rounded-md bg-[#e8f3ff] px-2 text-[13px] font-bold text-[#1b64da]">
                   1
                 </span>
-                방문 사진 올리기
+                방문 사진 올리기 · 사진별 소감
               </h2>
               <p className="hint mt-1">
                 사진 여러 장을 한 번에 고르세요. <b className="font-semibold text-[#6b7684]">올린 순서가 글의 순서</b>가
-                돼요. 사진은 이 브라우저 안에서만 쓰고 서버로 보내지 않아요.
+                돼요. 사진마다 짧은 소감을 적거나 🎤로 말하고, <b className="font-semibold text-[#7a5c00]">★ 대표</b>를
+                누르면 그 사진이 썸네일이 돼요. 사진은 이 브라우저 안에서만 쓰고 서버로 보내지 않아요.
               </p>
             </div>
             <Badge tone={photos.length ? 'ok' : 'gray'}>사진 {photos.length}장</Badge>
           </div>
-
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => addPhotos(e.target.files)}
-          />
-
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragOver(true)
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            className={`mt-3 flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-6 transition-colors ${
-              dragOver ? 'border-[#3182f6] bg-[#f2f7ff]' : 'border-[#d8dee6] bg-[#fbfcfd]'
-            }`}
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#3182f6] shadow-sm">
-              <Icon name="upload" className="h-5 w-5" />
-            </span>
-            <span className="text-[16.5px] font-bold text-[#1b64da]">
-              {reading ? '사진을 준비하는 중…' : '📷 사진 고르기 (여러 장 한 번에)'}
-            </span>
-            <span className="text-[13.5px] text-[#8b95a1]">
-              폰에서는 사진첩에서, PC에서는 끌어다 놓아도 돼요 · 최대 {MAX_PHOTOS}장
-            </span>
-          </button>
-
-          {photos.length > 0 && (
-            <>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {photos.map((p, i) => (
-                  <div key={p.id || i} className="overflow-hidden rounded-xl border border-[#e5e8eb] bg-white">
-                    <div className="relative aspect-square bg-[#f2f4f6]">
-                      {p.thumb ? (
-                        <img
-                          src={p.thumb}
-                          alt={captionOf(p) || p.name || `사진 ${i + 1}`}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-[13px] text-[#8b95a1]">
-                          미리보기 없음
-                        </div>
-                      )}
-                      <span className="absolute left-1.5 top-1.5 rounded-md bg-[#191f28]/75 px-1.5 py-0.5 text-[12.5px] font-bold text-white">
-                        {i + 1}
-                      </span>
-                      {editLabel(p.edit) && (
-                        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-[#1b64da]/85 px-1.5 py-0.5 text-[11.5px] font-bold text-white">
-                          {editLabel(p.edit)}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(i)}
-                        aria-label={`${i + 1}번 사진 빼기`}
-                        className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-[#b9473f] shadow-sm"
-                      >
-                        <Icon name="trash" className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <input
-                      className="w-full border-0 border-t border-[#f2f4f6] px-2 py-2 text-[13.5px] leading-snug outline-none placeholder:text-[#b0b8c1]"
-                      placeholder="한 줄 설명 (예: 대표 메뉴)"
-                      value={p.caption || ''}
-                      onChange={(e) => updatePhoto(i, { caption: e.target.value })}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setEditorIndex(i)}
-                      className="flex w-full items-center justify-center gap-1 border-t border-[#f2f4f6] py-2.5 text-[13.5px] font-bold text-[#1b64da]"
-                    >
-                      <Icon name="spark" className="h-4 w-4" />
-                      보정·모자이크
-                    </button>
-                    <div className="flex border-t border-[#f2f4f6]">
-                      <button
-                        type="button"
-                        disabled={i === 0}
-                        onClick={() => shiftPhoto(i, -1)}
-                        className="flex-1 py-2.5 text-[13px] font-semibold text-[#4e5968] disabled:text-[#d1d6db]"
-                      >
-                        ← 앞으로
-                      </button>
-                      <button
-                        type="button"
-                        disabled={i === photos.length - 1}
-                        onClick={() => shiftPhoto(i, 1)}
-                        className="flex-1 border-l border-[#f2f4f6] py-2.5 text-[13px] font-semibold text-[#4e5968] disabled:text-[#d1d6db]"
-                      >
-                        뒤로 →
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#f7f9fc] p-2">
-                <button
-                  type="button"
-                  className="btn btn-soft btn-sm"
-                  onClick={enhanceAll}
-                  disabled={tuningAll}
-                >
-                  <Icon name="spark" className="h-3.5 w-3.5" />
-                  {tuningAll ? '다듬는 중…' : '전체 자동 보정'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-line btn-sm"
-                  onClick={clearAllEdits}
-                  disabled={tuningAll}
-                >
-                  보정 끄기
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-line btn-sm max-w-full whitespace-normal text-center leading-snug"
-                  onClick={saveAllPhotos}
-                  disabled={savingAll || !photos.length}
-                >
-                  {savingAll ? '저장 중…' : `사진 일괄 저장 (가로 ${BLOG_PHOTO.width}px)`}
-                </button>
-                <span className="hint basis-full">
-                  ‘보정·모자이크’를 눌러 한 장씩 얼굴을 가리고 톤을 맞춘 뒤 저장하면, 블로그에 넣을 때
-                  PC·폰 모두 같은 크기로 보여요.
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-line btn-sm text-[#b9473f]"
-                  onClick={() => patch({ photos: [] })}
-                >
-                  사진 모두 빼기
-                </button>
-                <span className="hint">
-                  사진 아래 설명을 적으면 글이 훨씬 자연스러워져요. (없어도 돼요)
-                </span>
-              </div>
-            </>
-          )}
+          <div className="mt-3">
+            <PhotoPad
+              photos={photos}
+              onChange={(next) => patch({ photos: next })}
+              showBulk
+              emptyText="폰에서는 사진첩에서, PC에서는 끌어다 놓아도 돼요"
+            />
+          </div>
         </section>
 
         {/* 2. 업체·체험단 정보 */}
@@ -755,15 +504,6 @@ export default function PhotoStep1() {
         </section>
       </aside>
 
-      <PhotoEditor
-        open={editorIndex !== null}
-        photo={editorIndex !== null ? photos[editorIndex] : null}
-        index={editorIndex ?? 0}
-        onClose={() => setEditorIndex(null)}
-        onSave={(nextEdit) => {
-          if (editorIndex !== null) savePhotoEdit(editorIndex, nextEdit)
-        }}
-      />
     </div>
   )
 }

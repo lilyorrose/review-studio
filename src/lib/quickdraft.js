@@ -9,6 +9,7 @@
 // 가게·학원 홍보 모드(campaign.mode === 'promo')는 lib/promo.js 가 맡는다.
 import { industryLabel } from './templates.js'
 import { josa, pick, polite, splitClauses, shortName } from './text.js'
+import { mergeTitleCandidates } from './titleGen.js'
 import { buildPromoDraft } from './promo.js'
 import { lengthChars } from './length.js'
 import { toneStyle } from './blogTone.js'
@@ -828,15 +829,12 @@ export function buildQuickDraft(campaign) {
     if (companion) return `${companion}${josaWith(companion)} 함께`
     return ''
   })()
-  const titleCandidates = Array.from(
-    new Set(
-      [
-        keywordInsideLabel ? fitTitle(shortLabel, hook) : fitTitle(mainKeyword, shortLabel, hook),
-        keywordInsideLabel ? fitTitle(mainKeyword, hook) : fitTitle(mainKeyword, shortLabel),
-        fitTitle(shortLabel, mainKeyword, hook),
-      ].filter(Boolean)
-    )
-  )
+  // 제목 25자 자동 추천 — 규칙 5안(추천·검색형·후킹형·지역형·짧은형)과 내장 후보를 합친다.
+  const titleCandidates = mergeTitleCandidates(c, [
+    keywordInsideLabel ? fitTitle(shortLabel, hook) : fitTitle(mainKeyword, shortLabel, hook),
+    keywordInsideLabel ? fitTitle(mainKeyword, hook) : fitTitle(mainKeyword, shortLabel),
+    fitTitle(shortLabel, mainKeyword, hook),
+  ])
   const title = titleCandidates[0] || fitTitle(mainKeyword, shortLabel)
 
   /* ---------- 본문 ---------- */

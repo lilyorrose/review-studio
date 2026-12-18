@@ -211,6 +211,10 @@ export const CHECKLIST = [  { id: 'title_kw', label: '제목에 필수 키워드
   { id: 'pros_cons', label: '마무리에 좋은 점 3 · 아쉬운 점 1' },
   { id: 'menu_price', label: '메뉴 이름·가격을 본문에 함께 표기' },
   { id: 'fair_trade', label: '공정위 제공 문구 삽입' },
+  { id: 'disclosure_banner', label: '공정위 문구·배너가 본문 맨 위에 있음' },
+  { id: 'thumbnail', label: '대표 썸네일(_썸네일.jpg) 저장 · 대표사진으로 지정' },
+  { id: 'summary_card', label: '정리 카드(3줄 요약·매장 정보)를 넣음' },
+  { id: 'confirmed_date', label: '본문 끝에 정보 확인일·방문일·출처 한 줄' },
   { id: 'chars', label: '최소 글자 수 충족' },
   { id: 'photos', label: '사진 자리 장수 조건 충족([사진] 자리 개수 기준)' },
   { id: 'photo_outside', label: '외관·간판 사진' },
@@ -591,7 +595,7 @@ export function tipAmountCheck(body) {
   return lines.every((l) => /([0-9][0-9,]*\s*원|무료|\[확인 필요\])/.test(l))
 }
 
-export function analyze({ draft, conditions, checklist, settings, tone, business, mode, memo, industry }) {
+export function analyze({ draft, conditions, checklist, settings, tone, business, mode, memo, industry, thumb, photos: photoList, media: mediaList, summaryCard }) {
   const promo = mode === 'promo'
   const ind = industry || 'food'
   const photoLabelSet = photoLabels(ind)
@@ -637,6 +641,34 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
     hashtags,
   })
   const disclosure = disclosureCheck({ body, conditions: conditions || {}, business: business || {} })
+  // 공정위 문구·배너가 본문 맨 위에 있는지 (백밀처럼 문장만 있고 배너가 빠진 경우도 잡는다)
+  const topText = body
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 6)
+    .join('\n')
+  const disclosureTop = body.trim()
+    ? /(제공받아\s*작성|제공\s*받아\s*작성|경제적\s*이해관계|공정위|\[배너)/.test(topText)
+    : null
+  // 본문 끝 확인일·방문일·출처 한 줄
+  const tailText = body
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(-12)
+    .join('\n')
+  const confirmedDate = body.trim()
+    ? /(정보\s*확인일|확인\s*기준|방문일|출처)/.test(tailText)
+    : null
+  // 정리 카드 — 저장했거나 본문에 [정리 카드] 자리가 있는지
+  const hasCardSlot = /^\s*\[정리\s*카드/m.test(body)
+  const summaryCardDone =
+    summaryCard !== undefined ? Boolean(summaryCard?.saved) || hasCardSlot : hasCardSlot ? true : null
+  // 대표 썸네일 저장 여부 (저장하면 thumb.saved = true)
+  const thumbDone = thumb !== undefined ? Boolean(thumb?.saved) : null
+  void photoList
+  void mediaList
 
   const keywordHits = (conditions?.keywords || []).map((kw) => ({
     kw,
@@ -677,6 +709,10 @@ export function analyze({ draft, conditions, checklist, settings, tone, business
         countOccurrences([title, body].join('\n'), kw) > 0
       ),
     fair_trade: hasFairTrade,
+    disclosure_banner: disclosureTop,
+    thumbnail: thumbDone,
+    summary_card: summaryCardDone,
+    confirmed_date: confirmedDate,
     chars: conditions?.minChars ? chars.noSpace >= conditions.minChars : null,
     photos: conditions?.photoMin ? photos.length >= conditions.photoMin : null,
     photo_outside: photos.some((p) => /외관|간판|입구|건물/.test(p.desc)),

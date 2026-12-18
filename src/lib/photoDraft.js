@@ -11,6 +11,7 @@
 // - 확인되지 않은 값은 [확인 필요]로 남기고, 확인 필요 목록에 모아 둔다.
 // - 한 줄은 8~15자 안팎(3~4어절), 한 문단은 2~5줄 — 폰에서 읽기 좋은 리듬.
 import { pick, josa, shortName } from './text.js'
+import { mergeTitleCandidates } from './titleGen.js'
 import { countChars } from './checks.js'
 import {
   fitTitle,
@@ -142,8 +143,11 @@ const SECTION_LABEL = {
   experience: '직접 겪은 이야기',
 }
 
-// 올린 순서 그대로 [사진] 자리를 만든다. 캡션이 없으면 번호만 남긴다.
-const photoSlot = ({ photo, index }) => `[사진] ${index + 1}. ${captionOf(photo)}`.trim()
+// 올린 순서 그대로 [사진] 자리를 만든다. 캡션이 없으면 번호만 남기고, 사진별 소감(note)이 있으면 함께 적는다.
+const photoSlot = ({ photo, index }) => {
+  const note = String(photo?.note || '').trim()
+  return `[사진] ${index + 1}. ${captionOf(photo)}${note ? ` — ${note}` : ''}`.trim()
+}
 
 /* ------------------------------------------------------------------ */
 /* 3. 업체 정보 — 확인된 값만                                           */
@@ -395,7 +399,8 @@ export function buildPhotoDraft(campaign) {
   ]).forEach((t) => {
     if (titleList.length < 3 && !titleList.includes(t)) titleList.push(t)
   })
-  const titleCandidates = titleList.slice(0, 3)
+  // 제목 25자 자동 추천 — 규칙 5안과 내장 후보를 합쳐 중복을 빼고 5안으로 만든다.
+  const titleCandidates = mergeTitleCandidates(c, titleList)
   const title = titleCandidates[0] || fitTitle(mainKeyword, nameShort)
 
   /* ---------- 본문 ---------- */

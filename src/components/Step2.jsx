@@ -13,6 +13,9 @@ import BlogPreview from './BlogPreview.jsx'
 import DraftView from './DraftView.jsx'
 import ReviewRail from './ReviewRail.jsx'
 import ThumbnailMaker from './ThumbnailMaker.jsx'
+import SummaryCardMaker from './SummaryCardMaker.jsx'
+import PasteCourse from './PasteCourse.jsx'
+import { cutTitle, mergeTitleCandidates, titleChipLabels } from '../lib/titleGen.js'
 import BannerWarning from './BannerWarning.jsx'
 import WriteBar from './WriteBar.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
@@ -79,7 +82,7 @@ export default function Step2() {
   const dictation = useMemoDictation()
   const [view, setView] = useState('editor')
   const [undoBody, setUndoBody] = useState(null)
-  const [thumbOpen, setThumbOpen] = useState(true)
+  const [titleRound, setTitleRound] = useState(0)
   const [paste, setPaste] = useState('')
   const [mediaOpen, setMediaOpen] = useState(() => (campaign?.media || []).length > 0)
   const [mediaBusy, setMediaBusy] = useState(false)
@@ -375,6 +378,15 @@ export default function Step2() {
   const metaCount = (analysis.metaTalk || []).length
   const regCount = (analysis.regulated?.issues || []).length + (analysis.regulated?.firstPerson || []).length
   const hasDraft = Boolean(draft?.body)
+  const titleLabels = titleChipLabels(campaign, draft.titleCandidates || [])
+  const rerollTitles = () => {
+    const next = mergeTitleCandidates(campaign, [], { variant: titleRound + 1 })
+    patch((c) => ({
+      draft: { ...c.draft, title: next[0] || c.draft.title, titleCandidates: next },
+    }))
+    setTitleRound((n) => n + 1)
+    showToast('제목 5안을 새로 뽑았어요. 1순위(추천)를 제목에 넣었어요.')
+  }
   // 사진 넣고 쓰기 모드 — 올린 사진 썸네일을 [사진] 자리에 그대로 붙여 미리 본다.
   const keptPhotos = (campaign.photos || []).map((p) => ({
     url: p.thumb,
@@ -392,7 +404,7 @@ export default function Step2() {
     poster: m.type === 'video' && !m.gif,
     gif: m.gif || '',
   }))
-  const previewMedia = photoMode ? keptPhotos : keptMedia
+  const previewMedia = photoMode ? keptPhotos : [...keptPhotos, ...keptMedia]
   // 동영상·움짤 목록 — mediaList가 정해진 뒤에 센다.
   const videoItems = mediaList.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'video')
   const gifItems = videoItems.filter(({ m }) => gifOf(m))
@@ -416,7 +428,7 @@ export default function Step2() {
   }
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
       <div className="min-w-0 space-y-3">
         {!promo && <BannerWarning campaign={campaign} issues={analysis.bannerIssues || []} compact />}
 
@@ -571,19 +583,54 @@ export default function Step2() {
                     if (e.key === 'Enter') e.preventDefault()
                   }}
                 />
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    data-testid="title-len"
+                    className={`text-[12.5px] font-semibold ${
+                      draft.title.length > 25 ? 'text-[#b9473f]' : 'text-[#8b95a1]'
+                    }`}
+                  >
+                    {draft.title.length}/25자
+                    {draft.title.length > 25 ? ` · ${draft.title.length - 25}자 넘음` : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {draft.title.length > 25 && (
+                      <button
+                        type="button"
+                        data-testid="title-cut"
+                        className="btn btn-soft btn-xs"
+                        onClick={() => {
+                          patch((c) => ({ draft: { ...c.draft, title: cutTitle(c.draft.title) } }))
+                          showToast('뒤쪽 꼬리부터 덜어 25자에 맞췄어요.')
+                        }}
+                      >
+                        25자로 자르기
+                      </button>
+                    )}
+                    <button type="button" data-testid="title-reroll" className="btn btn-line btn-xs" onClick={rerollTitles}>
+                      제목 다시 뽑기
+                    </button>
+                  </div>
+                </div>
                 {draft.titleCandidates?.length > 1 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {draft.titleCandidates.map((t, i) => (
-                      <button
-                        key={`${t}-${i}`}
-                        type="button"
-                        className="chip hover:bg-[#e8f3ff]"
-                        onClick={() => patch((c) => ({ draft: { ...c.draft, title: t } }))}
-                        title="이 제목으로 바꾸기"
-                      >
-                        후보 {i + 1}. {t.length > 26 ? `${t.slice(0, 26)}…` : t}
-                      </button>
-                    ))}
+                    {draft.titleCandidates.map((t, i) => {
+                      const active = draft.title === t
+                      return (
+                        <button
+                          key={`${t}-${i}`}
+                          type="button"
+                          data-testid={`title-chip-${i}`}
+                          aria-pressed={active}
+                          className={`chip ${active ? 'bg-[#e8f3ff] font-bold text-[#1b64da]' : 'hover:bg-[#e8f3ff]'}`}
+                          onClick={() => patch((c) => ({ draft: { ...c.draft, title: t } }))}
+                          title="이 제목으로 바꾸기"
+                        >
+                          <span className="mr-1 font-bold">{titleLabels[i] || `후보 ${i + 1}`}</span>
+                          {t.length > 26 ? `${t.slice(0, 26)}…` : t}
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -624,39 +671,26 @@ export default function Step2() {
           </div>
         </section>
 
-        <section className="card overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setThumbOpen((v) => !v)}
-            aria-expanded={thumbOpen}
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-          >
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[16.5px] font-bold text-[#191f28]">
-                  {promo ? '가게·학원 3단 썸네일' : `${industryLabel(campaign.industry)} 3단 썸네일`}
-                </span>
-                <Badge tone="brand">자동 채움</Badge>
-              </span>
-              <span className="hint mt-0.5 block">
-                사진 1장 + 주황 라벨·상호·한 줄 후킹 → 1080×1080 JPG · 칸을 비우면 1단계 정보로 자동으로 채워요
-              </span>
-            </span>
-            <span className="flex flex-none items-center gap-1.5">
-              <span className="hidden text-[13.5px] font-semibold text-[#3182f6] sm:inline">
-                {thumbOpen ? '접기' : '썸네일 만들기'}
-              </span>
-              <Icon
-                name="chevronDown"
-                className={`h-4 w-4 text-[#8b95a1] transition-transform ${thumbOpen ? 'rotate-180' : ''}`}
-              />
-            </span>
-          </button>
-          {thumbOpen && (
-            <div className="border-t border-[#e5e8eb]">
-              <ThumbnailMaker />
+        <section className="card overflow-hidden" id="thumb-card" data-testid="thumbnail-section">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-1.5 text-[16.5px] font-bold text-[#191f28]">
+                {promo ? '해폭칼형 통일 썸네일' : `${industryLabel(campaign.industry)} 해폭칼형 통일 썸네일`}
+                <Badge tone="brand">1080×1080 · 1클릭</Badge>
+              </h2>
+              <p className="hint mt-0.5">
+                ★대표사진(1단계 사진 카드의 별)이 자동으로 들어가요. 프리셋 2종(다크·크림) 중 하나를 고르고 저장한
+                JPG를 네이버 글쓰기에서 <b className="font-semibold">‘대표사진’</b>으로 지정하세요.
+              </p>
             </div>
-          )}
+          </div>
+          <div className="border-t border-[#e5e8eb]">
+            <ThumbnailMaker />
+          </div>
+        </section>
+
+        <section className="card overflow-hidden" id="summary-card-section" data-testid="summary-card-section">
+          <SummaryCardMaker />
         </section>
 
         <section className="card p-4">
@@ -753,6 +787,7 @@ export default function Step2() {
                       clearVideoFiles()
                       setTrimPicks({})
                       commitMedia([])
+                      if ((campaign.photos || []).length) patch(() => ({ photos: [] }))
                     }}
                   >
                     비우기
@@ -922,6 +957,7 @@ export default function Step2() {
             <DictationStatus dictation={dictation} />
           </section>
         )}
+        <PasteCourse campaign={campaign} />
       </div>
 
       <aside className="min-w-0 lg:sticky lg:top-[92px] lg:max-h-[calc(100vh-108px)] lg:self-start lg:overflow-y-auto lg:pr-0.5 thin-scroll">

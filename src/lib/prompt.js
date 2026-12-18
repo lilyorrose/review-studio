@@ -12,6 +12,7 @@ import { lengthChars } from './length.js'
 import { tonePromptOf, blogPreset } from './blogTone.js'
 import { houseStylePrompt } from './houseStyle.js'
 import { buildPhotoPrompt } from './photoPrompt.js'
+import { photoListText } from './photo.js'
 import { stripMetaTalk } from './metaTalk.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
@@ -183,6 +184,22 @@ export function buildPrompt({ campaign, settings, voice }) {
       `## 내 방문 메모 (사실 근거)\n${line(
         memoText
       )}\n\n메모에 있는 경험만 살려서 구체적으로 써 줘. 메모에 없는 내용은 보태지 마. 말이 짧고 정리가 안 돼 있어도 그대로 사실로 보고, 내가 쓴 표현(예: "계피 향이 살짝 느껴졌다")을 살려 줘.\n\n### 말하듯 적은 메모 처리\n- 메모는 내가 말하듯 적은(또는 음성으로 받아 적은) 글이다. 블로그 구어체 문장으로 다듬되, 사실(누구와·무엇을·어땠는지)은 그대로 둔다. "음", "그니까" 같은 군말과 오타는 정리한다.\n- 메모와 메뉴판·안내문·사진 설명이 서로 다르면(예: 메모에는 바지락과 새우, 메뉴판에는 아귀와 홍합) 어느 쪽도 단정하지 말고 "~이 들어간 것 같았어요"처럼 쓰고, 그 항목을 [확인 필요 목록]에 올린다.`
+    )
+  }
+
+  // 사진 먼저 + 사진별 소감 — 올린 사진 순서와 캡션/소감(note)을 그대로 프롬프트에 넣는다.
+  const photos = Array.isArray(c.photos) ? c.photos : []
+  if (photos.length) {
+    const withNote = photos.filter((p) => String(p?.note || '').trim()).length
+    parts.push(
+      [
+        `## 사진별 소감 (사진 먼저 — 이 순서가 본문 [사진] 자리 순서다)`,
+        photoListText(photos),
+        `- 위 순서 그대로 본문에 [사진 1], [사진 2]… 자리를 두고, 각 사진의 캡션·소감(note)을 그 자리 아래에 자연스럽게 풀어 쓴다.`,
+        withNote
+          ? `- 사진별 소감이 적힌 사진은 ${withNote}장이다. 소감에 적힌 말만 사실로 쓰고, 없는 맛·향·응대는 지어내지 않는다.`
+          : `- 사진별 소감은 아직 없다. 캡션과 업체 정보만 사실로 쓰고, 없는 경험은 지어내지 않는다.`,
+      ].join('\n')
     )
   }
 

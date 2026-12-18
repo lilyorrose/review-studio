@@ -38,6 +38,21 @@ export const LIMITS = {
 export const MAX_MOSAIC = 30
 export const MOSAIC_MIN = 0.012 // 영역 최소 크기 (가로·세로 비율)
 
+// 사진 위 꾸미기 — 말풍선·도장·화살표·밑줄 (선택 기능, 과하지 않게)
+export const MAX_STICKERS = 20
+export const STICKER_TYPES = ['bubble', 'stamp', 'best', 'first', 'arrow', 'underline']
+export const STICKER_PRESETS = [
+  { id: 'bubble1', type: 'bubble', label: '이거 진짜 맛있어요', text: '이거 진짜 맛있어요', s: 0.46, rot: 0 },
+  { id: 'bubble2', type: 'bubble', label: '웨이팅 있음!', text: '웨이팅 있음!', s: 0.4, rot: 0 },
+  { id: 'bubble3', type: 'bubble', label: '주차 편해요', text: '주차 편해요', s: 0.4, rot: 0 },
+  { id: 'bubble4', type: 'bubble', label: '가성비 굿', text: '가성비 굿', s: 0.34, rot: 0 },
+  { id: 'stamp', type: 'stamp', label: '인증 도장', text: '인증', s: 0.24, rot: -12 },
+  { id: 'best', type: 'best', label: 'BEST 별', text: 'BEST', s: 0.26, rot: -8 },
+  { id: 'first', type: 'first', label: '첫 방문', text: '첫 방문', s: 0.34, rot: 0 },
+  { id: 'arrow', type: 'arrow', label: '화살표', text: '', s: 0.3, rot: 0 },
+  { id: 'underline', type: 'underline', label: '밑줄', text: '', s: 0.34, rot: 0 },
+]
+
 const num = (value, fallback = 0) => {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
@@ -54,6 +69,7 @@ export const emptyEdit = () => ({
   warmth: 0,
   sharpen: 0,
   mosaic: [],
+  stickers: [],
 })
 
 /** 자동 보정이 켜진 상태 (새로 올린 사진의 기본값) */
@@ -68,6 +84,26 @@ export function normalizeRectOf(rect) {
   const h = clamp(num(rect.h), 0, 1 - y)
   if (w < MOSAIC_MIN || h < MOSAIC_MIN) return null
   return { x: round3(x), y: round3(y), w: round3(w), h: round3(h) }
+}
+
+/** 꾸미기 스티커 하나 — 0~1 비율 좌표(가운데), s는 짧은 변 대비 크기, rot는 도(degree) */
+export function normalizeSticker(input) {
+  if (!input || typeof input !== 'object') return null
+  const type = STICKER_TYPES.includes(input.type) ? input.type : 'bubble'
+  const x = clamp(num(input.x, 0.5), 0, 1)
+  const y = clamp(num(input.y, 0.5), 0, 1)
+  const s = clamp(num(input.s, 0.3), 0.08, 0.9)
+  const rot = clamp(num(input.rot, 0), -180, 180)
+  const text = String(input.text || '').replace(/\s+/g, ' ').trim().slice(0, 30)
+  return {
+    id: String(input.id || ''),
+    type,
+    text,
+    x: round3(x),
+    y: round3(y),
+    s: round3(s),
+    rot: Math.round(rot),
+  }
 }
 
 /** 어디서 읽어 왔든(예전 저장값·화면 입력) 안전한 모양으로 바꾼다. */
@@ -85,23 +121,49 @@ export function normalizeEdit(input) {
       .map(normalizeRectOf)
       .filter(Boolean)
       .slice(0, MAX_MOSAIC),
+    stickers: (Array.isArray(input.stickers) ? input.stickers : [])
+      .map(normalizeSticker)
+      .filter(Boolean)
+      .slice(0, MAX_STICKERS),
   }
 }
 
-/** 보정이나 모자이크가 하나라도 걸려 있는지 (화면 배지·복사 안내에 쓴다) */
+export function normalizeStickers(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(normalizeSticker)
+    .filter(Boolean)
+    .slice(0, MAX_STICKERS)
+}
+
+/** 꾸미기 팔레트에서 스티커 하나를 만든다 (가운데에 놓고 선택한다) */
+export function makeSticker(presetId, { x = 0.5, y = 0.5 } = {}) {
+  const preset = STICKER_PRESETS.find((p) => p.id === presetId) || STICKER_PRESETS[0]
+  return normalizeSticker({
+    id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    type: preset.type,
+    text: preset.text,
+    x,
+    y,
+    s: preset.s,
+    rot: preset.rot || 0,
+  })
+}
+
+/** 보정·모자이크·꾸미기가 하나라도 걸려 있는지 (화면 배지·복사 안내에 쓴다) */
 export function hasEdit(edit) {
   const e = normalizeEdit(edit)
-  if (e.mosaic.length) return true
+  if (e.mosaic.length || e.stickers.length) return true
   if (!e.on) return false
   return ['brightness', 'contrast', 'saturation', 'warmth', 'sharpen'].some((k) => e[k] !== 0)
 }
 
-/** 배지에 짧게 — "보정", "모자이크 2곳", "보정 · 모자이크 1곳" */
+/** 배지에 짧게 — "보정", "모자이크 2곳", "보정 · 모자이크 1곳 · 스티커 2개" */
 export function editLabel(edit) {
   const e = normalizeEdit(edit)
   const parts = []
   if (e.on) parts.push('보정')
   if (e.mosaic.length) parts.push(`모자이크 ${e.mosaic.length}곳`)
+  if (e.stickers.length) parts.push(`스티커 ${e.stickers.length}개`)
   return parts.join(' · ')
 }
 
@@ -281,6 +343,245 @@ export function clearSources() {
   SOURCES.clear()
 }
 
+
+/* ------------------------------------------------------------------ */
+/* 꾸미기 스티커 그리기 — 미리보기 오버레이와 860px 내보내기에 같이 쓴다        */
+/* ------------------------------------------------------------------ */
+
+/** 스티커가 차지하는 칸 (가운데 좌표 + 가로·세로 픽셀 크기) — 선택·끌기·크기 조절에 같이 쓴다 */
+export function stickerBox(sticker, width, height) {
+  const st = normalizeSticker(sticker)
+  if (!st) return null
+  const base = Math.min(width, height)
+  const size = base * st.s
+  const aspect =
+    st.type === 'bubble' ? 0.5 : st.type === 'first' ? 0.34 : st.type === 'arrow' ? 0.55 : st.type === 'underline' ? 0.18 : 1
+  return {
+    cx: st.x * width,
+    cy: st.y * height,
+    w: size,
+    h: size * aspect,
+    size,
+    aspect,
+    x: st.x * width - size / 2,
+    y: st.y * height - (size * aspect) / 2,
+  }
+}
+
+function wrapStickerText(ctx, text, maxWidth, maxLines = 2) {
+  const chars = Array.from(String(text || '').trim())
+  const lines = []
+  let cur = ''
+  for (const ch of chars) {
+    if (ctx.measureText(cur + ch).width <= maxWidth) {
+      cur += ch
+    } else {
+      if (cur) lines.push(cur)
+      cur = ch
+      if (lines.length === maxLines) break
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur)
+  if (lines.length === maxLines && chars.join('').length > lines.join('').length) {
+    lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, Math.max(1, lines[maxLines - 1].length - 1))}…`
+  }
+  return lines
+}
+
+const roundRectPath = (ctx, x, y, w, h, r) => {
+  const rad = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + rad, y)
+  ctx.arcTo(x + w, y, x + w, y + h, rad)
+  ctx.arcTo(x + w, y + h, x, y + h, rad)
+  ctx.arcTo(x, y + h, x, y, rad)
+  ctx.arcTo(x, y, x + w, y, rad)
+  ctx.closePath()
+}
+
+const STICKER_FONT =
+  '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif'
+
+function drawBubbleSticker(ctx, w, h, text) {
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#191f28'
+  ctx.lineWidth = Math.max(2, w * 0.022)
+  ctx.lineJoin = 'round'
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, h * 0.28)
+  ctx.fill()
+  ctx.stroke()
+  // 꼬리 (아래 왼쪽)
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.16, h / 2 - 1)
+  ctx.lineTo(-w * 0.05, h / 2 + h * 0.28)
+  ctx.lineTo(w * 0.04, h / 2 - 1)
+  ctx.closePath()
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.16, h / 2)
+  ctx.lineTo(-w * 0.05, h / 2 + h * 0.28)
+  ctx.lineTo(w * 0.04, h / 2)
+  ctx.stroke()
+  // 글자
+  let fs = Math.max(12, h * 0.34)
+  const maxW = w * 0.84
+  ctx.fillStyle = '#191f28'
+  for (let i = 0; i < 8; i += 1) {
+    ctx.font = `800 ${fs}px ${STICKER_FONT}`
+    const lines = wrapStickerText(ctx, text || ' ', maxW, 2)
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width), 1)
+    if (widest <= maxW || fs <= 12) {
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const lh = fs * 1.12
+      const startY = -((lines.length - 1) * lh) / 2
+      lines.forEach((l, i) => ctx.fillText(l, 0, startY + i * lh + 1))
+      return
+    }
+    fs -= Math.max(1, fs * 0.1)
+  }
+}
+
+function drawStampSticker(ctx, size, text) {
+  const r = size * 0.42
+  ctx.save()
+  ctx.strokeStyle = '#d9372b'
+  ctx.lineWidth = Math.max(3, size * 0.055)
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = Math.max(1.5, size * 0.02)
+  ctx.beginPath()
+  ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = '#d9372b'
+  const fs = Math.max(12, size * 0.27)
+  ctx.font = `900 ${fs}px ${STICKER_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text || '인증', 0, 1)
+  ctx.restore()
+}
+
+function drawBestSticker(ctx, size, text) {
+  const r = size * 0.46
+  ctx.save()
+  ctx.beginPath()
+  for (let i = 0; i < 10; i += 1) {
+    const rad = i % 2 === 0 ? r : r * 0.46
+    const ang = (Math.PI / 5) * i - Math.PI / 2
+    const x = Math.cos(ang) * rad
+    const y = Math.sin(ang) * rad
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.closePath()
+  ctx.fillStyle = '#ffd43b'
+  ctx.fill()
+  ctx.strokeStyle = '#191f28'
+  ctx.lineWidth = Math.max(2, size * 0.035)
+  ctx.stroke()
+  ctx.fillStyle = '#191f28'
+  const fs = Math.max(10, size * 0.2)
+  ctx.font = `900 ${fs}px ${STICKER_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text || 'BEST', 0, 1)
+  ctx.restore()
+}
+
+function drawFirstSticker(ctx, w, h, text) {
+  ctx.save()
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#d9372b'
+  ctx.lineWidth = Math.max(2, h * 0.09)
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, h / 2)
+  ctx.fill()
+  ctx.stroke()
+  let fs = Math.max(12, h * 0.5)
+  const maxW = w * 0.82
+  ctx.font = `900 ${fs}px ${STICKER_FONT}`
+  while (fs > 10 && ctx.measureText(text || '첫 방문').width > maxW) {
+    fs -= 1
+    ctx.font = `900 ${fs}px ${STICKER_FONT}`
+  }
+  ctx.fillStyle = '#d9372b'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text || '첫 방문', 0, 1)
+  ctx.restore()
+}
+
+function drawArrowSticker(ctx, w, h) {
+  ctx.save()
+  ctx.strokeStyle = '#ffd43b'
+  ctx.fillStyle = '#ffd43b'
+  ctx.lineWidth = Math.max(4, Math.min(w, h) * 0.12)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.42, h * 0.34)
+  ctx.quadraticCurveTo(w * 0.05, -h * 0.42, w * 0.4, -h * 0.12)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(w * 0.46, -h * 0.08)
+  ctx.lineTo(w * 0.3, -h * 0.34)
+  ctx.lineTo(w * 0.2, -h * 0.04)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawUnderlineSticker(ctx, w, h) {
+  ctx.save()
+  ctx.strokeStyle = '#ffd43b'
+  ctx.lineWidth = Math.max(4, h * 0.7)
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-w / 2, 0)
+  ctx.lineTo(w / 2, 0)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** 스티커 전부를 그린다 — 미리보기(오버레이)와 860px 내보내기가 같은 함수를 쓴다. */
+export function drawStickers(ctx, stickers, width, height, { selectedId = '' } = {}) {
+  if (!ctx) return
+  const list = normalizeStickers(stickers)
+  list.forEach((st) => {
+    const box = stickerBox(st, width, height)
+    if (!box) return
+    ctx.save()
+    ctx.translate(box.cx, box.cy)
+    ctx.rotate((st.rot * Math.PI) / 180)
+    if (st.type === 'bubble') drawBubbleSticker(ctx, box.w, box.h, st.text)
+    else if (st.type === 'stamp') drawStampSticker(ctx, box.w, st.text)
+    else if (st.type === 'best') drawBestSticker(ctx, box.w, st.text)
+    else if (st.type === 'first') drawFirstSticker(ctx, box.w, box.h, st.text)
+    else if (st.type === 'arrow') drawArrowSticker(ctx, box.w, box.h)
+    else if (st.type === 'underline') drawUnderlineSticker(ctx, box.w, box.h)
+    ctx.restore()
+    if (selectedId && st.id === selectedId) {
+      ctx.save()
+      ctx.translate(box.cx, box.cy)
+      ctx.rotate((st.rot * Math.PI) / 180)
+      ctx.strokeStyle = '#3182f6'
+      ctx.lineWidth = Math.max(2, width / 300)
+      ctx.setLineDash([Math.max(4, width / 120), Math.max(3, width / 200)])
+      ctx.strokeRect(-box.w / 2, -box.h / 2, box.w, box.h)
+      ctx.setLineDash([])
+      // 오른쪽 아래 크기 조절 손잡이
+      const hr = Math.max(6, width / 70)
+      ctx.fillStyle = '#3182f6'
+      ctx.beginPath()
+      ctx.arc(box.w / 2, box.h / 2, hr, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  })
+}
+
 const loadImage = (src) =>
   new Promise((resolve, reject) => {
     if (!src) {
@@ -320,9 +621,13 @@ export async function drawEditedPhoto(photo, { maxWidth = BLOG_PHOTO.width } = {
   ctx.drawImage(image, 0, 0, size.width, size.height)
   const edit = normalizeEdit(photo?.edit)
   if (hasEdit(edit)) {
-    const pixels = ctx.getImageData(0, 0, size.width, size.height)
-    editPixels(pixels, edit)
-    ctx.putImageData(pixels, 0, 0)
+    if (edit.on || edit.mosaic.length) {
+      const pixels = ctx.getImageData(0, 0, size.width, size.height)
+      editPixels(pixels, edit)
+      ctx.putImageData(pixels, 0, 0)
+    }
+    // 꾸미기 스티커는 보정·모자이크 위에 얹는다 (860px 내보내기에도 그대로 포함)
+    if (edit.stickers.length) drawStickers(ctx, edit.stickers, size.width, size.height)
   }
   return canvas
 }
@@ -345,7 +650,24 @@ export function photoFileName(photo, index = 0) {
     .trim()
     .slice(0, 30)
   const seq = String(index + 1).padStart(2, '0')
-  return `${seq}${caption ? `-${caption}` : base ? `-${base}` : ''}.jpg`
+  return `${seq}_${caption || base || '사진'}.jpg`
+}
+
+/** 대표사진(★)을 맨 앞 번호로 — 저장 파일명 목록 ('01_상호_썸네일.jpg', '02_…'). */
+export function orderedPhotoNames(photos = [], { store = '' } = {}) {
+  const list = Array.isArray(photos) ? photos.slice() : []
+  const at = list.findIndex((p) => p && p.starred)
+  if (at > 0) {
+    const [star] = list.splice(at, 1)
+    list.unshift(star)
+  }
+  const cleanStore = String(store || '')
+    .replace(/[\\/:*?"<>|\s]/g, '')
+    .slice(0, 14)
+  return list.map((photo, i) => {
+    if (i === 0 && cleanStore) return `01_${cleanStore}_썸네일.jpg`
+    return photoFileName({ ...photo, caption: i === 0 && cleanStore ? cleanStore : photo?.caption }, i)
+  })
 }
 
 /** 서식 복사 HTML에 넣는 사진 스타일 — PC에서 사진이 거대하게 터지지 않게 */

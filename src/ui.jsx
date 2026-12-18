@@ -231,7 +231,7 @@ export function Field({ label, hint, children, right, className = '' }) {
 
 export function Seg({ options, value, onChange, className = '', size = 'md' }) {
   return (
-    <div className={`seg no-scrollbar overflow-x-auto ${className}`} role="tablist">
+    <div className={`seg no-scrollbar flex w-full max-w-full overflow-x-auto ${className}`} role="tablist">
       {options.map((opt) => (
         <button
           key={opt.value}

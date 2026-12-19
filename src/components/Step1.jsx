@@ -15,6 +15,7 @@ import { isMissing } from '../lib/store.js'
 import { blogPreset } from '../lib/blogTone.js'
 import { lengthLabel } from '../lib/length.js'
 import WriteBar from './WriteBar.jsx'
+import StyleChips from './StyleChips.jsx'
 import { SAMPLE_NOTICE, SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon, Seg, Toggle } from '../ui.jsx'
 import ConditionSummary from './ConditionSummary.jsx'
@@ -53,7 +54,7 @@ function Tri({ label, value, onChange }) {
 }
 
 export default function Step1() {
-  const { campaign, patch, showToast, setCheckOpen, promptText, copy, openClaude, openChatGPT, state } = useApp()
+  const { campaign, patch, showToast, setCheckOpen, promptText, copy, copyAll, openClaude, openChatGPT, state } = useApp()
   const { loading, error, canGenerate, provider, model, generate } = useGeneration()
   const quickRef = useRef(null)
   const dictation = useMemoDictation({
@@ -78,6 +79,15 @@ export default function Step1() {
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
   }, [campaign.id])
+
+  // '예시로 바로 채우기'처럼 밖에서 키워드를 채워도 입력칸이 따라오게
+  const keywordsKey = (campaign.conditions.keywords || []).join(', ')
+  useEffect(() => {
+    setKwText((prev) => {
+      const norm = prev.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean).join(', ')
+      return norm === keywordsKey ? prev : keywordsKey
+    })
+  }, [keywordsKey])
 
   const setCond = (key, value) => patch((c) => ({ conditions: { ...c.conditions, [key]: value } }))
   const setBiz = (key, value) => patch((c) => ({ business: { ...c.business, [key]: value } }))
@@ -299,6 +309,7 @@ export default function Step1() {
   }
 
   const draftChars = countChars(campaign.draft?.body).noSpace
+  const draftCharsWithSpace = countChars(campaign.draft?.body).withSpace
 
   // 체험단 신청 코멘트 2줄 — 캠페인 조건에서 숫자를 가져온다
   const photoN = Number(cond.photoMin) || 15
@@ -366,6 +377,14 @@ export default function Step1() {
           >
             0단계에서 바꾸기
           </button>
+        </section>
+
+        <section className="card p-4" data-testid="step1-style-chips">
+          <h2 className="text-[16.5px] font-bold text-[#191f28]">말투 · 글 길이 · 소제목 개수</h2>
+          <p className="hint mt-1">한눈에 보고 누르면 바로 반영돼요. AI 프롬프트와 내장 생성기 모두에 적용됩니다.</p>
+          <div className="mt-3">
+            <StyleChips rows={['voice', 'length', 'headings']} />
+          </div>
         </section>
 
         <section className="card p-4">
@@ -885,7 +904,10 @@ export default function Step1() {
               <div className="mt-3 overflow-hidden rounded-xl border border-[#e5e8eb] bg-white">
                 <div className="flex items-center justify-between gap-2 border-b border-[#e5e8eb] px-3 py-2">
                   <p className="text-[14px] font-bold text-[#191f28]">
-                    완성 글 <span className="font-medium text-[#8b95a1]">· 공백 제외 {draftChars.toLocaleString()}자</span>
+                    완성 글{' '}
+                    <span className="font-medium text-[#8b95a1]">
+                      · 공백 포함 {draftCharsWithSpace.toLocaleString()}자 · 공백 제외 {draftChars.toLocaleString()}자
+                    </span>
                   </p>
                   <div className="flex flex-none items-center gap-1">
                     <button
@@ -894,6 +916,9 @@ export default function Step1() {
                       onClick={() => copy(campaign.draft.body, '본문을 복사했어요.')}
                     >
                       본문 복사
+                    </button>
+                    <button type="button" className="btn btn-primary btn-xs" onClick={copyAll}>
+                      제목+본문+해시태그 한 번에 복사
                     </button>
                     <button type="button" className="btn btn-line btn-xs" onClick={() => setQuickOpen((v) => !v)}>
                       {quickOpen ? '접기' : '펼치기'}
@@ -1005,16 +1030,12 @@ export default function Step1() {
               <p className="hint mt-1.5">짧은 줄형은 한 문장을 2~3어절씩 끊어 모바일에서 읽기 좋게 씁니다.</p>
             </div>
             <div>
-              <p className="label">말투</p>
-              <Seg
-                options={[
-                  { value: 'polite', label: '존댓말 구어체' },
-                  { value: 'plain', label: '담백한 구어체' },
-                ]}
-                value={campaign.tone.speech}
-                onChange={(v) => patch((c) => ({ tone: { ...c.tone, speech: v } }))}
-              />
-              <p className="hint mt-1.5">표준어 구어체로 씁니다. 음슴체·음성체는 쓰지 않아요.</p>
+              <p className="label">블로그 말투 프리셋</p>
+              <p className="mt-1 text-[14.5px] font-semibold text-[#333d4b]">
+                {blogPreset(campaign.blog?.presetId).label}
+                <span className="ml-1.5 text-[13px] font-medium text-[#8b95a1]">{blogPreset(campaign.blog?.presetId).tag}</span>
+              </p>
+              <p className="hint mt-1.5">위 말투 칩과 함께 적용돼요. 블로그 프리셋은 0단계에서 바꿀 수 있어요.</p>
             </div>
           </div>
           <div className="mt-4 border-t border-[#f2f4f6] pt-3">

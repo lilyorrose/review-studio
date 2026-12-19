@@ -14,7 +14,8 @@ import { buildPromoDraft } from './promo.js'
 import { lengthChars } from './length.js'
 import { toneStyle } from './blogTone.js'
 import { suggestKeywords } from './placeInfo.js'
-import { sectionHeading } from './headings.js'
+import { sectionHeading, applyHeadingCount, headingCountValue } from './headings.js'
+import { applyVoiceStyle } from './voiceStyle.js'
 import { nomemoBlocks, nomemoClosing, nomemoSummaryLine, NOMEMO_FLOOR } from './nomemo.js'
 import {
   spotPhrase,
@@ -1361,6 +1362,10 @@ export function buildQuickDraft(campaign) {
 
   const body = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 
+  // 말툼·소제목 개수 칩 반영 — 소제목 개수를 고르면 넘치는 소제목 표시만 벖기고,
+  // 말툼을 고르면(담백한 ~다체·전문가 톤 등) 끝맺을만 바꿔 준다. (기본은 원문 그대로)
+  const styledBody = applyVoiceStyle(applyHeadingCount(body, headingCountValue(c)), c.tone?.voice)
+
   /* ---------- 안내 ---------- */
   const tips = [
     `첫 사진은 ${building ? `${building} 건물 외관` : kind.photos[0]} — 썸네일로 쓰면 좋아요.`,
@@ -1381,7 +1386,7 @@ export function buildQuickDraft(campaign) {
   return {
     title,
     titleCandidates,
-    body,
+    body: styledBody,
     hashtags: tags,
     receipt,
     clip,

@@ -10,6 +10,7 @@ import { longTailFirstLine } from './checks.js'
 import { lengthChars } from './length.js'
 import { isStrongMetaTalk } from './metaTalk.js'
 import { mergeTitleCandidates } from './titleGen.js'
+import { applyHeadingCount, headingCountValue } from './headings.js'
 
 /* ------------------------------------------------------------------ */
 /* AI 결과 보정 — 형식 장치(3줄 요약·쳌 정보·좋은 점/아쉬운 점)는           */
@@ -433,6 +434,8 @@ export function useGeneration() {
         .join('\n')
       text = tidyAiBody(text, c)
       text = ensureDevices(text, c)
+      // 소제목 개수 칩 — 고른 개수보다 많으면 넘치는 소제목 표시만 벗겼다(내용은 그대로)
+      text = applyHeadingCount(text, headingCountValue(c))
       const parts = splitDraft(text)
       if (!parts.body && !parts.title) {
         showToast('나눌 내용이 없어요. 결과를 붙여넣어 주세요.')

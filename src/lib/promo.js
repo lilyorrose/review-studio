@@ -9,7 +9,8 @@ import {
   promoCustomer,
 } from './templates.js'
 import { josa, pick, polite, splitClauses, unique, cut } from './text.js'
-import { sectionHeading, slotEmoji } from './headings.js'
+import { sectionHeading, slotEmoji, applyHeadingCount, headingCountValue } from './headings.js'
+import { applyVoiceStyle, voicePromptOf, isDefaultVoice } from './voiceStyle.js'
 import { analyzePains, buildPainSection, painPromptBlock } from './painPoints.js'
 
 const EDU = isEdu
@@ -283,10 +284,16 @@ export function buildPromoDraft(campaign) {
     `상호·연락처·${edu ? '수업 시간' : '영업시간'} 확인 · 지도 첨부 · ${edu ? '학생 얼굴 모자이크' : '손님 얼굴 모자이크'} · 전체 공개`,
   ].join('\n')
 
+  // 말툼·소제목 개수 칩 반영 (기본값이면 원문 그대로)
+  const styledBody = applyVoiceStyle(
+    applyHeadingCount(lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), headingCountValue(c)),
+    c.tone?.voice
+  )
+
   return {
     title: titleCandidates[0] || `${mainKeyword} ${name}`,
     titleCandidates,
-    body: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(),
+    body: styledBody,
     hashtags: tags,
     tips: tips.join('\n'),
     postCheck,
@@ -312,9 +319,11 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
   const owner = suggestOwner(c)
   const keywords = (cond.keywords || []).filter(Boolean)
   const mainKeyword = keywords[0] || '[확인 필요]'
-  const targetChars = Math.max(Number(cond.minChars) || 0, 1200)
+  const targetChars = Number(cond.minChars) > 0 ? Number(cond.minChars) : 1200
   const photos = photosFor(c)
   const noMemo = !(c.memo && String(c.memo).trim())
+  const voiceId = c.tone?.voice
+  const headingN = headingCountValue(c)
 
   const parts = []
 
@@ -418,6 +427,9 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
     [
       `## 문체`,
       `- 신뢰감 있는 존댓말 구어체. 한 편 안에서 말투를 섞지 않는다 (~합니다 / ~해요 중 하나로 통일).`,
+      !isDefaultVoice(voiceId)
+        ? `- 말투 선택: ${voicePromptOf(voiceId)} 이 말투가 위 문체 규칙보다 우선한다.`
+        : null,
       `- 줄바꿈: ${
         c.tone?.lineMode === 'short'
           ? '모바일 짧은 줄형 — 한 문장을 2~3어절 단위로 끊는다'
@@ -425,8 +437,10 @@ export function buildPromoPrompt({ campaign, settings, voice } = {}) {
       }`,
       `- 광고 문구처럼 들리는 감탄·과장 대신, 실제로 있었던 장면과 안내로 신뢰를 만든다.`,
       `- 음슴체·음성체·번역투를 쓰지 않고 표준어 구어체로 쓴다.`,
-      `- 분량: 본문 공백 제외 ${targetChars}자 이상, 소제목 4~6개, [사진] 자리 8~12곳. 확인된 내용이 부족한데 억지로 늘리지 않는다.`,
-    ].join('\n')
+      `- 분량: 본문 공백 제외 ${targetChars}자 이상, 소제목 ${headingN ? `정확히 ${headingN}개` : '4~6개'}, [사진] 자리 8~12곳. 확인된 내용이 부족한데 억지로 늘리지 않는다.`,
+    ]
+      .filter((l) => l !== null && l !== undefined)
+      .join('\n')
   )
 
   parts.push(

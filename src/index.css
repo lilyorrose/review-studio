@@ -353,3 +353,35 @@
     transition: none !important;
   }
 }
+
+/* 원터치 선택 칩 — 말투·글 길이·소제목 개수 (StyleChips) */
+.pick-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #e5e8eb;
+  background: #fff;
+  color: #4e5968;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.pick-chip:hover {
+  background: #f9fafb;
+  border-color: #d1d6db;
+}
+.pick-chip[aria-pressed='true'] {
+  background: #3182f6;
+  border-color: #3182f6;
+  color: #fff;
+}
+.pick-chip:focus-visible {
+  outline: 2px solid #3182f6;
+  outline-offset: 2px;
+}

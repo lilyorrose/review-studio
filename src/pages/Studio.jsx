@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useApp } from '../context.js'
 import { Badge } from '../ui.jsx'
 import ModeSwitch from '../components/ModeSwitch.jsx'
@@ -8,6 +8,7 @@ import PromoStep1 from '../components/PromoStep1.jsx'
 import Step2 from '../components/Step2.jsx'
 import QuickStart from '../components/QuickStart.jsx'
 import PhotoStep1 from '../components/PhotoStep1.jsx'
+import { demoFillPatch, nextDemoIndex } from '../lib/demoExamples.js'
 
 const STEPS = {
   review: [
@@ -68,13 +69,27 @@ const STEPS = {
 }
 
 export default function Studio() {
-  const { campaign, patch, analysis, mode, theme } = useApp()
+  const { campaign, patch, analysis, mode, theme, showToast } = useApp()
+  const demoIndex = useRef(-1)
   if (!campaign) return null
   const promo = mode === 'promo'
   const photo = mode === 'photo'
+  const review = mode === 'review'
   const step = [0, 1, 2].includes(Number(campaign.step)) ? Number(campaign.step) : 1
   const steps = promo ? STEPS.promo : photo ? STEPS.photo : STEPS.review
   const current = photo && step === 0 ? 1 : step
+
+  // ✨ 예시로 바로 채우기 — 누를 때마다 맛집 → 카페 → 체험 예시를 차례로 채워요.
+  // 0단계 입력칸에 바로 채워지고, 빠른 틀 초안까지 바로 보여 시연할 때 한 번에 결과가 나와요.
+  const fillExample = () => {
+    demoIndex.current = nextDemoIndex(demoIndex.current)
+    const fill = demoFillPatch(campaign, demoIndex.current)
+    patch(fill.patch)
+    showToast(
+      `예시 ${fill.index + 1}/${fill.total} · ${fill.label}을 채우고 빠른 초안까지 만들었어요. ⚡ 한 번에 글쓰기를 누르면 AI가 말투로 다듬어요.`
+    )
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <div className="space-y-3">
@@ -97,7 +112,18 @@ export default function Studio() {
                 : '안내문만 붙여넣으면 조건과 매장 정보가 채워지고, 만들기 → 검수·썸네일까지 두 단계로 끝나요.'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {review && (
+              <button
+                type="button"
+                data-testid="demo-fill"
+                className="btn btn-soft btn-sm !font-bold !text-[#1b64da]"
+                onClick={fillExample}
+                title="누를 때마다 맛집·카페·체험 예시로 입력칸을 채우고 빠른 초안까지 만들어요"
+              >
+                ✨ 예시로 바로 채우기
+              </button>
+            )}
             {campaign.sample && <Badge tone="warn">예시 데이터</Badge>}
             <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
               {analysis.done}/{analysis.total} · {analysis.pct}%

@@ -5,6 +5,8 @@
 import { industryLabel } from './templates.js'
 import { lengthChars } from './length.js'
 import { stripMetaTalk } from './metaTalk.js'
+import { headingCountValue } from './headings.js'
+import { voicePromptOf, isDefaultVoice } from './voiceStyle.js'
 
 const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim()
 
@@ -39,15 +41,19 @@ export function buildFreePrompt(campaign) {
       ? `${name}에서 ${provide}을 제공받아 작성했습니다.`
       : `${name}에서 체험을 제공받아 작성했습니다.`
 
+  const headingN = headingCountValue(c)
+  const voiceId = c.tone?.voice
   const headingRule = numbered
-    ? '소제목은 "■ 1. 위치", "■ 2. 규모와 시설"처럼 ■ + 번호 + 짧은 한 줄. 총 6개.'
-    : '소제목은 "■ 📍 위치", "■ 🎯 직접 해 본 게임"처럼 ■ + 이모지 1개 + 짧은 한 줄. 총 5~7개. 번호는 쓰지 않는다.'
+    ? `소제목은 "■ 1. 위치", "■ 2. 규모와 시설"처럼 ■ + 번호 + 짧은 한 줄. 총 ${headingN || 6}개.`
+    : `소제목은 "■ 📍 위치", "■ 🎯 직접 해 본 게임"처럼 ■ + 이모지 1개 + 짧은 한 줄. 총 ${headingN || '5~7'}개. 번호는 쓰지 않는다.`
 
   const lines = [
     `너는 네이버 블로그 체험단 후기를 쓰는 한국어 작가다. 아래 [업체 정보]와 [내 소감]만 사실로 쓰고, 없는 사실은 지어내지 마라.`,
     '',
     `[규칙]`,
-    `- 존댓말 구어체(~했어요/~더라고요). 반말·"자~"·"ㅋㅋ" 금지.`,
+    isDefaultVoice(voiceId)
+      ? `- 존댓말 구어체(~했어요/~더라고요). 반말·"자~"·"ㅋㅋ" 금지.`
+      : `- 말투: ${voicePromptOf(voiceId)}`,
     `- 한 줄은 2~4어절로 짧게 끊고, 한 문단은 1~5줄. 폰에서 읽기 좋게.`,
     `- 소감 원문을 그대로 베끼지 말고, 말버릇·중복을 덜어 자연스러운 문장으로 다듬어라. 문장을 중간에서 자르지 마라.`,
     `- 소감에 없는 가격·영업시간·주차·전화·메뉴는 쓰지 말고 [확인 필요]로 둔다.`,

@@ -15,6 +15,7 @@ import ReviewRail from './ReviewRail.jsx'
 import ThumbnailMaker from './ThumbnailMaker.jsx'
 import SummaryCardMaker from './SummaryCardMaker.jsx'
 import PasteCourse from './PasteCourse.jsx'
+import ImagePromptPanel from './ImagePromptPanel.jsx'
 import { cutTitle, mergeTitleCandidates, titleChipLabels } from '../lib/titleGen.js'
 import BannerWarning from './BannerWarning.jsx'
 import WriteBar from './WriteBar.jsx'
@@ -75,7 +76,7 @@ const INTERVIEW = {
 }
 
 export default function Step2() {
-  const { campaign, analysis, patch, copy, showToast, saveVersion, state, mode, reportSaveIssue } = useApp()
+  const { campaign, analysis, patch, copy, copyAll, showToast, saveVersion, state, mode, reportSaveIssue } = useApp()
   const promo = mode === 'promo'
   const photoMode = mode === 'photo'
   const { loading, error, generate, apply } = useGeneration()
@@ -470,7 +471,7 @@ export default function Step2() {
                 {analysis.ready ? '검수 통과' : '검수 중'}
               </Badge>
               <Badge tone={analysis.charPct !== null && analysis.charPct >= 100 ? 'ok' : 'gray'}>
-                공백 제외 {analysis.chars.noSpace.toLocaleString()}자
+                공백 제외 {analysis.chars.noSpace.toLocaleString()}자 · 공백 포함 {analysis.chars.withSpace.toLocaleString()}자
               </Badge>
               <Badge tone={analysis.pct === 100 ? 'ok' : 'brand'}>
                 검수 {analysis.done}/{analysis.total}
@@ -538,6 +539,15 @@ export default function Step2() {
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#f2f4f6] px-3 pt-2">
+            <button
+              type="button"
+              data-testid="copy-all-inline"
+              className="btn btn-primary btn-xs"
+              onClick={copyAll}
+            >
+              <Icon name="copy" className="h-3.5 w-3.5" />
+              제목+본문+해시태그 한 번에 복사
+            </button>
             <button type="button" className="btn btn-soft btn-xs" onClick={() => copy(draft.title, '제목을 복사했어요.')}>
               제목 복사
             </button>
@@ -586,12 +596,19 @@ export default function Step2() {
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
                   <span
                     data-testid="title-len"
-                    className={`text-[12.5px] font-semibold ${
-                      draft.title.length > 25 ? 'text-[#b9473f]' : 'text-[#8b95a1]'
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-bold ${
+                      draft.title.length > 25
+                        ? 'bg-[#fbf3f2] text-[#b9473f]'
+                        : draft.title.length === 0
+                        ? 'bg-[#f2f4f6] text-[#6b7684]'
+                        : 'bg-[#f1f7f3] text-[#2f855a]'
                     }`}
                   >
-                    {draft.title.length}/25자
-                    {draft.title.length > 25 ? ` · ${draft.title.length - 25}자 넘음` : ''}
+                    {draft.title.length === 0
+                      ? '제목을 넣어 주세요'
+                      : draft.title.length <= 25
+                      ? `✓ 25자 이내 · ${draft.title.length}/25자`
+                      : `25자 초과 · ${draft.title.length}/25자 (${draft.title.length - 25}자 넘음)`}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {draft.title.length > 25 && (
@@ -652,8 +669,22 @@ export default function Step2() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#f2f4f6] bg-[#fbfcfd] px-4 py-2.5">
-                <Badge tone="gray">본문 {analysis.chars.noSpace.toLocaleString()}자</Badge>
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#e5e8eb] px-4 py-2.5">
+                <span
+                  data-testid="body-len"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-bold ${
+                    analysis.chars.noSpace >= (Number(cond.minChars) || 0) && (Number(cond.minChars) || 0) > 0
+                      ? 'bg-[#f1f7f3] text-[#2f855a]'
+                      : 'bg-[#f2f4f6] text-[#4e5968]'
+                  }`}
+                >
+                  본문 공백 포함 {analysis.chars.withSpace.toLocaleString()}자 · 공백 제외 {analysis.chars.noSpace.toLocaleString()}자
+                  {Number(cond.minChars) > 0
+                    ? analysis.chars.noSpace >= Number(cond.minChars)
+                      ? ` · 체험단 최소 ${Number(cond.minChars).toLocaleString()}자 충족`
+                      : ` · 최소까지 ${(Number(cond.minChars) - analysis.chars.noSpace).toLocaleString()}자 남음`
+                    : ''}
+                </span>
                 <Badge tone="gray">사진 자리 {analysis.counts.photos}</Badge>
                 <Badge tone="gray">소제목 {analysis.counts.headings}</Badge>
                 <span className="hint ml-auto">
@@ -670,6 +701,8 @@ export default function Step2() {
             <WriteBar campaign={campaign} />
           </div>
         </section>
+
+        {promo && <ImagePromptPanel />}
 
         <section className="card overflow-hidden" id="thumb-card" data-testid="thumbnail-section">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">

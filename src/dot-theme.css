@@ -821,3 +821,29 @@
 [data-theme='dot'] [class*='bg-[#1b64da]'] {
   background-color: #5e7a4b;
 }
+
+/* ---------- 원터치 선택 칩 (StyleChips) ---------- */
+[data-theme='dot'] .pick-chip {
+  height: 36px;
+  border-radius: 8px;
+  border: 2px solid #d3c1a2;
+  background: #fffdf6;
+  color: var(--d-ink-2);
+  font-family: var(--font-pixel);
+  font-size: 13.5px;
+  font-weight: 400;
+  box-shadow: 0 2px 0 #e4d3b0;
+}
+[data-theme='dot'] .pick-chip:hover {
+  background: #f8eed8;
+  border-color: #c9b48d;
+}
+[data-theme='dot'] .pick-chip[aria-pressed='true'] {
+  background: var(--d-sage-dark);
+  border-color: var(--d-sage-dark);
+  color: #fffdf6;
+  box-shadow: 0 2px 0 #44593a;
+}
+[data-theme='dot'] .pick-chip:focus-visible {
+  outline-color: var(--d-sage-dark);
+}

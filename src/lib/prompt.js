@@ -14,6 +14,8 @@ import { houseStylePrompt } from './houseStyle.js'
 import { buildPhotoPrompt } from './photoPrompt.js'
 import { photoListText } from './photo.js'
 import { stripMetaTalk } from './metaTalk.js'
+import { headingCountValue } from './headings.js'
+import { voicePromptOf, isDefaultVoice } from './voiceStyle.js'
 
 const line = (v) => (v && String(v).trim() ? String(v).trim() : '[확인 필요]')
 const yn = (v) => (v === true ? '필요' : v === false ? '해당 없음' : '[확인 필요]')
@@ -67,6 +69,8 @@ export function buildPrompt({ campaign, settings, voice }) {
   const noMemoFloor = noMemo && c.length !== 'short' ? 1500 : 0
   const needChars = Math.max(targetChars, noMemoFloor)
   const blogPresetInfo = blogPreset(c.blog?.presetId)
+  const voiceId = tone.voice
+  const headingN = headingCountValue(c)
 
   parts.push(
     `너는 네이버 블로그 체험단 후기를 함께 쓰는 도우미다. 아래 캠페인 조건과 내가 실제로 겪은 일만 근거로, 바로 붙여넣을 수 있는 원고를 써 줘. 글쓰기 스타일은 '${referenceStyleLabel(
@@ -419,7 +423,15 @@ export function buildPrompt({ campaign, settings, voice }) {
       `- 이모지는 꼭 필요한 곳(📍⏰)만, 남발하지 않는다`,
       `- 소제목 기본형은 "■ + 이모지 1개 + 짧은 한 줄"(예: "■ 📍 위치와 주차"). 번호·"## " 표시는 쓰지 않는다 (GPTs 원본·포항 맛집 레퍼런스 형식을 골랐으면 그 블록을 따른다)`,
       `- 음슴체·음성체·번역투를 쓰지 않고 표준어 구어체로 쓴다`,
-    ].join('\n')
+      !isDefaultVoice(voiceId)
+        ? `- 말투 선택(최우선): ${voicePromptOf(voiceId)} 이 말투가 위 문체 규칙과 블로그 말투보다 우선한다.`
+        : null,
+      headingN
+        ? `- 소제목 개수(최우선): 이 글의 소제목(■ …)은 정확히 ${headingN}개로 맞춘다. 위의 "4개 이상"·"5~7개" 안내보다 이 값을 먼저 따른다.`
+        : null,
+    ]
+      .filter((l) => l !== null && l !== undefined && l !== false)
+      .join('\n')
   )
 
   parts.push(

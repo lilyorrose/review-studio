@@ -5,12 +5,14 @@ import { useGeneration } from '../lib/generation.js'
 import { INDUSTRIES, PROMO_KINDS, industryLabel } from '../lib/templates.js'
 import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
 import { suggestOwner, suggestPromoKeyword, isEduCampaign } from '../lib/promo.js'
-import { countChars } from '../lib/checks.js'
+import { countChars, titleInfo } from '../lib/checks.js'
 import { isMissing } from '../lib/store.js'
 import { SAMPLE_PLACE } from '../lib/sample.js'
 import { Badge, Field, Icon } from '../ui.jsx'
 import { DictationStatus, MicButton, useMemoDictation } from './VoiceMemo.jsx'
 import PainCard from './PainCard.jsx'
+import StyleChips from './StyleChips.jsx'
+import ImagePromptPanel from './ImagePromptPanel.jsx'
 
 const BIZ_FIELDS = [
   ['name', '상호'],
@@ -25,7 +27,7 @@ const BIZ_FIELDS = [
 const PROMO_INDUSTRIES = ['edu', 'shop', 'food', 'beauty', 'party', 'product']
 
 export default function PromoStep1() {
-  const { campaign, patch, showToast, promptText, copy, openClaude, openChatGPT } = useApp()
+  const { campaign, patch, showToast, promptText, copy, copyAll, openClaude, openChatGPT } = useApp()
   const { loading, error, canGenerate, provider, model, generate } = useGeneration()
   const quickRef = useRef(null)
   const dictation = useMemoDictation({
@@ -162,6 +164,8 @@ export default function PromoStep1() {
   quickRef.current = runQuick
 
   const draftChars = countChars(campaign.draft?.body).noSpace
+  const draftCharsWithSpace = countChars(campaign.draft?.body).withSpace
+  const draftTitleOk = titleInfo(campaign.draft?.title).ok
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_324px]">
@@ -402,9 +406,26 @@ export default function PromoStep1() {
               <div className="mt-3 overflow-hidden rounded-xl border border-[#e5e8eb] bg-white">
                 <div className="flex items-center justify-between gap-2 border-b border-[#e5e8eb] px-3 py-2">
                   <p className="text-[14px] font-bold text-[#191f28]">
-                    완성 글 <span className="font-medium text-[#8b95a1]">· 공백 제외 {draftChars.toLocaleString()}자</span>
+                    완성 글{' '}
+                    <span className="font-medium text-[#8b95a1]">
+                      · 공백 포함 {draftCharsWithSpace.toLocaleString()}자 · 공백 제외 {draftChars.toLocaleString()}자
+                    </span>
                   </p>
-                  <div className="flex flex-none items-center gap-1">
+                  <div className="flex flex-none flex-wrap items-center justify-end gap-1">
+                    <span
+                      className={`chip !h-7 text-[12.5px] ${draftTitleOk ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'}`}
+                      data-testid="promo-title-len"
+                    >
+                      제목 {String(campaign.draft?.title || '').length}/25자 {draftTitleOk ? '✓ 25자 이내' : '25자 초과'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-xs"
+                      data-testid="promo-copy-all"
+                      onClick={copyAll}
+                    >
+                      제목+본문+해시태그 한 번에 복사
+                    </button>
                     <button
                       type="button"
                       className="btn btn-soft btn-xs"
@@ -470,6 +491,9 @@ export default function PromoStep1() {
             )}
           </div>
         </section>
+
+        {/* [선택] 소제목별 AI 그림 프롬프트 뽑기 — 홍보 모드 전용 (접이식) */}
+        <ImagePromptPanel />
 
         {/* 3. 가게·학원 정보 */}
         <section className="card p-4">
@@ -547,8 +571,11 @@ export default function PromoStep1() {
 
         <section className="card p-4">
           <h2 className="text-[16.5px] font-bold text-[#191f28]">글 옵션</h2>
+          <div className="mt-3">
+            <StyleChips rows={['voice', 'length', 'headings']} lengthMode="promo" />
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label="목표 글자 수 (공백 제외)" hint="비워 두면 1,200자 안팎으로 써요.">
+            <Field label="목표 글자 수 직접 넣기 (공백 제외)" hint="위 글 길이 칩을 누르면 자동으로 채워져요.">
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -576,29 +603,6 @@ export default function PromoStep1() {
             </Field>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className="label">말투</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { value: 'polite', label: '존댓말 구어체' },
-                  { value: 'plain', label: '담백한 구어체' },
-                ].map((o) => {
-                  const active = (campaign.tone?.speech || 'polite') === o.value
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      onClick={() => patch((c) => ({ tone: { ...c.tone, speech: o.value } }))}
-                      className={`rounded-lg border px-2 py-2 text-[14px] font-semibold ${
-                        active ? 'border-[#3182f6] bg-[#f2f7ff] text-[#1b64da]' : 'border-[#e5e8eb] text-[#4e5968]'
-                      }`}
-                    >
-                      {o.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
             <div>
               <p className="label">줄바꿈</p>
               <div className="grid grid-cols-2 gap-1.5">

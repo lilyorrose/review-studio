@@ -18,6 +18,7 @@ import { noticeToPatch, noticeFoundText } from '../lib/noticeMerge.js'
 import { buildQuickDraft, quickExtras } from '../lib/quickdraft.js'
 import { countChars, titleInfo, countHeadings, paragraphStats } from '../lib/checks.js'
 import WriteBar from './WriteBar.jsx'
+import StyleChips from './StyleChips.jsx'
 
 // 플레이스에서 읽은 값으로 빈 칸만 채운다. 내가 적은 값은 그대로 둔다.
 export { applyPlace }
@@ -176,7 +177,7 @@ function CampaignSummary({ info }) {
 }
 
 export default function QuickStart() {
-  const { campaign, state, patch, showToast, copy } = useApp()
+  const { campaign, state, patch, showToast, copy, copyAll } = useApp()
   const { canGenerate, generate, error: aiError, setError: setAiError } = useGeneration()
   const [kwText, setKwText] = useState((campaign.conditions.keywords || []).join(', '))
   const [placeBusy, setPlaceBusy] = useState(false)
@@ -206,6 +207,7 @@ export default function QuickStart() {
   ].filter(([, value]) => value)
   const hasDraft = Boolean(String(draft.body || '').trim())
   const chars = countChars(draft.body).noSpace
+  const charsWithSpace = countChars(draft.body).withSpace
   const stats = paragraphStats(draft.body)
   const headings = countHeadings(draft.body)
   const titleOk = titleInfo(draft.title).ok
@@ -222,6 +224,15 @@ export default function QuickStart() {
   useEffect(() => {
     setKwText((campaign.conditions.keywords || []).join(', '))
   }, [campaign.id])
+
+  // '예시로 바로 채우기'처럼 밖에서 키워드를 채워도 입력칸이 따라오게
+  const keywordsKey = (campaign.conditions.keywords || []).join(', ')
+  useEffect(() => {
+    setKwText((prev) => {
+      const norm = prev.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean).join(', ')
+      return norm === keywordsKey ? prev : keywordsKey
+    })
+  }, [keywordsKey])
 
   const commitKeywords = () => {
     const list = kwText
@@ -766,30 +777,9 @@ export default function QuickStart() {
           <p className="hint mt-1">적은 내용만 사실로 쓰고, 모르는 값은 [확인 필요]로 남겨요.</p>
         </div>
 
-        {/* 5. 글 길이 */}
+        {/* 5. 말툼 · 글 길이 · 소제목 개수 — 원터치 칩 */}
         <div className="mt-4 border-t border-[#f2f4f6] pt-3">
-          <p className="label">5. 글 길이</p>
-          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-            {LENGTH_PRESETS.map((l) => {
-              const active = (campaign.length || 'normal') === l.id
-              return (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => patch({ length: l.id })}
-                  className={`rounded-xl border px-2 py-2 text-center transition-colors ${
-                    active ? 'border-[#3182f6] bg-[#f5f9ff]' : 'border-[#e5e8eb] bg-white hover:bg-[#f9fafb]'
-                  }`}
-                  aria-pressed={active}
-                >
-                  <span className={`block text-[14px] font-bold ${active ? 'text-[#1b64da]' : 'text-[#333d4b]'}`}>
-                    {l.label}
-                  </span>
-                  <span className="mt-0.5 block text-[12.5px] text-[#8b95a1]">{l.desc}</span>
-                </button>
-              )
-            })}
-          </div>
+          <StyleChips rows={['voice', 'length', 'headings']} />
         </div>
 
         <button
@@ -850,13 +840,25 @@ export default function QuickStart() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e8eb] px-4 py-3">
             <div>
               <h2 className="text-[16.5px] font-bold text-[#191f28]">만들어진 초안</h2>
-              <p className="hint mt-0.5">
-                공백 제외 {chars.toLocaleString()}자
+              <p className="hint mt-0.5" data-testid="quick-char-count">
+                공백 포함 {charsWithSpace.toLocaleString()}자 · 공백 제외 {chars.toLocaleString()}자
                 {minChars ? ` · 체험단 최소 ${minChars.toLocaleString()}자(통과 기준)` : ''}
                 {target > passTarget ? ` · 작성 목표 ${target.toLocaleString()}자` : ''}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="quick-copy-all"
+                className="btn btn-primary btn-xs"
+                onClick={copyAll}
+              >
+                <Icon name="copy" className="h-3.5 w-3.5" />
+                제목+본문+해시태그 한 번에 복사
+              </button>
+              <span className={`chip ${titleOk ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'}`} data-testid="quick-title-len">
+                제목 {draft.title.length}/25자 {titleOk ? '✓ 25자 이내' : '25자 초과'}
+              </span>
               <span
                 className={`chip ${
                   chars >= passTarget ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fdf9ef] text-[#8f6623]'
@@ -865,9 +867,6 @@ export default function QuickStart() {
                 {chars >= passTarget
                   ? '최소 글자 수 충족'
                   : `최소까지 ${(passTarget - chars).toLocaleString()}자 남음`}
-              </span>
-              <span className={`chip ${titleOk ? 'bg-[#f1f7f3] text-[#2f855a]' : 'bg-[#fbf3f2] text-[#b9473f]'}`}>
-                제목 {draft.title.length}자
               </span>
               <span className="chip">소주제 {headings}개</span>
               <span className={`chip ${stats.long > 0 ? 'bg-[#fdf9ef] text-[#8f6623]' : ''}`}>

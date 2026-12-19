@@ -97,6 +97,66 @@ export function sectionHeading(industry, slot, text, opts = {}) {
   return headingLine(text, { emoji, ...opts })
 }
 
+/* ------------------------------------------------------------------ */
+/* 소제목 개수 칩 — 자동(지금처럼 글 길이에 맞춤) / 4개 / 5개 / 6개          */
+/* ------------------------------------------------------------------ */
+export const HEADING_COUNT_OPTIONS = [
+  { id: 'auto', label: '자동', value: null },
+  { id: '4', label: '4개', value: 4 },
+  { id: '5', label: '5개', value: 5 },
+  { id: '6', label: '6개', value: 6 },
+]
+
+export const headingCountOption = (id) =>
+  HEADING_COUNT_OPTIONS.find((o) => o.id === String(id)) || HEADING_COUNT_OPTIONS[0]
+
+/** 캠페인의 소제목 개수 선택값 — 자동이거나 잘못된 값이면 null */
+export function headingCountValue(campaign) {
+  const raw = campaign?.headingCount
+  if (raw === null || raw === undefined || raw === 'auto') return null
+  const n = Number(raw)
+  return [4, 5, 6].includes(n) ? n : null
+}
+
+const HEAD_LINE_RE = /^\s*(?:#{2,3}\s+|■\s+)/
+
+/**
+ * 본문의 소제목(■ …)이 고른 개수보다 많으면, 넘치는 소제목은 표시만 벗겨
+ * 앞 소제목 아래 본문으로 이어 붙인다. (내용·글자 수·확인 항목은 그대로)
+ *  · 첫 소제목(위치)과 마지막 두 개(좋은 점·총평)는 남기고, 가운데에서 고른다.
+ */
+export function applyHeadingCount(body, n) {
+  const limit = Number(n)
+  const text = String(body || '')
+  if (![4, 5, 6].includes(limit)) return text
+  const lines = text.split('\n')
+  const headIdx = []
+  lines.forEach((l, i) => {
+    if (HEAD_LINE_RE.test(l)) headIdx.push(i)
+  })
+  if (headIdx.length <= limit) return text
+  const keep = new Set()
+  keep.add(headIdx[0])
+  // 마지막 두 소제목(좋은 점과 아쉬운 점 · 총평)은 남긴다.
+  const tailN = Math.min(2, limit - 1)
+  for (let k = headIdx.length - tailN; k < headIdx.length; k += 1) keep.add(headIdx[k])
+  // 남은 자리는 앞쪽부터
+  for (let k = 1; k < headIdx.length && keep.size < limit; k += 1) {
+    if (keep.has(headIdx[k])) continue
+    if (k >= headIdx.length - tailN) break
+    keep.add(headIdx[k])
+  }
+  return lines
+    .map((l, i) => {
+      if (!HEAD_LINE_RE.test(l) || keep.has(i)) return l
+      return l
+        .replace(HEAD_LINE_RE, '')
+        .replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '')
+        .trim()
+    })
+    .join('\n')
+}
+
 /** 프롬프트에 넣을 기본 소제목 규칙 한 줄 */
 export function headingRule({ numbered = false } = {}) {
   if (numbered) {

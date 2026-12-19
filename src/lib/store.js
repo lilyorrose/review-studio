@@ -71,6 +71,7 @@ export const emptyDraft = () => ({
 export const emptyExtras = () => ({ receipt: '', clip: '', caption: '', thread: '', tips: '' })
 
 export const emptyTone = () => ({
+  voice: 'friendly', // 말투 칩: friendly(친근한 ~요체) | lively(발랄한 수다체) | plain(담백한 ~다체) | expert(전문가 톤)
   lineMode: 'short', // short | sentence
   speech: 'polite', // polite | plain
   soften: true,
@@ -112,6 +113,7 @@ export const newCampaign = (patch = {}) => ({
   business: emptyBusiness(),
   blog: emptyBlog(),
   length: 'normal', // short(1000) | normal(1500) | long(2000)
+  headingCount: 'auto', // 소제목 개수 칩: auto | '4' | '5' | '6'
   photos: [], // '사진 넣고 쓰기' 모드에서 올린 사진 (순서 = 글 순서). 썸네일만 저장한다.
   // '체험단 리뷰' 2단계에서 글 자리에 끼워 볼 사진·영상. 원본은 올린 기기 메모리에만 있고,
   // 보관함에는 작은 미리보기(thumb)만 저장해 다시 열어도 보이게 한다.
@@ -242,9 +244,18 @@ export function normalizeState(parsed) {
       promo: { ...emptyPromo(), ...(c.promo || {}) },
       conditions: { ...emptyConditions(), ...(c.conditions || {}) },
       business: { ...emptyBusiness(), ...(c.business || {}) },
-      tone: { ...emptyTone(), ...(c.tone || {}) },
+      tone: {
+        ...emptyTone(),
+        ...(c.tone || {}),
+        voice: ['friendly', 'lively', 'plain', 'expert'].includes(c.tone?.voice)
+          ? c.tone.voice
+          : 'friendly',
+      },
       blog: { ...emptyBlog(), ...(c.blog || {}) },
       length: ['short', 'normal', 'long'].includes(c.length) ? c.length : 'normal',
+      headingCount: ['auto', '4', '5', '6'].includes(String(c.headingCount ?? 'auto'))
+        ? String(c.headingCount ?? 'auto')
+        : 'auto',
       media: normalizeMedia(c.media),
       photos: Array.isArray(c.photos)
         ? ensureOneStar(
